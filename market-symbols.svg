@@ -1,0 +1,21 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 420 520" fill="none">
+  <g stroke="#B58B5A" stroke-opacity=".18" stroke-width="1">
+    <path d="M36 40v420M96 40v420M156 40v420M216 40v420M276 40v420M336 40v420M396 40v420"/>
+    <path d="M24 80h372M24 140h372M24 200h372M24 260h372M24 320h372M24 380h372M24 440h372"/>
+  </g>
+  <g fill="#C5A059" fill-opacity=".1">
+    <rect x="55" y="330" width="28" height="92" rx="8"/><rect x="105" y="278" width="28" height="144" rx="8"/>
+    <rect x="155" y="302" width="28" height="120" rx="8"/><rect x="205" y="215" width="28" height="207" rx="8"/>
+    <rect x="255" y="248" width="28" height="174" rx="8"/><rect x="305" y="166" width="28" height="256" rx="8"/>
+  </g>
+  <path d="m43 292 65-57 56 23 66-91 52 28 83-82" stroke="#D4AF37" stroke-opacity=".24" stroke-width="9" stroke-linecap="round" stroke-linejoin="round"/>
+  <path d="m333 113 32-7-7 32" stroke="#D4AF37" stroke-opacity=".24" stroke-width="9" stroke-linecap="round" stroke-linejoin="round"/>
+  <g fill="#2C2523" fill-opacity=".17" font-family="Arial,sans-serif" font-weight="700">
+    <text x="48" y="94" font-size="20" letter-spacing="4">FINTELMP</text>
+    <text x="48" y="126" font-size="13" letter-spacing="3">DEBT MARKET</text>
+    <text x="48" y="478" font-size="15" letter-spacing="3">YTM  ?  ARAD  ?  AKHZA</text>
+  </g>
+  <g fill="#C5A059" fill-opacity=".18">
+    <circle cx="108" cy="235" r="8"/><circle cx="164" cy="258" r="8"/><circle cx="230" cy="167" r="8"/><circle cx="282" cy="195" r="8"/><circle cx="365" cy="113" r="8"/>
+  </g>
+</svg>

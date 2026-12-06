@@ -1,0 +1,39 @@
+services:
+  app:
+    build: .
+    restart: unless-stopped
+    environment:
+      FINTELMP_AUTH_FILE: /data/auth.json
+      FINTELMP_COOKIE_SECURE: "1"
+      FINTELMP_ALLOW_WEB_SETUP: "0"
+      FINTELMP_TRUST_PROXY: "1"
+    volumes:
+      - ./data:/data
+    expose:
+      - "5000"
+    read_only: true
+    tmpfs:
+      - /tmp:size=16m
+    security_opt:
+      - no-new-privileges:true
+
+  caddy:
+    image: caddy:2
+    restart: unless-stopped
+    depends_on:
+      app:
+        condition: service_healthy
+    environment:
+      FINTELMP_DOMAIN: ${FINTELMP_DOMAIN:?Set FINTELMP_DOMAIN in .env}
+    ports:
+      - "80:80"
+      - "443:443"
+      - "443:443/udp"
+    volumes:
+      - ./Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy_data:/data
+      - caddy_config:/config
+
+volumes:
+  caddy_data:
+  caddy_config:

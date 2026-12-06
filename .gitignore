@@ -1,0 +1,6 @@
+.fintelmp-auth.json
+.env
+data/
+__pycache__/
+*.py[cod]
+*.zip

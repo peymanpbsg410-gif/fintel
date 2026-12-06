@@ -1,0 +1,225 @@
+<!DOCTYPE html>
+<html lang="fa" dir="rtl" data-theme="light">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Fintelmp | بازار کامل اوراق بدهی</title>
+<meta name="description" content="نمای کامل نمادهای بازار اوراق بدهی، آخرین معامله، دسته‌بندی و جزئیات">
+<meta name="theme-color" content="#FDFBF7">
+<link rel="preconnect" href="https://cdn.jsdelivr.net" crossorigin>
+<link href="https://cdn.jsdelivr.net/gh/rastikerdar/vazirmatn@v33.003/Vazirmatn-font-face.css" rel="stylesheet">
+<link rel="icon" type="image/svg+xml" href="fintelmp-logo.svg">
+<link rel="stylesheet" href="style.css?v=20261206-21">
+<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
+</head>
+<body>
+<div class="bg-blob blob-1"></div>
+<div class="bg-blob blob-2"></div>
+<div class="bg-blob blob-3"></div>
+<header class="glass header">
+<div class="logo-wrap">
+<img class="logo-icon" src="fintelmp-logo.svg?v=20261206-04" alt="">
+<div class="brand-copy"><h1>Fintelmp</h1><p>سامانه پایش و تحلیل بازار اوراق بدهی</p></div>
+</div>
+<div class="header-left">
+<div class="glass-soft clock-box"><span id="liveDate">—</span><span id="liveClock">—</span><span class="live-dot"></span><span class="live-txt">زنده</span></div>
+<button id="themeBtn" class="icon-btn" aria-label="تغییر پوسته"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/></svg></button>
+<div class="user-chip" id="userChip">مهمان</div>
+<button id="headerLogoutBtn" class="btn-soft header-logout" type="button" hidden>خروج</button>
+</div>
+</header>
+<button id="sidebarToggle" class="sidebar-toggle" type="button" aria-controls="mainNavigation" aria-expanded="false" aria-label="باز کردن فهرست" title="باز کردن فهرست"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg><span>اوراق بدهی</span></button>
+<nav id="mainNavigation" class="glass tabs sidebar" aria-label="Primary navigation" aria-hidden="false"><div class="sidebar-topbar"><span>اوراق بدهی</span><button id="sidebarClose" class="sidebar-close" type="button" aria-label="جمع کردن فهرست" title="جمع کردن فهرست"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m6 6 12 12M18 6 6 18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg></button></div>
+<button class="tab active" data-tab="dashboard"><svg class="nav-icon" viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="3" width="8" height="8" rx="2"/><rect x="13" y="3" width="8" height="5" rx="2"/><rect x="13" y="10" width="8" height="11" rx="2"/><rect x="3" y="13" width="8" height="8" rx="2"/></svg><span class="nav-label">نمای کامل بازار</span></button>
+<button class="tab" data-tab="database"><svg class="nav-icon" viewBox="0 0 24 24" aria-hidden="true"><ellipse cx="12" cy="5" rx="8" ry="3"/><path d="M4 5v7c0 1.7 3.6 3 8 3s8-1.3 8-3V5M4 12v7c0 1.7 3.6 3 8 3s8-1.3 8-3v-7"/></svg><span class="nav-label">اطلاعات اوراق</span></button>
+<button class="tab" data-tab="daily-profit"><svg class="nav-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 18V6m0 12h16M7 15l4-4 3 2 6-7"/><path d="M16 6h4v4"/></svg><span class="nav-label">سود روزانه اوراق</span></button>
+<button class="tab" data-tab="calc"><svg class="nav-icon" viewBox="0 0 24 24" aria-hidden="true"><rect x="4" y="2.5" width="16" height="19" rx="3"/><path d="M8 7h8M8 12h2m4 0h2M8 16h2m4 0h2"/></svg><span class="nav-label">محاسبه YTM</span></button>
+<button class="tab" data-tab="settings"><svg class="nav-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 8.5a3.5 3.5 0 1 0 0 7 3.5 3.5 0 0 0 0-7Z"/><path d="m19.4 13.5 1.2.9-1.2 2.1-1.4-.5a7.8 7.8 0 0 1-1.5.9l-.2 1.5h-2.5l-.4-1.4a7.7 7.7 0 0 1-1.7 0l-.8 1.2-2.2-1.2.5-1.4a7.8 7.8 0 0 1-.9-1.5l-1.5-.2v-2.5l1.4-.4a7.7 7.7 0 0 1 0-1.7L7 8.5l1.2-2.2 1.4.5a7.8 7.8 0 0 1 1.5-.9l.2-1.5h2.5l.4 1.4a7.7 7.7 0 0 1 1.7 0l.8-1.2 2.2 1.2-.5 1.4a7.8 7.8 0 0 1 .9 1.5l1.5.2v2.5l-1.4.4a7.7 7.7 0 0 1 0 1.7Z"/></svg><span class="nav-label">تنظیمات</span></button>
+</nav>
+<main>
+<aside class="release-data-note" role="note"><strong>دقت داده‌ها</strong><span>جدول نمای کامل بازار از اتصال زنده دریافت می‌کند. کارت‌های قدیمی اطلاعات اوراق و محاسبه‌گر با مقادیر نمونه شروع می‌شوند؛ پیش از تصمیم‌گیری، اطلاعات رسمی نماد را دریافت و منبع هر عدد را بررسی کنید.</span></aside>
+<section id="dashboard" class="page active">
+<div class="dashboard-heading">
+<div class="dashboard-heading-copy"><h2>نمای کامل بازار</h2></div>
+</div>
+<div class="stats-row">
+<div class="glass stat market-stat"><span>نمادهای معامله‌شده امروز</span><small id="debtMarketTotalNote" class="stat-note">نمادهای معامله‌شده امروز در کل بازار</small><b id="debtMarketTotal">—</b></div>
+<div class="glass stat market-stat market-leader-stat"><span>بالاترین YTM</span><small id="debtAradLeaderNote" class="stat-note">برترین نماد در این گروه</small><b id="debtAradTotal" class="stat-symbol-value">—</b></div>
+<div class="glass stat market-stat market-leader-stat"><span>امتیاز برتر میان معاملات امروز</span><small id="debtMarketActiveNote" class="stat-note">بالاترین امتیاز در نمادهای فعال</small><b id="debtMarketActive" class="stat-symbol-value">—</b></div>
+<div class="glass stat market-stat market-status-stat" aria-live="polite"><span>وضعیت و به‌روزرسانی بازار</span><small class="market-status-line"><i id="marketLiveDot" class="market-live-dot"></i><b id="marketLiveState">در انتظار اتصال به بازار</b></small><b id="debtMarketUpdated" class="market-status-time">—</b><small id="marketLiveUpdated" class="stat-note">دریافت خودکار هر ۳۰ ثانیه</small><div class="market-status-actions" aria-label="Market update controls"><button id="refreshBtn" class="btn-primary market-refresh-btn" type="button"><span class="refresh-icon" aria-hidden="true">↻</span> دریافت زنده</button><label class="market-auto" for="marketAutoRefresh"><input id="marketAutoRefresh" type="checkbox" checked><span class="market-switch"></span><span><b>دریافت خودکار</b><small>هر ۳۰ ثانیه</small></span></label></div></div>
+</div>
+<section class="glass market-universe" aria-labelledby="debtMarketTitle">
+<div class="market-charts-section" aria-labelledby="marketChartsTitle">
+  <div class="market-charts-head">
+    <div><span class="eyebrow">تحلیل داده‌های بازار</span><h3 id="marketChartsTitle">نمودار ترکیبی YTM و امتیاز</h3></div>
+    <span id="marketChartScope" class="market-chart-scope">کل اوراق</span>
+  </div>
+  <article class="market-chart-card market-comparison-card">
+    <div class="market-chart-card-head"><div><h4>۱۵ نماد برتر بر اساس YTM</h4></div><span class="market-chart-icon market-chart-icon-ytm" aria-hidden="true">Y/S</span></div>
+    <div class="market-compare-legend" aria-hidden="true"><span><i class="is-score"></i> امتیاز</span><span><i class="is-ytm"></i> YTM (درصد)</span></div>
+    <div class="market-chart-canvas"><div id="debtMarketCombinedChart" class="market-comparison-list"></div></div>
+    <p id="debtMarketCombinedStatus" class="market-chart-status" aria-live="polite"></p>
+  </article>
+</div>
+<div class="market-universe-head">
+<div><span class="eyebrow">فهرست زنده</span><h3 id="debtMarketTitle">نمادهای بازار اوراق بدهی</h3></div>
+<span id="debtMarketCount" class="market-universe-count">در انتظار دریافت</span>
+</div>
+<nav class="market-category-bar" id="debtMarketCategories" aria-label="دسته‌بندی اوراق"><span class="market-category-label"><i aria-hidden="true"></i>دسته‌بندی بازار</span>
+<button type="button" class="market-category active" data-market-category="all">همه‌ی اوراق <b data-category-count="all">۰</b></button>
+<button type="button" class="market-category" data-market-category="arad">اراد <b data-category-count="arad">۰</b></button>
+<button type="button" class="market-category" data-market-category="akhza">اسناد خزانه <b data-category-count="akhza">۰</b></button>
+<button type="button" class="market-category" data-market-category="sukuk">صکوک <b data-category-count="sukuk">۰</b></button>
+<button type="button" class="market-category" data-market-category="mosharekat">مشارکت <b data-category-count="mosharekat">۰</b></button>
+<button type="button" class="market-category" data-market-category="gam">گام <b data-category-count="gam">۰</b></button>
+<button type="button" class="market-category" data-market-category="other">سایر اوراق <b data-category-count="other">۰</b></button>
+</nav>
+<div class="market-universe-tools">
+<label class="market-search"><svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><circle cx="10.8" cy="10.8" r="6.5" stroke="currentColor" stroke-width="1.8"/><path d="m16 16 4.2 4.2" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg><input id="debtMarketSearch" type="search" placeholder="جست‌وجوی نماد یا نام ورقه…" aria-label="جست‌وجو در همه نمادهای بازار بدهی"></label>
+<label class="market-sort"><span>مرتب‌سازی</span><select id="debtMarketSort" aria-label="مرتب‌سازی نمادهای بازار بدهی"><option value="symbol">نماد (الفبا)</option><option value="board">شماره تابلو</option><option value="category">دسته اوراق</option><option value="last">آخرین قیمت</option><option value="close">قیمت پایانی</option><option value="change">تغییر روز</option><option value="volume">حجم معامله</option><option value="tradeTime">زمان معامله</option><option value="maturity">سررسید</option><option value="ytm">YTM</option><option value="score">امتیاز</option><option value="details">وجود جزئیات</option></select></label>
+
+
+<button id="marketExportBtn" class="btn-soft market-export-btn" type="button">خروجی اکسل</button>
+</div>
+<div class="market-universe-table">
+<table><thead><tr><th aria-sort="ascending"><button type="button" class="market-sort-trigger" data-market-sort="symbol">نماد</button></th><th aria-sort="none"><button type="button" class="market-sort-trigger" data-market-sort="board">تابلو</button></th><th aria-sort="none"><button type="button" class="market-sort-trigger" data-market-sort="category">دسته اوراق</button></th><th aria-sort="none"><button type="button" class="market-sort-trigger" data-market-sort="last">آخرین قیمت ثبت‌شده (ریال)</button></th><th aria-sort="none"><button type="button" class="market-sort-trigger" data-market-sort="close">قیمت پایانی (ریال)</button></th><th aria-sort="none"><button type="button" class="market-sort-trigger" data-market-sort="change">تغییر روز</button></th><th aria-sort="none"><button type="button" class="market-sort-trigger" data-market-sort="volume">حجم آخرین معامله</button></th><th aria-sort="none"><button type="button" class="market-sort-trigger" data-market-sort="tradeTime">زمان آخرین معامله</button></th><th aria-sort="none"><button type="button" class="market-sort-trigger" data-market-sort="maturity">سررسید</button></th><th aria-sort="none"><button type="button" class="market-sort-trigger" data-market-sort="ytm">YTM</button></th><th aria-sort="none"><button type="button" class="market-sort-trigger" data-market-sort="score">امتیاز</button></th><th aria-sort="none"><button type="button" class="market-sort-trigger" data-market-sort="details">جزئیات</button></th></tr></thead><tbody id="debtMarketTable"><tr><td colspan="12" class="empty-state">در حال دریافت فهرست بازار...</td></tr></tbody></table>
+</div>
+</section>
+</section>
+
+<section id="database" class="page">
+
+<!-- ═══ نوار انتخاب و ابزار ═══ -->
+<div class="glass db-toolbar">
+<div class="bond-picker">
+<label class="field-label" for="bondSearch">انتخاب اوراق</label>
+<div class="search-select">
+<input id="bondSearch" dir="rtl" lang="fa" placeholder="جست‌وجو: اخزا، اراد، گام..." autocomplete="off" spellcheck="false">
+<div id="bondDrop" class="drop"></div>
+</div>
+<span id="ifbStatus" class="badge badge-soft"></span>
+</div>
+<div class="toolbar-btns">
+<button class="btn-primary" onclick="fetchFromIFB(true)">دریافت اطلاعات</button>
+</div>
+</div>
+
+<!-- ═══ کارت هویت اوراق ═══ -->
+<div class="glass db-hero">
+<div class="db-hero-copy">
+<span class="db-kicker">پرونده اوراق</span>
+<h2 id="infoTitle">مشخصات پایه از IFB</h2>
+<div id="bondFullName" class="fullname"></div>
+</div>
+<div id="bondHeroMeta" class="db-hero-meta"></div>
+</div>
+
+<!-- ═══ گروه‌های مشخصات ═══ -->
+<div class="db-section-title">
+<h2>مشخصات اوراق</h2>
+</div>
+<div id="bondInfo" class="db-spec-groups"></div>
+
+<!-- ═══ سهامداران نماد انتخاب‌شده ═══ -->
+<section class="glass card db-shareholders" aria-labelledby="bondShareholdersTitle">
+<div class="db-shareholders-head">
+<div class="db-section-head"><h2 id="bondShareholdersTitle">سهامداران عمده</h2><p>فهرست دارندگان ثبت‌شده برای نماد انتخاب‌شده</p></div>
+<span id="bondHolderCount" class="db-holder-count"></span>
+</div>
+<div class="table-scroll db-shareholders-table-wrap"><table><thead><tr><th>سهامدار</th><th>تعداد</th><th>درصد</th></tr></thead><tbody id="bondHolderTable"></tbody></table></div>
+</section>
+
+<!-- ═══ خلاصه سود کوپنی ═══ -->
+<div class="glass card db-coupon">
+<div class="db-section-head">
+<h2>خلاصه سود کوپنی</h2>
+<p>سود انباشته، مبلغ هر دوره و زمان پرداخت بعدی برای همین نماد</p>
+</div>
+<div id="couponSummary"></div>
+</div>
+
+<!-- ═══ تقویم پرداخت کوپن ═══ -->
+<div class="glass card db-panel">
+<div class="db-section-head db-coupon-calendar-head">
+<div><h2>تقویم پرداخت کوپن</h2><p>دوره‌های باقی‌مانده تا سررسید؛ ردیف آخر شامل اصل است.</p></div>
+<span id="nextCouponBadge" class="badge badge-soft"></span>
+</div>
+<div class="table-scroll">
+<table><thead><tr><th>دوره</th><th>تاریخ پرداخت (شمسی)</th><th>مبلغ کوپن (ریال)</th><th>نوع</th></tr></thead><tbody id="couponTable"></tbody></table>
+</div>
+</div>
+</section>
+
+<section id="daily-profit" class="page">
+<div class="daily-profit-heading">
+<div><span class="eyebrow">مدیریت داده‌های مالی</span><h2>ثبت سود روزانه اوراق</h2></div>
+<div class="daily-profit-stats">
+<div class="daily-profit-stat-card daily-profit-record-stat"><span class="daily-profit-stat-icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M8 4h9a2 2 0 0 1 2 2v13H7a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2h1z"/><path d="M9 9h7M9 13h7M9 17h4"/></svg></span><div class="daily-profit-stat-copy"><span>رکوردهای ثبت‌شده</span><b id="dailyProfitCount">۰</b></div></div>
+<div class="daily-profit-stat-card daily-profit-symbol-stat"><span class="daily-profit-stat-icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="9" cy="8" r="3"/><path d="M3.5 19v-1a5.5 5.5 0 0 1 11 0v1z"/><circle cx="17" cy="9" r="2.2"/><path d="M16.2 14.7a4.2 4.2 0 0 1 4.3 4.3"/></svg></span><div class="daily-profit-stat-copy"><span>نمادهای یکتا</span><b id="dailyProfitSymbols">۰</b></div></div>
+
+</div>
+</div>
+<section class="glass card daily-profit-import-card">
+<div class="daily-profit-card-heading"><div><span class="eyebrow">ورود اطلاعات</span><h3>بارگذاری فایل اکسل</h3></div><span class="daily-profit-format">XLSX · XLS</span></div>
+
+<div class="daily-profit-import-actions">
+<input type="file" id="dailyProfitExcel" class="file-input daily-profit-file-input" accept=".xlsx,.xls" aria-label="انتخاب فایل اکسل" onchange="uploadDailyProfitExcel(this)">
+<label class="daily-profit-file-label" for="dailyProfitExcel">انتخاب فایل اکسل</label>
+<span id="dailyProfitFileName" class="daily-profit-file-name">فایلی انتخاب نشده</span>
+<button type="button" class="btn-soft" onclick="downloadDailyProfitTemplate()">دانلود قالب اکسل</button>
+</div>
+
+<div id="dailyProfitImportReport" class="result daily-profit-report" aria-live="polite" hidden></div>
+</section>
+<section class="glass card daily-profit-history-card">
+<div class="daily-profit-card-heading">
+<div><span class="eyebrow">سوابق بارگذاری‌شده</span><h3 id="dailyProfitHistoryTitle">نمادهای بارگذاری‌شده</h3></div>
+<div class="daily-profit-history-controls"><label class="daily-profit-search"><input id="dailyProfitSearch" type="search" aria-label="جست‌وجوی سوابق سود روزانه" placeholder="جست‌وجوی نماد یا ISIN…" oninput="renderDailyProfitTable()"></label></div>
+</div>
+<div id="dailyProfitFilterState" class="daily-profit-filter-state" hidden></div>
+<div class="table-scroll daily-profit-table-wrap">
+<table class="daily-profit-table"><thead><tr id="dailyProfitHeadRow"><th>ISIN</th><th>نام نماد</th><th>آخرین تاریخ ثبت</th><th>سود روز جاری</th><th>عملیات</th></tr></thead><tbody id="dailyProfitTable"><tr><td colspan="5">هنوز رکوردی بارگذاری نشده است.</td></tr></tbody></table>
+</div>
+</section>
+</section>
+<section id="calc" class="page">
+<div class="glass card calc-yield-card">
+<header class="calc-yield-heading"><span class="eyebrow">تحلیل بازده</span><h2>محاسبه وای‌تی‌ام</h2><p>نماد، قیمت خرید و تاریخ را وارد کنید تا شاخص‌های اوراق جداگانه محاسبه شوند.</p></header>
+<div class="calc-yield-inputs">
+<div><label for="calcSymbol">اوراق</label><select id="calcSymbol"></select></div>
+<div><label for="buyPrice">قیمت خرید (ریال)</label><input id="buyPrice" type="number" value="880000"></div>
+<div><label for="buyDate">تاریخ خرید شمسی</label><input id="buyDate" class="jal-input" value="1405/09/10"><small class="jal-preview"><b id="buyDateJal">—</b></small></div>
+</div>
+<button class="btn-primary" type="button" onclick="runCalc()">محاسبات اوراق</button>
+<div id="calcResult" class="calc-results" aria-live="polite"><div class="calc-result-placeholder">پس از واردکردن اطلاعات، دکمهٔ «محاسبات اوراق» را بزنید.</div></div>
+</div>
+<section class="glass card trade-box" aria-labelledby="tradeCalcTitle">
+<header class="trade-calc-heading"><div><span class="eyebrow">برآورد معامله</span><h2 id="tradeCalcTitle">ماشین‌حساب خرید و فروش</h2><p>سود خالص، کارمزد و بازده معامله برای نماد انتخاب‌شده در محاسبهٔ وای‌تی‌ام.</p></div></header>
+<div class="trade-grid">
+<div><label for="tBuyDate">تاریخ خرید شمسی</label><input id="tBuyDate" class="jal-input" value="1405/09/10"><small class="jal-preview"><b id="tBuyJal">—</b></small></div>
+<div><label for="tQty">تعداد خرید</label><input id="tQty" type="number" value="1000"></div>
+<div><label for="tBuyPrice">قیمت خرید (ریال)</label><input id="tBuyPrice" type="number" value="880000"></div>
+<div><label for="tSellDate">تاریخ فروش شمسی</label><input id="tSellDate" class="jal-input" value="1405/09/24"><small class="jal-preview"><b id="tSellJal">—</b></small></div>
+<div><label for="tSellPrice">قیمت فروش (ریال)</label><input id="tSellPrice" type="number" value="890000"></div>
+<div><label for="tFeeBuy">کارمزد خرید ٪</label><input id="tFeeBuy" type="number" value="0.05" step="0.01"></div>
+<div><label for="tFeeSell">کارمزد فروش ٪</label><input id="tFeeSell" type="number" value="0.05" step="0.01"></div>
+</div>
+<button class="btn-primary" onclick="calcTrade()">محاسبه مبلغ خرید و فروش</button>
+<div id="tradeResult" class="result" aria-live="polite">هنوز محاسبه‌ای انجام نشده است.</div>
+</section>
+</section>
+<section id="settings" class="page">
+<nav class="settings-sections" aria-label="بخش‌های تنظیمات"><button type="button" class="settings-section-button active" data-settings-section="account" aria-pressed="true">حساب کاربری</button><button type="button" class="settings-section-button" data-settings-section="reports" aria-pressed="false">ارسال گزارش</button></nav>
+<section id="settings-account-panel" class="settings-panel active" aria-label="حساب کاربری"><div class="grid-2">
+<div class="glass card settings-users-card"><div class="settings-account-head"><div><span class="eyebrow">حساب امن</span><h2>حساب کاربری</h2></div><button id="logoutBtn" class="btn-soft" type="button">خروج از سایت</button></div><p id="sessionInfo" class="settings-copy"></p><form id="accountEditForm" class="account-edit-form"><div class="account-edit-grid"><label>نام کاربری جدید<input id="editUsername" name="username" autocomplete="username" minlength="3" maxlength="40" required></label><label>رمز عبور فعلی<input id="editCurrentPassword" name="currentPassword" type="password" autocomplete="current-password" required></label><label>رمز عبور جدید<input id="editNewPassword" name="newPassword" type="password" autocomplete="new-password" minlength="12" maxlength="256" placeholder="برای بدون تغییر خالی بگذارید"></label></div><button id="updateAccountBtn" class="btn-primary" type="submit">ذخیرهٔ تغییرات حساب</button><p id="accountMessage" class="settings-copy" aria-live="polite"></p></form><section id="userManagement" hidden><h3>مدیریت کاربران</h3><div class="settings-user-form"><input id="newUser" autocomplete="off" placeholder="نام کاربری جدید" minlength="3" maxlength="40"><input id="newPass" type="password" autocomplete="new-password" placeholder="رمز عبور (حداقل ۱۲ نویسه)" minlength="12"><button id="createUserBtn" class="btn-primary" type="button">ایجاد کاربر</button></div><p id="userMessage" class="settings-copy" aria-live="polite"></p><ul id="userList" class="list"></ul></section></div>
+</div></section>
+<section id="settings-reports-panel" class="settings-panel" aria-label="ارسال گزارش" hidden><div class="glass card reports-settings-card"><span class="eyebrow">گزارش بازار</span><h2>ارسال گزارش روزانه</h2><p>زمان دلخواه برای گزارش خلاصهٔ معاملات روز جاری و نمودار را انتخاب کنید.</p><form id="reportPreferencesForm" class="report-preferences-form"><label>ساعت ارسال به وقت تهران<input id="reportTime" type="text" inputmode="numeric" dir="ltr" lang="en" autocomplete="off" maxlength="5" pattern="(?:[01][0-9]|2[0-3]):[0-5][0-9]" placeholder="HH:MM" value="15:00" aria-describedby="reportTimeHint" required><small id="reportTimeHint">قالب ۲۴ساعته؛ نمونه: 15:00</small></label><div class="report-channel-grid"><article class="report-channel-card"><span class="report-channel-icon" aria-hidden="true">ب</span><div><h3>پیام‌رسان بله</h3><label>شماره موبایل حساب بله<input id="baleMobile" type="tel" inputmode="tel" autocomplete="tel" placeholder="09xxxxxxxxx"></label><p>حساب بله باید قبلاً ربات را شروع کرده باشد تا امکان دریافت گزارش داشته باشد.</p></div></article><article class="report-channel-card"><span class="report-channel-icon" aria-hidden="true">@</span><div><h3>ایمیل</h3><label>نشانی گیرنده<input id="reportEmail" type="email" autocomplete="email" placeholder="name@example.com"></label><p>گزارش و نمودار پس از اتصال سرویس ایمیل به این نشانی فرستاده می‌شود.</p></div></article></div><button type="submit" class="btn-primary">ذخیرهٔ تنظیمات گزارش</button><p id="reportPreferencesMessage" class="settings-copy" aria-live="polite"></p></form><p class="report-approval-note">تنظیمات محلی ذخیره می‌شوند؛ ارسال خودکار پس از اتصال بله و ایمیل فعال خواهد شد.</p></div></section>
+</section>
+</main>
+<div id="modal" class="modal" aria-hidden="true"><div class="glass modal-box" role="dialog" aria-modal="true" aria-label="جزئیات اوراق"><button id="modalCloseButton" class="close" type="button" aria-label="بستن جزئیات">×</button><div id="modalBody"></div></div></div>
+<footer class="site-footer"><img src="fintelmp-logo.svg?v=20261206-04" alt="" width="34" height="34"><div class="footer-copy"><b class="footer-brand">Fintelmp</b><span>سامانه پایش و تحلیل بازار اوراق بدهی</span></div></footer>
+<script src="script.js?v=20261206-18"></script>
+</body>
+</html>
+

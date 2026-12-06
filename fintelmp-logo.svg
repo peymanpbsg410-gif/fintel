@@ -1,0 +1,17 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128" role="img" aria-labelledby="title desc">
+  <title id="title">Fintelmp</title>
+  <desc id="desc">نشان حرف F برای سامانهٔ تحلیل بازار</desc>
+  <defs>
+    <linearGradient id="surface" x1="12" y1="10" x2="116" y2="119" gradientUnits="userSpaceOnUse">
+      <stop stop-color="#2C2523"/>
+      <stop offset="1" stop-color="#1C1615"/>
+    </linearGradient>
+    <linearGradient id="mark" x1="36" y1="32" x2="91" y2="94" gradientUnits="userSpaceOnUse">
+      <stop stop-color="#C5A059"/>
+      <stop offset="1" stop-color="#B58B5A"/>
+    </linearGradient>
+  </defs>
+  <rect x="4" y="4" width="120" height="120" rx="32" fill="url(#surface)"/>
+  <path d="M39 91V37a5 5 0 0 1 5-5h45a5 5 0 0 1 0 10H49v17h33a5 5 0 0 1 0 10H49v22a5 5 0 0 1-10 0Z" fill="url(#mark)"/>
+  <circle cx="91" cy="89" r="8" fill="#D4AF37"/>
+</svg>

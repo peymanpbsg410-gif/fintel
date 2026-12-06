@@ -1,0 +1,1230 @@
+"""Local Fintelmp web server and TSETMC quote adapter.
+
+Uses only Python's standard library. The server binds to loopback so it is
+available to this computer only.
+"""
+
+from __future__ import annotations
+
+import json
+import hashlib
+import hmac
+import os
+import re
+import secrets
+import threading
+import time
+import unicodedata
+from concurrent.futures import ThreadPoolExecutor, as_completed
+from datetime import datetime, timezone
+from http.cookies import SimpleCookie
+from html import unescape as html_unescape
+from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
+from pathlib import Path
+from urllib.error import HTTPError, URLError
+from urllib.parse import parse_qs, quote, urlencode, urlsplit
+from urllib.request import Request, urlopen
+
+
+ROOT = Path(__file__).resolve().parent
+AUTH_FILE = Path(os.environ.get("FINTELMP_AUTH_FILE", str(ROOT / ".fintelmp-auth.json")))
+AUTH_SESSION_SECONDS = 12 * 60 * 60
+AUTH_PBKDF2_ROUNDS = 310_000
+MIN_PASSWORD_LENGTH = 12
+AUTH_LOGIN_WINDOW_SECONDS = 15 * 60
+AUTH_LOGIN_MAX_ATTEMPTS = 10
+STATIC_ASSET_PATHS = frozenset({"/", "/index.html", "/script.js", "/style.css", "/fintelmp-logo.svg", "/market-symbols.svg"})
+_auth_lock = threading.Lock()
+_auth_sessions: dict[str, tuple[str, str, float]] = {}
+_auth_login_failures: dict[str, list[float]] = {}
+HOST = os.environ.get("FINTELMP_HOST", "127.0.0.1")
+PORT = int(os.environ.get("FINTELMP_PORT", os.environ.get("DEBTLENS_PORT", "5000")))
+TSETMC_API = "https://cdn.tsetmc.com/api"
+REQUEST_TIMEOUT_SECONDS = 9
+INSTRUMENT_CACHE_SECONDS = 24 * 60 * 60
+QUOTE_CACHE_SECONDS = 8
+MAX_SYMBOLS = 20
+MARKET_CACHE_SECONDS = 30
+MARKET_QUOTE_CACHE_SECONDS = 180
+MARKET_ARAD_QUOTE_CACHE_SECONDS = 300
+MARKET_QUOTE_WORKERS = 24
+DEBT_MARKET_PARAMS = {
+    "market": 0,
+    "industrialGroup": "",
+    "paperTypes": list(range(1, 10)),
+    "showTraded": "false",
+    "withBestLimits": "false",
+    "hEven": "0",
+    "RefID": "0",
+}
+DEBT_MARKET_MAP_PARAMS = {
+    "market": "TseDebt-OtcDebt-",
+    "size": "1920",
+    "sector": "0",
+    "typeSelected": "1",
+    "hEven": "0",
+}
+DEBT_MARKET_TYPES = {208, 306, 706}
+
+_cache_lock = threading.Lock()
+_instrument_cache: dict[str, tuple[float, dict]] = {}
+_quote_cache: dict[str, tuple[float, dict]] = {}
+_market_quote_cache: dict[str, tuple[float, dict]] = {}
+_shareholder_cache: dict[str, tuple[float, dict]] = {}
+SHAREHOLDER_CACHE_SECONDS = 900
+_market_refresh_lock = threading.Lock()
+_market_cache: tuple[float, dict] | None = None
+
+IFB_YTM_URL = "https://www.ifb.ir/ytm.aspx"
+IFB_MARKET_MAKER_URL = "https://www.ifb.ir/MarketMaker/MarketMakingAuctionBasedList.aspx"
+IFB_CATALOG_CACHE_SECONDS = 24 * 60 * 60
+IFB_MARKET_MAKER_CACHE_SECONDS = 300
+IFB_DETAIL_CACHE_SECONDS = 21600
+IFB_REQUEST_TIMEOUT_SECONDS = 25
+_ifb_cache_lock = threading.Lock()
+_ifb_catalog_cache: tuple[float, dict] | None = None
+_ifb_market_maker_cache: tuple[float, dict] | None = None
+_ifb_detail_cache: dict[str, tuple[float, dict]] = {}
+
+
+class QuoteError(Exception):
+    def __init__(self, message: str, candidates: list[str] | None = None):
+        super().__init__(message)
+        self.candidates = candidates or []
+
+
+def _read_auth_users() -> list[dict]:
+    if not AUTH_FILE.exists():
+        return []
+    with AUTH_FILE.open("r", encoding="utf-8") as auth_file:
+        data = json.load(auth_file)
+    users = data.get("users", []) if isinstance(data, dict) else []
+    return users if isinstance(users, list) else []
+
+
+def _save_auth_users(users: list[dict]) -> None:
+    temporary = AUTH_FILE.with_suffix(".tmp")
+    with temporary.open("w", encoding="utf-8") as auth_file:
+        json.dump({"users": users}, auth_file, ensure_ascii=False, indent=2)
+    os.replace(temporary, AUTH_FILE)
+
+
+def _make_password_record(username: str, password: str, role: str) -> dict:
+    salt = secrets.token_bytes(16)
+    digest = hashlib.pbkdf2_hmac("sha256", password.encode("utf-8"), salt, AUTH_PBKDF2_ROUNDS)
+    return {"username": username, "salt": salt.hex(), "password_hash": digest.hex(), "role": role}
+
+
+def normalized_symbol(value: object) -> str:
+    text = unicodedata.normalize("NFKC", str(value or ""))
+    text = text.replace("ي", "ی").replace("ك", "ک").replace("ۀ", "ه")
+    text = text.translate(str.maketrans("۰۱۲۳۴۵۶۷۸۹٠١٢٣٤٥٦٧٨٩", "01234567890123456789"))
+    return re.sub(r"\s+", "", text).casefold()
+
+
+def fetch_ifb_html(url: str) -> str:
+    request = Request(
+        url,
+        headers={
+            "Accept": "text/html,application/xhtml+xml",
+            "Referer": "https://www.ifb.ir/",
+            "User-Agent": "Mozilla/5.0 (compatible; FintelmpLocal/1.0)",
+        },
+    )
+    try:
+        with urlopen(request, timeout=IFB_REQUEST_TIMEOUT_SECONDS) as response:
+            return response.read().decode("utf-8-sig", errors="replace")
+    except (HTTPError, URLError, TimeoutError, OSError) as exc:
+        raise QuoteError(f"دریافت اطلاعات از فرابورس ناموفق بود: {exc}") from exc
+
+
+def _ifb_text(markup: str) -> str:
+    markup = re.sub(r"(?is)<(script|style)\b[^>]*>.*?</\1>", " ", markup)
+    markup = re.sub(r"(?is)<br\b[^>]*>", " ", markup)
+    markup = re.sub(r"(?is)<[^>]+>", " ", markup)
+    return re.sub(r"\s+", " ", html_unescape(markup)).strip()
+
+
+def _ifb_digits(value: object) -> str:
+    digit_map = str.maketrans(
+        "۰۱۲۳۴۵۶۷۸۹٠١٢٣٤٥٦٧٨٩",
+        "01234567890123456789",
+    )
+    return unicodedata.normalize("NFKC", str(value or "")).translate(digit_map)
+
+
+def _ifb_number(value: object, percent: bool = False) -> float | None:
+    text = _ifb_digits(value).strip()
+    text = text.replace("٪", "").replace("%", "").replace("٫", ".")
+    if percent:
+        text = text.replace("/", ".").replace(",", ".")
+    else:
+        text = text.replace(",", "").replace("٬", "")
+    match = re.search(r"[-+]?\d+(?:\.\d+)?", text)
+    if not match:
+        return None
+    try:
+        return float(match.group(0))
+    except ValueError:
+        return None
+
+
+def _ifb_money(value: object) -> float | None:
+    text = _ifb_digits(value).strip().replace(" ", "")
+    if not text:
+        return None
+    # IFB presents fractional rials with a slash (for example 115,315/07).
+    if "/" in text:
+        text = text.replace(",", "").replace("٬", "").replace("/", ".")
+    else:
+        text = text.replace(",", "").replace("٬", "").replace("٫", ".")
+    match = re.search(r"[-+]?\d+(?:\.\d+)?", text)
+    if not match:
+        return None
+    try:
+        return float(match.group(0))
+    except ValueError:
+        return None
+
+
+def _ifb_coupon_payments(page: str, face_value: float | None) -> list[dict]:
+    table = re.search(
+        r'(?is)<table\b[^>]*\bid=["\']ContentPlaceHolder1_grdPBs["\'][^>]*>(.*?)</table>',
+        page,
+    )
+    if not table:
+        return []
+    payments: dict[tuple[str, float], dict] = {}
+    for row in re.finditer(r"(?is)<tr\b[^>]*>(.*?)</tr>", table.group(1)):
+        cells = re.findall(r"(?is)<t[dh]\b[^>]*>(.*?)</t[dh]>", row.group(1))
+        if len(cells) < 2:
+            continue
+        date = _ifb_date(_ifb_text(cells[0]))
+        amount = _ifb_money(_ifb_text(cells[1]))
+        if not date or amount is None:
+            continue
+        # The IFB grid also lists redemption of face value on maturity.
+        if face_value is not None and abs(amount - face_value) < 0.01:
+            continue
+        payments[(date, amount)] = {"date": date, "amount": amount}
+    return sorted(payments.values(), key=lambda payment: payment["date"], reverse=True)
+
+
+def _ifb_date(value: object) -> str:
+    text = _ifb_digits(value).strip()
+    match = re.search(r"(?<!\d)(\d{4})[./-](\d{1,2})[./-](\d{1,2})(?!\d)", text)
+    if not match:
+        return text
+    year, month, day = (int(part) for part in match.groups())
+    return f"{year:04d}/{month:02d}/{day:02d}"
+
+
+def _ifb_table_rows(markup: str):
+    for row_match in re.finditer(r"(?is)<tr\b[^>]*>(.*?)</tr>", markup):
+        cells = [
+            _ifb_text(cell_match.group(1))
+            for cell_match in re.finditer(
+                r"(?is)<t[dh]\b[^>]*>(.*?)</t[dh]>",
+                row_match.group(1),
+            )
+        ]
+        if cells:
+            yield cells
+
+
+def _ifb_interval_months(value: object) -> int | None:
+    text = _ifb_digits(value).strip()
+    if not text:
+        return None
+    if "سالانه" in text:
+        return 12
+    amount = _ifb_number(text)
+    if amount is None:
+        word_amounts = {"شش": 6, "سه": 3, "دو": 2, "یک": 1, "يک": 1}
+        amount = next((number for word, number in word_amounts.items() if word in text), None)
+    if amount is None:
+        return None
+    if "سال" in text or "ساله" in text:
+        return int(amount * 12)
+    if "ماه" in text:
+        return int(amount)
+    if "سالانه" in text:
+        return 12
+    return int(amount) if amount in (1, 2, 3, 4, 6, 12) else None
+
+
+def get_ifb_catalog(force_refresh: bool = False) -> dict:
+    global _ifb_catalog_cache
+    now = time.time()
+    with _ifb_cache_lock:
+        if not force_refresh and _ifb_catalog_cache and now - _ifb_catalog_cache[0] < IFB_CATALOG_CACHE_SECONDS:
+            return _ifb_catalog_cache[1]
+        page = fetch_ifb_html(IFB_YTM_URL)
+        ids_by_symbol: dict[str, str] = {}
+        for option in re.finditer(r"(?is)<option\b([^>]*)>(.*?)</option>", page):
+            value = re.search(r"(?i)\bvalue\s*=\s*[\"']?(\d+)", option.group(1))
+            symbol = _ifb_text(option.group(2))
+            if value and symbol:
+                ids_by_symbol[normalized_symbol(symbol)] = value.group(1)
+
+        ytm_table_ids = {
+            "contentplaceholder1_grdytm",
+            "contentplaceholder1_grdytmforkhazaneh",
+        }
+        ytm_rows = []
+        for table_match in re.finditer(r"(?is)<table\b([^>]*)>(.*?)</table>", page):
+            table_attrs, table_markup = table_match.groups()
+            table_id = re.search(r"""(?i)\bid\s*=\s*["']([^"']+)["']""", table_attrs)
+            if table_id and table_id.group(1).casefold() in ytm_table_ids:
+                ytm_rows.extend(_ifb_table_rows(table_markup))
+
+        yields_by_symbol: dict[str, dict] = {}
+        for cells in ytm_rows:
+            if len(cells) < 6 or not re.fullmatch(r"\d+", _ifb_digits(cells[0]).strip()):
+                continue
+            symbol = cells[1]
+            key = normalized_symbol(symbol)
+            if not key:
+                continue
+            record = {
+                "symbol": symbol,
+                "ifbId": ids_by_symbol.get(key),
+                "ifbUrl": None,
+                "ifbPrice": _ifb_number(cells[2]),
+                "ytmDate": _ifb_date(cells[3]),
+                "maturityDate": _ifb_date(cells[4]),
+                "ytm": _ifb_number(cells[5], percent=True),
+            }
+            if record["ifbId"]:
+                record["ifbUrl"] = (
+                    "https://www.ifb.ir/Instrumentsmfi.aspx?id="
+                    + record["ifbId"]
+                )
+            yields_by_symbol[key] = record
+
+        result = {
+            "success": True,
+            "source": "IFB",
+            "count": len(yields_by_symbol),
+            "data": list(yields_by_symbol.values()),
+        }
+        _ifb_catalog_cache = (now, result)
+        return result
+
+
+def get_ifb_market_makers() -> dict[str, str]:
+    global _ifb_market_maker_cache
+    now = time.time()
+    with _ifb_cache_lock:
+        if _ifb_market_maker_cache and now - _ifb_market_maker_cache[0] < IFB_MARKET_MAKER_CACHE_SECONDS:
+            return _ifb_market_maker_cache[1]
+        try:
+            page = fetch_ifb_html(IFB_MARKET_MAKER_URL)
+            makers: dict[str, str] = {}
+            for cells in _ifb_table_rows(page):
+                if len(cells) < 2 or normalized_symbol(cells[0]) == normalized_symbol("نماد"):
+                    continue
+                symbol_key = normalized_symbol(cells[0])
+                if symbol_key:
+                    makers[symbol_key] = cells[1]
+        except QuoteError:
+            makers = {}
+        _ifb_market_maker_cache = (now, makers)
+        return makers
+
+
+def get_ifb_instrument_details(symbol: str) -> dict:
+    requested_key = normalized_symbol(symbol)
+    catalog = get_ifb_catalog()
+    market_record = next(
+        (
+            row for row in catalog["data"]
+            if normalized_symbol(row.get("symbol")) == requested_key
+        ),
+        None,
+    )
+    if not market_record or not market_record.get("ifbId"):
+        raise QuoteError("نماد در فهرست فرابورس پیدا نشد.")
+
+    instrument_id = str(market_record["ifbId"])
+    now = time.time()
+    with _ifb_cache_lock:
+        cached = _ifb_detail_cache.get(instrument_id)
+        if cached and now - cached[0] < IFB_DETAIL_CACHE_SECONDS:
+            return cached[1]
+
+    page = fetch_ifb_html(
+        "https://www.ifb.ir/Instrumentsmfi.aspx?id=" + quote(instrument_id)
+    )
+    labels = {
+        normalized_symbol("تاریخ سررسید"): "maturityDate",
+        normalized_symbol("تاریخ پرداخت اولین سود"): "firstCouponDate",
+        normalized_symbol("مواعد پرداخت سود"): "couponInterval",
+        normalized_symbol("ناشر"): "issuer",
+        normalized_symbol("نرخ سود اسمی"): "couponRate",
+        normalized_symbol("مبلغ اسمی هر ورقه"): "faceValue",
+        normalized_symbol("نوع ابزار"): "instrumentType",
+    }
+    fields: dict[str, str] = {}
+    for cells in _ifb_table_rows(page):
+        if len(cells) < 2:
+            continue
+        field = labels.get(normalized_symbol(cells[0].rstrip(":：")))
+        if field:
+            fields[field] = cells[1]
+
+    face_value = _ifb_money(fields.get("faceValue"))
+    coupon_payments = _ifb_coupon_payments(page, face_value)
+    makers = get_ifb_market_makers()
+    result = {
+        "success": True,
+        "symbol": market_record["symbol"],
+        "ifbId": instrument_id,
+        "ifbUrl": market_record["ifbUrl"],
+        "source": "IFB",
+        "ytm": market_record.get("ytm"),
+        "ytmDate": market_record.get("ytmDate"),
+        "ifbPrice": market_record.get("ifbPrice"),
+        "maturityDate": fields.get("maturityDate") or market_record.get("maturityDate"),
+        "firstCouponDate": fields.get("firstCouponDate"),
+        "couponInterval": fields.get("couponInterval"),
+        "couponIntervalMonths": _ifb_interval_months(fields.get("couponInterval")),
+        "issuer": fields.get("issuer"),
+        "couponRate": _ifb_number(fields.get("couponRate")),
+        "faceValue": face_value,
+        "couponPayments": coupon_payments,
+        "instrumentType": fields.get("instrumentType"),
+        "marketMaker": makers.get(requested_key),
+    }
+    with _ifb_cache_lock:
+        _ifb_detail_cache[instrument_id] = (now, result)
+    return result
+
+def fetch_json(url: str) -> dict | list:
+    request = Request(
+        url,
+        headers={
+            "Accept": "application/json",
+            "Referer": "https://www.tsetmc.com/",
+            "User-Agent": "Mozilla/5.0 (compatible; FintelmpLocal/1.0)",
+        },
+    )
+    try:
+        with urlopen(request, timeout=REQUEST_TIMEOUT_SECONDS) as response:
+            return json.loads(response.read().decode("utf-8-sig"))
+    except HTTPError as exc:
+        raise QuoteError(f"منبع بازار پاسخ HTTP {exc.code} برگرداند.") from exc
+    except (URLError, TimeoutError, OSError) as exc:
+        raise QuoteError(f"ارتباط با منبع بازار برقرار نشد: {exc}") from exc
+    except (UnicodeDecodeError, json.JSONDecodeError) as exc:
+        raise QuoteError("پاسخ منبع بازار JSON معتبر نبود.") from exc
+
+
+def instrument_rows(payload: dict | list) -> list[dict]:
+    if isinstance(payload, list):
+        return [row for row in payload if isinstance(row, dict)]
+    if isinstance(payload, dict):
+        for key in ("instrumentSearch", "instruments", "data", "result", "results"):
+            rows = payload.get(key)
+            if isinstance(rows, list):
+                return [row for row in rows if isinstance(row, dict)]
+    return []
+
+
+def resolve_instrument(symbol: str) -> dict:
+    cache_key = normalized_symbol(symbol)
+    now = time.monotonic()
+    with _cache_lock:
+        cached = _instrument_cache.get(cache_key)
+        if cached and now - cached[0] < INSTRUMENT_CACHE_SECONDS:
+            return cached[1]
+
+    # TSETMC symbols are written without the visual space used in Fintelmp.
+    search_term = re.sub(r"\s+", "", unicodedata.normalize("NFKC", symbol)).strip()
+    url = f"{TSETMC_API}/Instrument/GetInstrumentSearch/{quote(search_term, safe='')}"
+    rows = instrument_rows(fetch_json(url))
+    exact = [
+        row
+        for row in rows
+        if normalized_symbol(row.get("lVal18AFC") or row.get("symbol") or row.get("ticker")) == cache_key
+    ]
+
+    if not exact:
+        prefix = [
+            row
+            for row in rows
+            if normalized_symbol(row.get("lVal18AFC") or row.get("symbol") or row.get("ticker")).startswith(cache_key)
+        ]
+        if len(prefix) == 1:
+            exact = prefix
+        elif len(prefix) > 1:
+            names = [str(row.get("lVal18AFC") or row.get("lVal30") or "") for row in prefix[:5]]
+            raise QuoteError(f"نماد «{symbol}» کوتاه یا مبهم است.", names)
+
+    if not exact:
+        raise QuoteError(f"نماد «{symbol}» در جست‌وجوی منبع بازار پیدا نشد.")
+    if len(exact) > 1:
+        names = [str(row.get("lVal30") or row.get("lVal18AFC") or "") for row in exact[:5]]
+        raise QuoteError(f"برای نماد «{symbol}» چند شناسه پیدا شد؛ انتخاب دقیق لازم است.", names)
+
+    row = exact[0]
+    ins_code = str(row.get("insCode") or "").strip()
+    if not ins_code:
+        raise QuoteError(f"شناسه بازار نماد «{symbol}» در پاسخ وجود نداشت.")
+    resolved = {"insCode": ins_code, "source_symbol": str(row.get("lVal18AFC") or symbol)}
+    with _cache_lock:
+        _instrument_cache[cache_key] = (now, resolved)
+    return resolved
+
+
+def closing_price(ins_code: str) -> dict:
+    now = time.monotonic()
+    with _cache_lock:
+        cached = _quote_cache.get(ins_code)
+        if cached and now - cached[0] < QUOTE_CACHE_SECONDS:
+            return cached[1]
+
+    payload = fetch_json(f"{TSETMC_API}/ClosingPrice/GetClosingPriceInfo/{quote(ins_code, safe='')}")
+    info = payload.get("closingPriceInfo") if isinstance(payload, dict) else None
+    if not isinstance(info, dict):
+        raise QuoteError("اطلاعات قیمت پایانی در پاسخ منبع بازار وجود نداشت.")
+
+    result = {
+        "last": info.get("pDrCotVal"),
+        "close": info.get("pClosing"),
+        "volume": info.get("qTotTran5J"),
+        "trade_value": info.get("qTotCap"),
+        "price_yesterday": info.get("priceYesterday"),
+        "trade_date": info.get("dEven"),
+        "trade_time": info.get("hEven"),
+    }
+    if not any(isinstance(result[key], (int, float)) and result[key] > 0 for key in ("last", "close")):
+        raise QuoteError("منبع بازار برای این نماد هنوز قیمت معتبر ندارد.")
+    with _cache_lock:
+        _quote_cache[ins_code] = (now, result)
+    return result
+
+
+def market_closing_price(
+    ins_code: str,
+    cache_seconds: int = MARKET_QUOTE_CACHE_SECONDS,
+    include_daily_history: bool = False,
+) -> dict:
+    """Return the latest stored trade price, including on no-trade days."""
+    now = time.monotonic()
+    with _cache_lock:
+        cached = _market_quote_cache.get(ins_code)
+        if cached and now - cached[0] < cache_seconds:
+            return cached[1]
+
+    payload = fetch_json(f"{TSETMC_API}/ClosingPrice/GetClosingPriceInfo/{quote(ins_code, safe='')}")
+    info = payload.get("closingPriceInfo") if isinstance(payload, dict) else None
+    if not isinstance(info, dict):
+        raise QuoteError("اطلاعات قیمت آخرین معامله در پاسخ منبع بازار وجود نداشت.")
+
+    last = _number(info.get("pDrCotVal"))
+    close = _number(info.get("pClosing"))
+    result = {
+        "last": last if last and last > 0 else None,
+        "close": close if close and close > 0 else None,
+        "volume": _number(info.get("qTotTran5J")),
+        "trade_value": _number(info.get("qTotCap")),
+        "price_yesterday": _number(info.get("priceYesterday")),
+        "trade_date": info.get("dEven"),
+        "trade_time": info.get("hEven"),
+    }
+    if include_daily_history and (not result["volume"] or result["volume"] <= 0 or not result["trade_date"]):
+        try:
+            daily_payload = fetch_json(
+                f"{TSETMC_API}/ClosingPrice/GetClosingPriceDailyList/"
+                f"{quote(ins_code, safe='')}/10"
+            )
+            daily_rows = daily_payload.get("closingPriceDaily", []) if isinstance(daily_payload, dict) else []
+            for daily in daily_rows if isinstance(daily_rows, list) else []:
+                if not isinstance(daily, dict):
+                    continue
+                daily_volume = _number(daily.get("qTotTran5J")) or 0
+                daily_trades = _number(daily.get("zTotTran")) or 0
+                daily_last = _number(daily.get("pDrCotVal"))
+                if daily_volume <= 0 or daily_trades <= 0 or not daily_last or daily_last <= 0:
+                    continue
+                result.update({
+                    "last": daily_last,
+                    "close": _number(daily.get("pClosing")) or result["close"],
+                    "volume": daily_volume,
+                    "trade_value": _number(daily.get("qTotCap")) or result["trade_value"],
+                    "price_yesterday": _number(daily.get("priceYesterday")) or result["price_yesterday"],
+                    "trade_date": daily.get("dEven"),
+                    "trade_time": daily.get("hEven"),
+                })
+                break
+        except Exception:
+            # Preserve the latest stored quote if the optional trade history is unavailable.
+            pass
+    with _cache_lock:
+        _market_quote_cache[ins_code] = (now, result)
+    return result
+
+
+def get_symbol_quote(symbol: str) -> dict:
+    instrument = resolve_instrument(symbol)
+    quote_data = closing_price(instrument["insCode"])
+    trade_value = quote_data["trade_value"]
+    return {
+        "symbol": symbol,
+        "source_symbol": instrument["source_symbol"],
+        "last": quote_data["last"],
+        "close": quote_data["close"],
+        "volume": quote_data["volume"],
+        "tradeValue": trade_value,
+        "value_m_toman": trade_value / 10_000_000 if isinstance(trade_value, (int, float)) else None,
+        "timestamp": datetime.now(timezone.utc).isoformat(timespec="seconds"),
+    }
+
+
+def _market_rows(payload: dict | list) -> list[dict]:
+    if isinstance(payload, list):
+        return [row for row in payload if isinstance(row, dict)]
+    if isinstance(payload, dict):
+        for key in ("marketwatch", "marketWatch", "marketMap", "market_map", "data", "items", "result", "results"):
+            rows = payload.get(key)
+            if isinstance(rows, list):
+                return [row for row in rows if isinstance(row, dict)]
+    return []
+
+
+def _number(value: object) -> float | int | None:
+    if isinstance(value, bool) or value is None:
+        return None
+    if isinstance(value, (int, float)):
+        return value
+    try:
+        return float(str(value).replace(",", "").strip())
+    except (TypeError, ValueError):
+        return None
+
+
+def get_tsetmc_shareholders(ins_code: str) -> dict:
+    code = str(ins_code or "").translate(
+        str.maketrans("۰۱۲۳۴۵۶۷۸۹٠١٢٣٤٥٦٧٨٩", "01234567890123456789")
+    ).strip()
+    if not re.fullmatch(r"\d{5,32}", code):
+        raise QuoteError("شناسه نماد برای دریافت سهامداران معتبر نیست.")
+
+    now = time.monotonic()
+    with _cache_lock:
+        cached = _shareholder_cache.get(code)
+        if cached and now - cached[0] < SHAREHOLDER_CACHE_SECONDS:
+            return cached[1]
+
+    payload = fetch_json(
+        f"{TSETMC_API}/Shareholder/GetInstrumentShareHolderLast/{quote(code, safe='')}"
+    )
+    source_rows = payload.get("shareHolder", []) if isinstance(payload, dict) else []
+    if not isinstance(source_rows, list):
+        source_rows = []
+
+    unique: dict[str, dict] = {}
+    for row in source_rows:
+        if not isinstance(row, dict):
+            continue
+        name = str(row.get("shareHolderName") or "").strip()
+        key = normalized_symbol(name)
+        if not key:
+            continue
+        unique[key] = {
+            "name": name,
+            "shares": _number(row.get("numberOfShares")),
+            "percent": _number(row.get("perOfShares")),
+        }
+    data = sorted(
+        unique.values(),
+        key=lambda holder: holder["percent"] if holder["percent"] is not None else -1,
+        reverse=True,
+    )
+    result = {
+        "success": True,
+        "source": "TSETMC",
+        "insCode": code,
+        "count": len(data),
+        "data": data,
+    }
+    with _cache_lock:
+        _shareholder_cache[code] = (now, result)
+    return result
+
+
+def get_debt_market_snapshot() -> dict:
+    """Fetch the full fixed-income universe and attach each latest trade price."""
+    global _market_cache
+    with _market_refresh_lock:
+        now = time.monotonic()
+        with _cache_lock:
+            cached = _market_cache
+        if cached and now - cached[0] < MARKET_CACHE_SECONDS:
+            return cached[1]
+
+        query = urlencode(DEBT_MARKET_PARAMS, doseq=True)
+        marketwatch_url = f"{TSETMC_API}/ClosingPrice/GetMarketWatch?{query}"
+        map_query = urlencode(DEBT_MARKET_MAP_PARAMS)
+        marketmap_url = f"{TSETMC_API}/ClosingPrice/GetMarketMap?{map_query}"
+        try:
+            with ThreadPoolExecutor(max_workers=2) as source_executor:
+                marketwatch_future = source_executor.submit(fetch_json, marketwatch_url)
+                marketmap_future = source_executor.submit(fetch_json, marketmap_url)
+                source_rows = _market_rows(marketwatch_future.result())
+                try:
+                    marketmap_rows = _market_rows(marketmap_future.result())
+                except Exception:
+                    marketmap_rows = []
+
+            debt_by_code: dict[str, dict] = {}
+            for row in source_rows:
+                if _number(row.get("yVal")) not in DEBT_MARKET_TYPES:
+                    continue
+                symbol = str(row.get("lva") or row.get("lVal18AFC") or row.get("symbol") or "").strip()
+                ins_code = str(row.get("insCode") or "").strip()
+                if not symbol or not ins_code:
+                    continue
+                debt_by_code[ins_code] = dict(row)
+
+            for market_row in marketmap_rows:
+                ins_code = str(market_row.get("insCode") or "").strip()
+                if not ins_code:
+                    continue
+                if ins_code in debt_by_code:
+                    debt_by_code[ins_code]["_watchRow"] = debt_by_code[ins_code].copy()
+                    debt_by_code[ins_code].update(market_row)
+                else:
+                    debt_by_code[ins_code] = dict(market_row)
+
+            debt_rows = list(debt_by_code.values())
+
+            if not debt_rows:
+                raise QuoteError("فهرست نمادهای اوراق بدهی از نمای کامل بازار خالی بود.")
+
+            missing_prices = []
+            for row in debt_rows:
+                watch_row = row.get("_watchRow") if isinstance(row.get("_watchRow"), dict) else {}
+                symbol = normalized_symbol(row.get("lVal18AFC") or row.get("lva") or watch_row.get("lva"))
+                last = max(
+                    _number(row.get("pDrCotVal")) or 0,
+                    _number(watch_row.get("pDrCotVal")) or 0,
+                )
+                volume = max(
+                    _number(row.get("qTotTran5J")) or 0,
+                    _number(watch_row.get("qTotTran5J")) or 0,
+                )
+                # The market watch already carries the latest traded price.
+                # Fetch closing history only when that price is missing; doing
+                # it for every no-trade ARAD row makes each refresh slow.
+                if last <= 0:
+                    missing_prices.append(row)
+            fallback_quotes: dict[str, dict] = {}
+
+            def load_market_quote(row: dict) -> tuple[str, dict | None]:
+                ins_code = str(row.get("insCode") or "").strip()
+                watch_row = row.get("_watchRow") if isinstance(row.get("_watchRow"), dict) else {}
+                symbol = normalized_symbol(row.get("lVal18AFC") or row.get("lva") or watch_row.get("lva"))
+                cache_seconds = (
+                    MARKET_ARAD_QUOTE_CACHE_SECONDS
+                    if symbol.startswith("اراد")
+                    else MARKET_QUOTE_CACHE_SECONDS
+                )
+                try:
+                    return ins_code, market_closing_price(
+                        ins_code,
+                        cache_seconds,
+                        include_daily_history=symbol.startswith("اراد"),
+                    )
+                except Exception:
+                    return ins_code, None
+
+            if missing_prices:
+                with ThreadPoolExecutor(max_workers=MARKET_QUOTE_WORKERS) as executor:
+                    futures = [executor.submit(load_market_quote, row) for row in missing_prices]
+                    for future in as_completed(futures):
+                        ins_code, quote_data = future.result()
+                        if quote_data:
+                            fallback_quotes[ins_code] = quote_data
+
+            now_utc = datetime.now(timezone.utc).isoformat(timespec="seconds")
+            data: list[dict] = []
+            type_labels = {208: "صکوک", 306: "اوراق بدهی", 706: "اوراق دولتی"}
+            for row in debt_rows:
+                watch_row = row.get("_watchRow") if isinstance(row.get("_watchRow"), dict) else {}
+                symbol = str(row.get("lVal18AFC") or row.get("lva") or watch_row.get("lva") or row.get("symbol") or "").strip()
+                ins_code = str(row.get("insCode") or "").strip()
+                fallback = fallback_quotes.get(ins_code, {})
+                live_last = _number(row.get("pDrCotVal"))
+                watch_last = _number(watch_row.get("pDrCotVal"))
+                if (not live_last or live_last <= 0) and watch_last and watch_last > 0:
+                    live_last = watch_last
+                last = live_last if live_last and live_last > 0 else fallback.get("last")
+                close = _number(row.get("pClosing"))
+                watch_close = _number(watch_row.get("pClosing"))
+                if (not close or close <= 0) and watch_close and watch_close > 0:
+                    close = watch_close
+                if not close or close <= 0:
+                    close = fallback.get("close")
+                volume = _number(row.get("qTotTran5J"))
+                watch_volume = _number(watch_row.get("qTotTran5J"))
+                if (volume is None or volume <= 0) and watch_volume and watch_volume > 0:
+                    volume = watch_volume
+                marketwatch_volume = volume if volume and volume > 0 else 0
+                if not marketwatch_volume and fallback.get("volume") and fallback["volume"] > 0:
+                    volume = fallback.get("volume")
+                has_marketwatch_trade = bool(marketwatch_volume)
+                if not has_marketwatch_trade and symbol.startswith("اراد") and fallback.get("last"):
+                    last = fallback["last"]
+                trade_value = _number(row.get("qTotCap"))
+                watch_trade_value = _number(watch_row.get("qTotCap"))
+                if (trade_value is None or trade_value <= 0) and watch_trade_value and watch_trade_value > 0:
+                    trade_value = watch_trade_value
+                if (trade_value is None or trade_value <= 0) and fallback.get("trade_value") and fallback["trade_value"] > 0:
+                    trade_value = fallback.get("trade_value")
+                change_percent = _number(row.get("priceChangePercent"))
+                if change_percent is None:
+                    change_percent = _number(row.get("percent"))
+                if change_percent is None:
+                    change_percent = _number(watch_row.get("priceChangePercent")) or _number(watch_row.get("pcpc"))
+                price_yesterday = _number(row.get("priceYesterday")) or _number(watch_row.get("priceYesterday")) or fallback.get("price_yesterday")
+                if not has_marketwatch_trade and symbol.startswith("اراد") and fallback.get("volume"):
+                    change_percent = None
+                if change_percent is None and close and price_yesterday and price_yesterday > 0:
+                    change_percent = (close / price_yesterday - 1) * 100
+                trade_date = (row.get("dEven") or watch_row.get("dEven")) if has_marketwatch_trade else None
+                trade_time = (row.get("hEvenShow") or row.get("hEven") or watch_row.get("hEven")) if has_marketwatch_trade else None
+                if not has_marketwatch_trade and fallback.get("volume") and fallback["volume"] > 0:
+                    trade_date = fallback.get("trade_date")
+                    trade_time = fallback.get("trade_time")
+                y_value = _number(row.get("yVal")) or _number(watch_row.get("yVal")) or 0
+                data.append({
+                    "insCode": ins_code,
+                    "symbol": symbol,
+                    "name": str(row.get("lVal30") or row.get("lvc") or watch_row.get("lvc") or "").strip(),
+                    "category": type_labels.get(int(y_value), str(row.get("lSecVal") or "اوراق بدهی").strip()),
+                    "last": last,
+                    "close": close,
+                    "volume": volume,
+                    "tradeValue": trade_value,
+                    "value_m_toman": trade_value / 10_000_000 if trade_value is not None else None,
+                    "priceChangePercent": change_percent,
+                    "tradeTime": trade_time,
+                    "tradeDate": trade_date,
+                    "hasLiveTrade": has_marketwatch_trade,
+                    "priceSource": "marketwatch" if has_marketwatch_trade and live_last and live_last > 0 else "closingPriceInfo",
+                    "timestamp": now_utc,
+                })
+            body = {
+                "success": True,
+                "stale": False,
+                "count": len(data),
+                "lastUpdated": now_utc,
+                "data": data,
+                "message": "فهرست اوراق بدهی و آخرین قیمت معامله از TSETMC دریافت شد.",
+            }
+            with _cache_lock:
+                _market_cache = (time.monotonic(), body)
+            return body
+        except Exception as exc:
+            with _cache_lock:
+                cached = _market_cache
+            if cached:
+                stale_body = dict(cached[1])
+                stale_body.update({
+                    "stale": True,
+                    "message": "اتصال به منبع بازار برقرار نشد؛ آخرین فهرست دریافت‌شده نمایش داده می‌شود.",
+                    "error": str(exc) or "خطای نامشخص",
+                })
+                return stale_body
+            raise
+
+
+class FintelmpHandler(SimpleHTTPRequestHandler):
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, directory=str(ROOT), **kwargs)
+
+    def list_directory(self, path):
+        self.send_error(404, "Directory listing is disabled")
+        return None
+
+    def end_headers(self):
+        self.send_header("X-Content-Type-Options", "nosniff")
+        self.send_header("Cache-Control", "no-store")
+        self.send_header("Referrer-Policy", "strict-origin-when-cross-origin")
+        self.send_header("X-Frame-Options", "DENY")
+        self.send_header("Permissions-Policy", "camera=(), microphone=(), geolocation=()")
+        if os.environ.get("FINTELMP_COOKIE_SECURE", "0") == "1":
+            self.send_header("Strict-Transport-Security", "max-age=31536000; includeSubDomains")
+        super().end_headers()
+
+    def send_json(self, status: int, body: dict):
+        data = json.dumps(body, ensure_ascii=False).encode("utf-8")
+        self.send_response(status)
+        self.send_header("Content-Type", "application/json; charset=utf-8")
+        self.send_header("Content-Length", str(len(data)))
+        self.end_headers()
+        self.wfile.write(data)
+
+    def session_cookie(self, token: str, max_age: int = AUTH_SESSION_SECONDS) -> str:
+        value = f"fintelmp_session={token}; Path=/; HttpOnly; SameSite=Strict; Max-Age={max_age}"
+        if os.environ.get("FINTELMP_COOKIE_SECURE", "0") == "1":
+            value += "; Secure"
+        return value
+
+    def send_auth_json(self, status: int, body: dict, cookie: str | None = None):
+        data = json.dumps(body, ensure_ascii=False).encode("utf-8")
+        self.send_response(status)
+        self.send_header("Content-Type", "application/json; charset=utf-8")
+        self.send_header("Content-Length", str(len(data)))
+        if cookie:
+            self.send_header("Set-Cookie", cookie)
+        self.end_headers()
+        self.wfile.write(data)
+
+    def auth_client_key(self) -> str:
+        if os.environ.get("FINTELMP_TRUST_PROXY", "0") == "1":
+            forwarded = self.headers.get("X-Forwarded-For", "").split(",", 1)[0].strip()
+            if forwarded:
+                return forwarded[:128]
+        return self.client_address[0]
+
+    def authenticated_user(self) -> dict | None:
+        try:
+            cookies = SimpleCookie(self.headers.get("Cookie", ""))
+            token = cookies.get("fintelmp_session")
+            if not token:
+                return None
+            with _auth_lock:
+                session = _auth_sessions.get(token.value)
+                if not session:
+                    return None
+                username, role, expires = session
+                if expires < time.time():
+                    _auth_sessions.pop(token.value, None)
+                    return None
+            return {"username": username, "role": role}
+        except Exception:
+            return None
+
+    def send_login_page(self):
+        try:
+            users = _read_auth_users()
+        except Exception:
+            self.send_error(500, "Authentication configuration is unavailable")
+            return
+        allow_web_setup = os.environ.get("FINTELMP_ALLOW_WEB_SETUP", "1") == "1"
+        setup_required = not users and allow_web_setup
+        if not users and not allow_web_setup:
+            self.send_error(503, "Administrator account is not configured")
+            return
+        password_minlength = MIN_PASSWORD_LENGTH if setup_required else 8
+        logo_svg = (Path(__file__).resolve().parent / "fintelmp-logo.svg").read_text(encoding="utf-8")
+        endpoint = "/api/auth/setup" if setup_required else "/api/auth/login"
+        html = f'''<!doctype html><html lang="fa" dir="rtl"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Fintelmp</title>
+<style>*{{box-sizing:border-box}}
+:root{{color-scheme:light}}
+body{{position:relative;isolation:isolate;display:grid;place-items:center;min-width:320px;min-height:100vh;min-height:100svh;margin:0;padding:clamp(18px,4vw,48px);overflow-x:hidden;background:radial-gradient(ellipse at 14% 12%,rgba(181,139,90,.22),transparent 36%),radial-gradient(ellipse at 88% 82%,rgba(111,101,84,.17),transparent 34%),linear-gradient(135deg,#f8f6f1,#ebe4d6);font-family:"Vazirmatn",Tahoma,Arial,sans-serif;color:#302c26}}
+body::before,body::after{{position:fixed;z-index:-1;content:"";pointer-events:none;border:1px solid rgba(181,139,90,.17);border-radius:50%}}
+body::before{{width:min(44vw,510px);aspect-ratio:1;top:-20%;left:-12%;box-shadow:0 0 0 34px rgba(181,139,90,.035),0 0 0 72px rgba(181,139,90,.025)}}
+body::after{{width:min(30vw,340px);aspect-ratio:1;right:-10%;bottom:-22%;border-color:rgba(134,126,107,.18);box-shadow:0 0 0 30px rgba(134,126,107,.035)}}
+.box{{position:relative;display:flex;flex-direction:column;justify-content:center;width:min(100%,540px);min-height:540px;aspect-ratio:1;padding:54px;overflow:hidden;border:1px solid rgba(255,255,255,.96);border-radius:50%;background:linear-gradient(145deg,rgba(255,255,255,.97),rgba(248,244,235,.94));box-shadow:0 34px 88px rgba(62,49,27,.16),0 5px 20px rgba(181,139,90,.09),inset 0 1px rgba(255,255,255,.98);-webkit-backdrop-filter:blur(20px) saturate(125%);backdrop-filter:blur(20px) saturate(125%);animation:login-enter .42s cubic-bezier(.2,.7,.2,1) both}}
+.box::before{{position:absolute;inset:12px;content:"";pointer-events:none;border:1px solid rgba(181,139,90,.20);border-radius:50%;box-shadow:inset 0 0 28px rgba(181,139,90,.035)}}
+.box>*{{position:relative;z-index:1}}.brand{{display:flex;align-items:center;justify-content:center;gap:12px;margin:0 0 20px;color:#302c26}}
+.brand-mark{{display:block;flex:0 0 58px;width:58px;height:58px;overflow:hidden;border:1px solid rgba(181,139,90,.32);border-radius:18px;box-shadow:0 11px 25px rgba(75,59,34,.22),inset 0 1px rgba(255,255,255,.8)}}
+.brand-mark svg{{display:block;width:100%;height:100%}}
+.brand-name{{font-size:25px;font-weight:900;letter-spacing:.1px}}
+.login-eyebrow{{margin:0 0 10px;color:#684c2a;font-size:13px;font-weight:800;letter-spacing:.1px;text-align:center;line-height:1.9}}
+#loginForm{{display:grid;width:100%;gap:12px}}
+label{{margin:5px 0 -2px;color:#342f27;font-size:14px;font-weight:800;line-height:1.6;text-align:center}}
+input{{width:100%;min-width:0;min-height:58px;padding:14px 20px;border:1px solid rgba(116,91,50,.30);border-radius:999px;background:#fff;color:#24221d;direction:ltr;text-align:center;font-family:inherit;font-size:16px;box-shadow:inset 0 1px 3px rgba(62,49,27,.045);transition:border-color .18s ease,box-shadow .18s ease,background .18s ease}}
+input:hover{{border-color:#977440;background:#fff}}
+input:focus{{outline:0;border-color:#8b6736;background:#fff;box-shadow:0 0 0 4px rgba(181,139,90,.22),0 8px 20px rgba(62,49,27,.09)}}
+button{{width:100%;min-height:58px;margin-top:12px;padding:14px 18px;border:1px solid rgba(255,255,255,.40);border-radius:999px;background:linear-gradient(125deg,#5d543f,#a47b4e);color:#fff;font:inherit;font-size:15px;font-weight:850;box-shadow:0 13px 27px rgba(86,68,40,.26),inset 0 1px rgba(255,255,255,.2);cursor:pointer;transition:transform .18s ease,box-shadow .18s ease,filter .18s ease}}
+button:hover:not(:disabled){{transform:translateY(-2px);filter:brightness(1.08);box-shadow:0 18px 34px rgba(86,68,40,.31),inset 0 1px rgba(255,255,255,.25)}}
+button:focus-visible{{outline:3px solid rgba(181,139,90,.48);outline-offset:4px}}
+button:disabled{{opacity:.68;cursor:wait;box-shadow:none}}
+#message{{min-height:24px;margin-top:6px;color:#874333;font-size:13px;font-weight:700;line-height:1.7;text-align:center}}
+@keyframes login-enter{{from{{opacity:0;transform:translateY(8px) scale(.99)}}to{{opacity:1;transform:translateY(0) scale(1)}}}}
+@media(max-width:560px){{body{{padding:14px}}.box{{width:min(100%,420px);min-height:0;aspect-ratio:auto;padding:28px 22px;border-radius:34px}}.box::before{{inset:8px;border-radius:26px}}.brand{{margin-bottom:18px}}.brand-mark{{flex-basis:48px;width:48px;height:48px;border-radius:15px}}.brand-name{{font-size:21px}}}}
+@media(prefers-reduced-motion:reduce){{.box,button,input{{animation:none;transition:none}}}}</style>
+<main class="box"><div class="brand"><span class="brand-mark" aria-hidden="true">{logo_svg}</span><span class="brand-name">Fintelmp</span></div><div class="login-eyebrow">سامانه پایش و تحلیل بازار اوراق بدهی</div><form id="loginForm"><label for="username">نام کاربری</label><input id="username" name="username" autocomplete="username" required minlength="3" maxlength="40"><label for="password">رمز عبور</label><input id="password" name="password" type="password" autocomplete="current-password" required minlength="{password_minlength}"><button id="submitButton" type="submit">{'ساخت حساب و ورود' if setup_required else 'ورود به سایت'}</button><div id="message" role="alert"></div></form></main>
+<script>document.getElementById('loginForm').addEventListener('submit',async function(e){{e.preventDefault();const button=document.getElementById('submitButton'),message=document.getElementById('message');button.disabled=true;message.textContent='';try{{const response=await fetch('{endpoint}',{{method:'POST',headers:{{'Content-Type':'application/json'}},body:JSON.stringify({{username:document.getElementById('username').value,password:document.getElementById('password').value}})}});const result=await response.json();if(!response.ok)throw new Error(result.message||'ورود انجام نشد.');location.replace('/');}}catch(error){{message.textContent=error.message||'ارتباط با سرور برقرار نشد.';button.disabled=false;}}}});</script></html>'''
+        data = html.encode("utf-8")
+        self.send_response(200)
+        self.send_header("Content-Type", "text/html; charset=utf-8")
+        self.send_header("Content-Length", str(len(data)))
+        self.end_headers()
+        self.wfile.write(data)
+
+    def do_POST(self):
+        parsed = urlsplit(self.path)
+        if parsed.path not in ("/api/auth/setup", "/api/auth/login", "/api/auth/logout", "/api/auth/users", "/api/auth/users/update", "/api/auth/account"):
+            return self.send_json(404, {"success": False, "message": "مسیر پیدا نشد."})
+        if parsed.path == "/api/auth/setup" and os.environ.get("FINTELMP_ALLOW_WEB_SETUP", "1") != "1":
+            return self.send_json(404, {"success": False, "message": "راه‌اندازی حساب از طریق مرورگر غیرفعال است."})
+        origin = self.headers.get("Origin")
+        if origin:
+            try:
+                if urlsplit(origin).netloc.casefold() != self.headers.get("Host", "").casefold():
+                    return self.send_json(403, {"success": False, "message": "درخواست از مبدأ مجاز نیست."})
+            except ValueError:
+                return self.send_json(403, {"success": False, "message": "مبدأ درخواست معتبر نیست."})
+        try:
+            length = int(self.headers.get("Content-Length", "0"))
+            if length < 0 or length > 8192:
+                return self.send_json(413, {"success": False, "message": "درخواست بیش از اندازه بزرگ است."})
+            payload = json.loads(self.rfile.read(length) or b"{}")
+            if not isinstance(payload, dict):
+                raise ValueError("invalid body")
+        except (ValueError, json.JSONDecodeError):
+            return self.send_json(400, {"success": False, "message": "درخواست نامعتبر است."})
+
+        if parsed.path == "/api/auth/setup":
+            username = str(payload.get("username", "")).strip()
+            password = str(payload.get("password", ""))
+            with _auth_lock:
+                try:
+                    users = _read_auth_users()
+                except Exception:
+                    return self.send_json(500, {"success": False, "message": "فایل حساب‌ها قابل خواندن نیست."})
+                if users:
+                    return self.send_json(409, {"success": False, "message": "حساب مدیر قبلاً ساخته شده؛ وارد شوید."})
+                if len(username) < 3 or len(username) > 40 or len(password) < MIN_PASSWORD_LENGTH:
+                    return self.send_json(400, {"success": False, "message": "نام کاربری باید ۳ تا ۴۰ نویسه و رمز دست‌کم ۱۲ نویسه باشد."})
+                user = _make_password_record(username, password, "admin")
+                _save_auth_users([user])
+            token = secrets.token_urlsafe(32)
+            with _auth_lock:
+                _auth_sessions[token] = (username, "admin", time.time() + AUTH_SESSION_SECONDS)
+            return self.send_auth_json(201, {"success": True}, self.session_cookie(token))
+
+        if parsed.path == "/api/auth/login":
+            client_key = self.auth_client_key()
+            now = time.time()
+            with _auth_lock:
+                attempts = [stamp for stamp in _auth_login_failures.get(client_key, []) if now - stamp < AUTH_LOGIN_WINDOW_SECONDS]
+                if attempts:
+                    _auth_login_failures[client_key] = attempts
+                else:
+                    _auth_login_failures.pop(client_key, None)
+                if len(attempts) >= AUTH_LOGIN_MAX_ATTEMPTS:
+                    return self.send_json(429, {"success": False, "message": "تعداد تلاش ورود بیش از حد است؛ ۱۵ دقیقه دیگر دوباره تلاش کنید."})
+            username = str(payload.get("username", "")).strip()
+            password = str(payload.get("password", ""))
+            try:
+                users = _read_auth_users()
+            except Exception:
+                return self.send_json(500, {"success": False, "message": "فایل حساب‌ها قابل خواندن نیست."})
+            user = next((item for item in users if str(item.get("username", "")).casefold() == username.casefold()), None)
+            valid = False
+            if user:
+                try:
+                    digest = hashlib.pbkdf2_hmac("sha256", password.encode("utf-8"), bytes.fromhex(user["salt"]), AUTH_PBKDF2_ROUNDS).hex()
+                    valid = hmac.compare_digest(digest, user["password_hash"])
+                except (KeyError, ValueError, TypeError):
+                    valid = False
+            if not valid:
+                now = time.time()
+                with _auth_lock:
+                    attempts = [stamp for stamp in _auth_login_failures.get(client_key, []) if now - stamp < AUTH_LOGIN_WINDOW_SECONDS]
+                    attempts.append(now)
+                    _auth_login_failures[client_key] = attempts
+                return self.send_json(401, {"success": False, "message": "نام کاربری یا رمز عبور درست نیست."})
+            token = secrets.token_urlsafe(32)
+            role = user.get("role", "user")
+            with _auth_lock:
+                _auth_login_failures.pop(client_key, None)
+                _auth_sessions[token] = (user["username"], role, time.time() + AUTH_SESSION_SECONDS)
+            return self.send_auth_json(200, {"success": True}, self.session_cookie(token))
+
+        current_user = self.authenticated_user()
+        if not current_user:
+            return self.send_json(401, {"success": False, "message": "برای ادامه وارد سایت شوید."})
+        if parsed.path == "/api/auth/logout":
+            try:
+                cookie = SimpleCookie(self.headers.get("Cookie", ""))
+                token = cookie.get("fintelmp_session")
+                if token:
+                    with _auth_lock:
+                        _auth_sessions.pop(token.value, None)
+            except Exception:
+                pass
+            return self.send_auth_json(200, {"success": True}, self.session_cookie("", 0))
+        if parsed.path == "/api/auth/account":
+            cookies = SimpleCookie(self.headers.get("Cookie", ""))
+            session_cookie = cookies.get("fintelmp_session")
+            if not session_cookie:
+                return self.send_json(401, {"success": False, "message": "نشست ورود معتبر نیست."})
+            current_password = str(payload.get("currentPassword", ""))
+            new_username = str(payload.get("username", current_user["username"])).strip()
+            new_password = str(payload.get("password", ""))
+            if len(new_username) < 3 or len(new_username) > 40 or (new_password and (len(new_password) < MIN_PASSWORD_LENGTH or len(new_password) > 256)):
+                return self.send_json(400, {"success": False, "message": "نام کاربری باید ۳ تا ۴۰ نویسه و رمز جدید، در صورت وارد شدن، باید ۱۲ تا ۲۵۶ نویسه باشد."})
+            old_username = current_user["username"]
+            token = session_cookie.value
+            if new_username == old_username and not new_password:
+                return self.send_json(400, {"success": False, "message": "تغییری برای ذخیره وارد نشده است."})
+            with _auth_lock:
+                try:
+                    users = _read_auth_users()
+                except Exception:
+                    return self.send_json(500, {"success": False, "message": "فایل حساب‌ها قابل خواندن نیست."})
+                user_index = next((i for i, item in enumerate(users) if str(item.get("username", "")).casefold() == old_username.casefold()), None)
+                if user_index is None:
+                    return self.send_json(404, {"success": False, "message": "حساب کاربر پیدا نشد."})
+                user = users[user_index]
+                try:
+                    digest = hashlib.pbkdf2_hmac("sha256", current_password.encode("utf-8"), bytes.fromhex(user["salt"]), AUTH_PBKDF2_ROUNDS).hex()
+                    valid = hmac.compare_digest(digest, user["password_hash"])
+                except (KeyError, ValueError, TypeError):
+                    valid = False
+                if not valid:
+                    return self.send_json(401, {"success": False, "message": "رمز عبور فعلی درست نیست."})
+                if any(i != user_index and str(item.get("username", "")).casefold() == new_username.casefold() for i, item in enumerate(users)):
+                    return self.send_json(409, {"success": False, "message": "این نام کاربری قبلاً ثبت شده است."})
+                role = user.get("role", "user")
+                if new_password:
+                    users[user_index] = _make_password_record(new_username, new_password, role)
+                else:
+                    updated_user = dict(user)
+                    updated_user["username"] = new_username
+                    users[user_index] = updated_user
+                session = _auth_sessions.get(token)
+                if not session or session[0].casefold() != old_username.casefold():
+                    return self.send_json(401, {"success": False, "message": "نشست ورود معتبر نیست."})
+                expires = session[2]
+                _save_auth_users(users)
+                for session_token, active_session in list(_auth_sessions.items()):
+                    if active_session[0].casefold() == old_username.casefold():
+                        if session_token == token:
+                            _auth_sessions[session_token] = (new_username, role, expires)
+                        else:
+                            _auth_sessions.pop(session_token, None)
+            return self.send_json(200, {"success": True, "username": new_username})
+
+        if current_user["role"] != "admin":
+            return self.send_json(403, {"success": False, "message": "فقط مدیر می‌تواند کاربران را مدیریت کند."})
+        if parsed.path == "/api/auth/users/update":
+            old_username = str(payload.get("username", "")).strip()
+            new_username = str(payload.get("newUsername", "")).strip()
+            new_password = str(payload.get("password", ""))
+            if len(new_username) < 3 or len(new_username) > 40 or (new_password and (len(new_password) < MIN_PASSWORD_LENGTH or len(new_password) > 256)):
+                return self.send_json(400, {"success": False, "message": "نام کاربری باید ۳ تا ۴۰ نویسه و رمز جدید، در صورت وارد شدن، باید ۱۲ تا ۲۵۶ نویسه باشد."})
+            with _auth_lock:
+                try:
+                    users = _read_auth_users()
+                except Exception:
+                    return self.send_json(500, {"success": False, "message": "فایل حساب‌ها قابل خواندن نیست."})
+                user_index = next((i for i, item in enumerate(users) if str(item.get("username", "")).casefold() == old_username.casefold()), None)
+                if user_index is None:
+                    return self.send_json(404, {"success": False, "message": "حساب کاربر پیدا نشد."})
+                if any(i != user_index and str(item.get("username", "")).casefold() == new_username.casefold() for i, item in enumerate(users)):
+                    return self.send_json(409, {"success": False, "message": "این نام کاربری قبلاً ثبت شده است."})
+                user = users[user_index]
+                role = user.get("role", "user")
+                if new_password:
+                    users[user_index] = _make_password_record(new_username, new_password, role)
+                else:
+                    updated_user = dict(user)
+                    updated_user["username"] = new_username
+                    users[user_index] = updated_user
+                _save_auth_users(users)
+                cookies = SimpleCookie(self.headers.get("Cookie", ""))
+                session_cookie = cookies.get("fintelmp_session")
+                for session_token, active_session in list(_auth_sessions.items()):
+                    if active_session[0].casefold() == old_username.casefold():
+                        if old_username.casefold() == current_user["username"].casefold() and session_cookie and session_token == session_cookie.value:
+                            _auth_sessions[session_token] = (new_username, role, active_session[2])
+                        else:
+                            _auth_sessions.pop(session_token, None)
+            return self.send_json(200, {"success": True, "username": new_username})
+        username = str(payload.get("username", "")).strip()
+        password = str(payload.get("password", ""))
+        if len(username) < 3 or len(username) > 40 or len(password) < MIN_PASSWORD_LENGTH:
+            return self.send_json(400, {"success": False, "message": "نام کاربری باید ۳ تا ۴۰ نویسه و رمز دست‌کم ۱۲ نویسه باشد."})
+        with _auth_lock:
+            users = _read_auth_users()
+            if any(str(item.get("username", "")).casefold() == username.casefold() for item in users):
+                return self.send_json(409, {"success": False, "message": "این نام کاربری قبلاً ثبت شده است."})
+            users.append(_make_password_record(username, password, "user"))
+            _save_auth_users(users)
+        return self.send_json(201, {"success": True, "username": username})
+
+    def do_GET(self):
+        parsed = urlsplit(self.path)
+        current_user = self.authenticated_user()
+        if parsed.path == "/api/auth/users":
+            if not current_user:
+                return self.send_json(401, {"success": False, "message": "برای ادامه وارد سایت شوید."})
+            if current_user["role"] != "admin":
+                return self.send_json(403, {"success": False, "message": "فقط مدیر می‌تواند کاربران را ببیند."})
+            try:
+                return self.send_json(200, {"success": True, "users": [item.get("username", "") for item in _read_auth_users()]})
+            except Exception:
+                return self.send_json(500, {"success": False, "message": "فهرست کاربران قابل خواندن نیست."})
+        if parsed.path == "/api/auth/me":
+            if not current_user:
+                return self.send_json(401, {"success": False, "message": "نشست ورود معتبر نیست."})
+            return self.send_json(200, {"success": True, **current_user})
+        if parsed.path in ("/", "/index.html", "/login") and not current_user:
+            return self.send_login_page()
+        if not current_user:
+            return self.send_json(401, {"success": False, "message": "برای مشاهده سایت وارد شوید."})
+        if parsed.path == "/api/tsetmc/shareholders":
+            ins_code = parse_qs(parsed.query).get("insCode", [""])[0].strip()
+            if not ins_code:
+                return self.send_json(400, {"success": False, "message": "شناسه نماد برای دریافت سهامداران ارسال نشده است."})
+            try:
+                return self.send_json(200, get_tsetmc_shareholders(ins_code))
+            except QuoteError as exc:
+                return self.send_json(502, {"success": False, "message": str(exc)})
+            except Exception as exc:
+                return self.send_json(502, {"success": False, "message": str(exc) or "دریافت سهامداران از TSETMC ناموفق بود."})
+        if parsed.path == "/api/ifb/market-data":
+            try:
+                force_refresh = parse_qs(parsed.query).get("refresh", [""])[0] == "1"
+                return self.send_json(200, get_ifb_catalog(force_refresh=force_refresh))
+            except Exception as exc:
+                return self.send_json(502, {"success": False, "count": 0, "data": [], "message": str(exc) or "دریافت اطلاعات بازار از فرابورس ناموفق بود."})
+        if parsed.path == "/api/ifb/instrument":
+            symbol = parse_qs(parsed.query).get("symbol", [""])[0].strip()
+            if not symbol:
+                return self.send_json(400, {"success": False, "message": "نماد برای دریافت جزئیات مشخص نشده است."})
+            try:
+                return self.send_json(200, get_ifb_instrument_details(symbol))
+            except QuoteError as exc:
+                return self.send_json(404, {"success": False, "message": str(exc)})
+            except Exception as exc:
+                return self.send_json(502, {"success": False, "message": str(exc) or "دریافت مشخصات نماد از فرابورس ناموفق بود."})
+        if parsed.path in ("/api/tsetmc/debt-market", "/api/tsetmc/live"):
+            try:
+                return self.send_json(200, get_debt_market_snapshot())
+            except Exception as exc:
+                return self.send_json(502, {"success": False, "stale": False, "count": 0, "data": [], "message": str(exc) or "دریافت فهرست بازار بدهی ناموفق بود."})
+        if parsed.path in STATIC_ASSET_PATHS:
+            self.path = "/index.html" if parsed.path == "/" else parsed.path
+            return super().do_GET()
+        return self.send_json(404, {"success": False, "message": "مسیر پیدا نشد."})
+
+    def do_HEAD(self):
+        parsed = urlsplit(self.path)
+        if parsed.path not in STATIC_ASSET_PATHS:
+            return self.send_error(404, "Path not found")
+        if not self.authenticated_user():
+            return self.send_error(401, "Authentication required")
+        self.path = "/index.html" if parsed.path == "/" else parsed.path
+        return super().do_HEAD()
+
+
+if __name__ == "__main__":
+    server = ThreadingHTTPServer((HOST, PORT), FintelmpHandler)
+    print(f"Fintelmp is running at http://{HOST}:{PORT}")
+    print("Press Ctrl+C to stop the local server.")
+    try:
+        server.serve_forever()
+    except KeyboardInterrupt:
+        print("\nFintelmp server stopped.")
+    finally:
+        server.server_close()
