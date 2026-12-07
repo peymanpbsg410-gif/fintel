@@ -7,6 +7,7 @@ available to this computer only.
 from __future__ import annotations
 
 import json
+import gzip
 import hashlib
 import hmac
 import os
@@ -851,7 +852,9 @@ class FintelmpHandler(SimpleHTTPRequestHandler):
 
     def end_headers(self):
         self.send_header("X-Content-Type-Options", "nosniff")
-        self.send_header("Cache-Control", "no-store")
+        asset_path = urlsplit(self.path).path
+        cache_policy = "private, max-age=86400" if asset_path in STATIC_ASSET_PATHS and asset_path not in {"/", "/index.html"} else "no-store"
+        self.send_header("Cache-Control", cache_policy)
         self.send_header("Referrer-Policy", "strict-origin-when-cross-origin")
         self.send_header("X-Frame-Options", "DENY")
         self.send_header("Permissions-Policy", "camera=(), microphone=(), geolocation=()")
@@ -861,8 +864,27 @@ class FintelmpHandler(SimpleHTTPRequestHandler):
 
     def send_json(self, status: int, body: dict):
         data = json.dumps(body, ensure_ascii=False).encode("utf-8")
+        qualities = {}
+        for item in self.headers.get("Accept-Encoding", "").split(","):
+            coding, *parameters = item.split(";")
+            quality = 1.0
+            for parameter in parameters:
+                key, separator, value = parameter.strip().partition("=")
+                if separator and key.lower() == "q":
+                    try:
+                        quality = float(value)
+                    except ValueError:
+                        quality = 0.0
+            qualities[coding.strip().lower()] = quality
+        accepts_gzip = qualities.get("gzip", qualities.get("*", 0.0)) > 0
+        compressed = accepts_gzip and len(data) >= 1024
+        if compressed:
+            data = gzip.compress(data, compresslevel=5)
         self.send_response(status)
         self.send_header("Content-Type", "application/json; charset=utf-8")
+        self.send_header("Vary", "Accept-Encoding")
+        if compressed:
+            self.send_header("Content-Encoding", "gzip")
         self.send_header("Content-Length", str(len(data)))
         self.end_headers()
         self.wfile.write(data)
