@@ -17,7 +17,7 @@ import threading
 import time
 import unicodedata
 from concurrent.futures import ThreadPoolExecutor, as_completed
-from datetime import datetime, timezone
+from datetime import date, datetime, timedelta, timezone
 from http.cookies import SimpleCookie
 from html import unescape as html_unescape
 from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
@@ -29,6 +29,12 @@ from urllib.request import Request, urlopen
 
 ROOT = Path(__file__).resolve().parent
 AUTH_FILE = Path(os.environ.get("FINTELMP_AUTH_FILE", str(ROOT / ".fintelmp-auth.json")))
+_history_base_dir = AUTH_FILE.parent if AUTH_FILE.parent != ROOT else ROOT / "data"
+MARKET_HISTORY_DIR = Path(os.environ.get("FINTELMP_HISTORY_DIR", str(_history_base_dir / "market-history")))
+MARKET_HISTORY_START_DATE = date(2026, 12, 7)  # 1405/09/16 in the Tehran calendar.
+MARKET_HISTORY_INTERVAL_SECONDS = 5 * 60
+MARKET_HISTORY_FINALIZE_HOUR = 21
+TEHRAN_TZ = timezone(timedelta(hours=3, minutes=30), name="Asia/Tehran")
 AUTH_SESSION_SECONDS = 12 * 60 * 60
 AUTH_PBKDF2_ROUNDS = 310_000
 MIN_PASSWORD_LENGTH = 12
@@ -38,6 +44,9 @@ STATIC_ASSET_PATHS = frozenset({"/", "/index.html", "/script.js", "/style.css", 
 _auth_lock = threading.Lock()
 _auth_sessions: dict[str, tuple[str, str, float]] = {}
 _auth_login_failures: dict[str, list[float]] = {}
+_market_history_lock = threading.RLock()
+_market_history_current_date: str | None = None
+_market_history_current_archive: dict | None = None
 HOST = os.environ.get("FINTELMP_HOST", "127.0.0.1")
 PORT = int(os.environ.get("FINTELMP_PORT", os.environ.get("DEBTLENS_PORT", "5000")))
 TSETMC_API = "https://cdn.tsetmc.com/api"
@@ -842,6 +851,345 @@ def get_debt_market_snapshot() -> dict:
             raise
 
 
+def _history_numeric(value):
+    return value if isinstance(value, (int, float)) and not isinstance(value, bool) else None
+
+
+def _history_row_key(row: dict) -> str:
+    return str(row.get("insCode") or row.get("symbol") or "").strip()
+
+
+def _history_summary(rows: list[dict]) -> dict:
+    prices = [row.get("priceChangePercent") for row in rows]
+    return {
+        "instrumentCount": len(rows),
+        "tradedSymbols": sum(1 for row in rows if row.get("hasLiveTrade")),
+        "totalVolume": sum(max(0, row.get("volume") or 0) for row in rows),
+        "totalTradeValue": sum(max(0, row.get("tradeValue") or 0) for row in rows),
+        "gainers": sum(1 for value in prices if value is not None and value > 0),
+        "decliners": sum(1 for value in prices if value is not None and value < 0),
+        "unchanged": sum(1 for value in prices if value is not None and value == 0),
+    }
+
+
+def _compact_market_rows(snapshot: dict) -> list[dict]:
+    compact_rows = []
+    for row in snapshot.get("data", []):
+        if not isinstance(row, dict) or not _history_row_key(row):
+            continue
+        compact_rows.append({
+            "insCode": str(row.get("insCode") or ""),
+            "symbol": str(row.get("symbol") or ""),
+            "name": str(row.get("name") or ""),
+            "category": str(row.get("category") or ""),
+            "last": _history_numeric(row.get("last")),
+            "close": _history_numeric(row.get("close")),
+            "volume": _history_numeric(row.get("volume")),
+            "tradeValue": _history_numeric(row.get("tradeValue")),
+            "priceChangePercent": _history_numeric(row.get("priceChangePercent")),
+            "tradeTime": str(row.get("tradeTime") or ""),
+            "tradeDate": str(row.get("tradeDate") or ""),
+            "hasLiveTrade": bool(row.get("hasLiveTrade")),
+        })
+    return compact_rows
+
+
+def _history_interval_events(previous_rows: list[dict], rows: list[dict]) -> dict:
+    previous_by_key = {_history_row_key(row): row for row in previous_rows if _history_row_key(row)}
+    changed_prices = []
+    volume_delta = 0
+    value_delta = 0
+    volume_changed_symbols = 0
+    for row in rows:
+        key = _history_row_key(row)
+        previous = previous_by_key.get(key)
+        if not previous:
+            continue
+        old_price = previous.get("last")
+        new_price = row.get("last")
+        if old_price and new_price is not None and old_price > 0 and new_price != old_price:
+            change_percent = (new_price / old_price - 1) * 100
+            changed_prices.append({
+                "symbol": row.get("symbol") or key,
+                "changePercent": change_percent,
+                "last": new_price,
+            })
+        old_volume = previous.get("volume")
+        new_volume = row.get("volume")
+        if old_volume is not None and new_volume is not None and new_volume > old_volume:
+            volume_delta += new_volume - old_volume
+            volume_changed_symbols += 1
+        old_value = previous.get("tradeValue")
+        new_value = row.get("tradeValue")
+        if old_value is not None and new_value is not None and new_value > old_value:
+            value_delta += new_value - old_value
+    changed_prices.sort(key=lambda item: abs(item["changePercent"]), reverse=True)
+    return {
+        "priceChangedSymbols": len(changed_prices),
+        "volumeChangedSymbols": volume_changed_symbols,
+        "volumeDelta": volume_delta,
+        "tradeValueDelta": value_delta,
+        "largestPriceMoves": changed_prices[:5],
+    }
+
+
+def _market_history_daily_summary(captures: list[dict]) -> dict:
+    if not captures:
+        return {"captureCount": 0, "instrumentCount": 0}
+    first = captures[0]
+    latest = captures[-1]
+    first_by_key = {_history_row_key(row): row for row in first.get("rows", []) if _history_row_key(row)}
+    latest_by_key = {_history_row_key(row): row for row in latest.get("rows", []) if _history_row_key(row)}
+    volume_delta = 0
+    value_delta = 0
+    higher = lower = unchanged = 0
+    for key, row in latest_by_key.items():
+        opening = first_by_key.get(key)
+        if not opening:
+            continue
+        first_price, last_price = opening.get("last"), row.get("last")
+        if first_price and last_price is not None and first_price > 0:
+            if last_price > first_price:
+                higher += 1
+            elif last_price < first_price:
+                lower += 1
+            else:
+                unchanged += 1
+        first_volume, last_volume = opening.get("volume"), row.get("volume")
+        if first_volume is not None and last_volume is not None and last_volume > first_volume:
+            volume_delta += last_volume - first_volume
+        first_value, last_value = opening.get("tradeValue"), row.get("tradeValue")
+        if first_value is not None and last_value is not None and last_value > first_value:
+            value_delta += last_value - first_value
+    return {
+        "captureCount": len(captures),
+        "instrumentCount": latest.get("summary", {}).get("instrumentCount", len(latest.get("rows", []))),
+        "tradedSymbols": latest.get("summary", {}).get("tradedSymbols", 0),
+        "totalVolume": latest.get("summary", {}).get("totalVolume", 0),
+        "totalTradeValue": latest.get("summary", {}).get("totalTradeValue", 0),
+        "volumeSinceFirstCapture": volume_delta,
+        "tradeValueSinceFirstCapture": value_delta,
+        "higherSinceFirstCapture": higher,
+        "lowerSinceFirstCapture": lower,
+        "unchangedSinceFirstCapture": unchanged,
+        "firstCapturedAt": first.get("capturedAt"),
+        "lastCapturedAt": latest.get("capturedAt"),
+    }
+
+
+def _history_archive_path(day_key: str) -> Path:
+    return MARKET_HISTORY_DIR / f"{day_key}.json.gz"
+
+
+def _load_market_history_archive(day_key: str) -> dict | None:
+    global _market_history_current_date, _market_history_current_archive
+    if _market_history_current_date == day_key and _market_history_current_archive is not None:
+        return _market_history_current_archive
+    path = _history_archive_path(day_key)
+    if not path.is_file():
+        return None
+    with gzip.open(path, "rt", encoding="utf-8") as history_file:
+        archive = json.load(history_file)
+    if not isinstance(archive, dict) or archive.get("date") != day_key:
+        return None
+    _market_history_current_date = day_key
+    _market_history_current_archive = archive
+    return archive
+
+
+def _history_index_entry(archive: dict) -> dict:
+    captures = archive.get("captures", [])
+    latest = captures[-1] if captures else {}
+    summary = archive.get("summary", {})
+    return {
+        "date": archive.get("date"),
+        "status": archive.get("status", "collecting"),
+        "startedAt": archive.get("startedAt"),
+        "updatedAt": archive.get("updatedAt"),
+        "finalizedAt": archive.get("finalizedAt"),
+        "captureCount": summary.get("captureCount", len(captures)),
+        "instrumentCount": summary.get("instrumentCount", latest.get("summary", {}).get("instrumentCount", 0)),
+        "tradedSymbols": summary.get("tradedSymbols", latest.get("summary", {}).get("tradedSymbols", 0)),
+    }
+
+
+def _write_history_index_entry(archive: dict) -> None:
+    index_path = MARKET_HISTORY_DIR / "index.json"
+    entries = {}
+    if index_path.is_file():
+        try:
+            with index_path.open("r", encoding="utf-8") as index_file:
+                existing = json.load(index_file)
+            if isinstance(existing, list):
+                entries = {str(item.get("date")): item for item in existing if isinstance(item, dict) and item.get("date")}
+        except (OSError, ValueError):
+            entries = {}
+    entry = _history_index_entry(archive)
+    entries[entry["date"]] = entry
+    temporary = index_path.with_name(index_path.name + ".tmp")
+    with temporary.open("w", encoding="utf-8", newline="\n") as index_file:
+        json.dump(sorted(entries.values(), key=lambda item: item["date"], reverse=True), index_file, ensure_ascii=False, separators=(",", ":"))
+    os.replace(temporary, index_path)
+
+
+def _save_market_history_archive(archive: dict) -> None:
+    global _market_history_current_date, _market_history_current_archive
+    MARKET_HISTORY_DIR.mkdir(parents=True, exist_ok=True)
+    path = _history_archive_path(archive["date"])
+    temporary = path.with_name(path.name + ".tmp")
+    with gzip.open(temporary, "wt", encoding="utf-8", compresslevel=6) as history_file:
+        json.dump(archive, history_file, ensure_ascii=False, separators=(",", ":"))
+    os.replace(temporary, path)
+    _market_history_current_date = archive["date"]
+    _market_history_current_archive = archive
+    try:
+        _write_history_index_entry(archive)
+    except OSError as exc:
+        print(f"Could not update market history index: {exc}")
+
+
+def _record_market_history_snapshot(snapshot: dict, captured_at: datetime | None = None) -> bool:
+    if not snapshot.get("success") or snapshot.get("stale"):
+        return False
+    now = captured_at or datetime.now(TEHRAN_TZ)
+    if now.date() < MARKET_HISTORY_START_DATE or now.hour >= MARKET_HISTORY_FINALIZE_HOUR:
+        return False
+    rows = _compact_market_rows(snapshot)
+    if not rows:
+        return False
+    day_key = now.date().isoformat()
+    captured_at_text = now.isoformat(timespec="seconds")
+    with _market_history_lock:
+        archive = _load_market_history_archive(day_key)
+        if archive and archive.get("status") == "finalized":
+            return False
+        if archive is None:
+            archive = {
+                "date": day_key,
+                "timezone": "Asia/Tehran",
+                "source": "TSETMC aggregate debt-market snapshots",
+                "captureIntervalSeconds": MARKET_HISTORY_INTERVAL_SECONDS,
+                "status": "collecting",
+                "startedAt": captured_at_text,
+                "updatedAt": captured_at_text,
+                "finalizedAt": None,
+                "summary": {},
+                "captures": [],
+            }
+        captures = archive.setdefault("captures", [])
+        events = _history_interval_events(captures[-1].get("rows", []), rows) if captures else None
+        captures.append({
+            "capturedAt": captured_at_text,
+            "summary": _history_summary(rows),
+            "events": events,
+            "rows": rows,
+        })
+        archive["updatedAt"] = captured_at_text
+        archive["summary"] = _market_history_daily_summary(captures)
+        _save_market_history_archive(archive)
+    return True
+
+
+def _finalize_market_history_day(day: date) -> None:
+    if day < MARKET_HISTORY_START_DATE:
+        return
+    day_key = day.isoformat()
+    now_text = datetime.now(TEHRAN_TZ).isoformat(timespec="seconds")
+    with _market_history_lock:
+        archive = _load_market_history_archive(day_key)
+        if archive is None:
+            archive = {
+                "date": day_key,
+                "timezone": "Asia/Tehran",
+                "source": "TSETMC aggregate debt-market snapshots",
+                "captureIntervalSeconds": MARKET_HISTORY_INTERVAL_SECONDS,
+                "status": "no_data",
+                "startedAt": None,
+                "updatedAt": now_text,
+                "finalizedAt": now_text,
+                "summary": {"captureCount": 0, "instrumentCount": 0},
+                "captures": [],
+            }
+        elif archive.get("status") not in ("finalized", "no_data"):
+            archive["status"] = "finalized"
+            archive["finalizedAt"] = now_text
+            archive["updatedAt"] = now_text
+            archive["summary"] = _market_history_daily_summary(archive.get("captures", []))
+        else:
+            return
+        _save_market_history_archive(archive)
+
+
+def _market_history_collector() -> None:
+    last_capture_day = None
+    last_capture_monotonic = 0.0
+    while True:
+        now = datetime.now(TEHRAN_TZ)
+        if now.date() >= MARKET_HISTORY_START_DATE:
+            if now.date() != last_capture_day:
+                last_capture_day = now.date()
+                last_capture_monotonic = 0.0
+                try:
+                    for entry in get_market_history_days():
+                        archived_day = date.fromisoformat(entry.get("date", ""))
+                        if archived_day < now.date() and entry.get("status") == "collecting":
+                            _finalize_market_history_day(archived_day)
+                except Exception as exc:
+                    print(f"Could not finalize previous market history: {exc}")
+            if now.hour >= MARKET_HISTORY_FINALIZE_HOUR:
+                try:
+                    _finalize_market_history_day(now.date())
+                except Exception as exc:
+                    print(f"Could not finalize market history: {exc}")
+            elif now.hour >= 8 and time.monotonic() - last_capture_monotonic >= MARKET_HISTORY_INTERVAL_SECONDS:
+                last_capture_monotonic = time.monotonic()
+                try:
+                    _record_market_history_snapshot(get_debt_market_snapshot(), datetime.now(TEHRAN_TZ))
+                except Exception as exc:
+                    print(f"Could not capture market history: {exc}")
+        time.sleep(15)
+
+
+def get_market_history_days() -> list[dict]:
+    with _market_history_lock:
+        index_path = MARKET_HISTORY_DIR / "index.json"
+        if index_path.is_file():
+            try:
+                with index_path.open("r", encoding="utf-8") as index_file:
+                    entries = json.load(index_file)
+                if isinstance(entries, list):
+                    return [item for item in entries if isinstance(item, dict) and item.get("date", "") >= MARKET_HISTORY_START_DATE.isoformat()]
+            except (OSError, ValueError):
+                pass
+        days = []
+        if MARKET_HISTORY_DIR.is_dir():
+            for path in MARKET_HISTORY_DIR.glob("????-??-??.json.gz"):
+                try:
+                    with gzip.open(path, "rt", encoding="utf-8") as history_file:
+                        archive = json.load(history_file)
+                    if archive.get("date", "") >= MARKET_HISTORY_START_DATE.isoformat():
+                        days.append(_history_index_entry(archive))
+                except (OSError, ValueError):
+                    continue
+        return sorted(days, key=lambda item: item["date"], reverse=True)
+
+
+def get_market_history_day(day_key: str) -> dict | None:
+    if not re.fullmatch(r"\d{4}-\d{2}-\d{2}", day_key):
+        return None
+    try:
+        requested_day = date.fromisoformat(day_key)
+    except ValueError:
+        return None
+    if requested_day < MARKET_HISTORY_START_DATE:
+        return None
+    with _market_history_lock:
+        archive = _load_market_history_archive(day_key)
+        if archive is None:
+            return None
+        return json.loads(json.dumps(archive, ensure_ascii=False))
+
+
 class FintelmpHandler(SimpleHTTPRequestHandler):
     def __init__(self, *args, **kwargs):
         super().__init__(*args, directory=str(ROOT), **kwargs)
@@ -1194,6 +1542,17 @@ button:disabled{{opacity:.68;cursor:wait;box-shadow:none}}
             return self.send_login_page()
         if not current_user:
             return self.send_json(401, {"success": False, "message": "برای مشاهده سایت وارد شوید."})
+        if parsed.path == "/api/market-history/days":
+            try:
+                return self.send_json(200, {"success": True, "days": get_market_history_days()})
+            except Exception as exc:
+                return self.send_json(500, {"success": False, "message": str(exc) or "فهرست سابقهٔ بازار قابل خواندن نیست."})
+        if parsed.path == "/api/market-history/day":
+            day_key = parse_qs(parsed.query).get("date", [""])[0].strip()
+            archive = get_market_history_day(day_key)
+            if archive is None:
+                return self.send_json(404, {"success": False, "message": "برای این تاریخ سابقه‌ای ثبت نشده است."})
+            return self.send_json(200, {"success": True, "day": archive})
         if parsed.path == "/api/tsetmc/shareholders":
             ins_code = parse_qs(parsed.query).get("insCode", [""])[0].strip()
             if not ins_code:
@@ -1241,6 +1600,8 @@ button:disabled{{opacity:.68;cursor:wait;box-shadow:none}}
 
 
 if __name__ == "__main__":
+    history_collector = threading.Thread(target=_market_history_collector, name="market-history-collector", daemon=True)
+    history_collector.start()
     server = ThreadingHTTPServer((HOST, PORT), FintelmpHandler)
     print(f"Fintelmp is running at http://{HOST}:{PORT}")
     print("Press Ctrl+C to stop the local server.")

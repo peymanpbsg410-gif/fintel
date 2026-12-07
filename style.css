@@ -2328,3 +2328,54 @@ body{min-width:320px;overflow-x:clip}
 @media (max-width: 640px) {
   .release-data-note { flex-direction: column; gap: 4px; padding: 12px 14px; }
 }
+
+/* Daily market archive */
+.market-history-heading{display:flex;align-items:flex-end;justify-content:space-between;gap:16px;margin:4px 0 14px}
+.market-history-heading h2{margin:5px 0;font-size:24px;color:var(--ink)}
+.market-history-heading p{margin:5px 0 0;color:var(--muted,#857c68);font-size:13px;line-height:1.8}
+.market-history-notice{margin:0 0 14px;padding:12px 15px;border:1px solid rgba(145,111,54,.24);border-inline-start:4px solid #a77b35;border-radius:12px;background:rgba(180,143,76,.08);color:var(--ink);font-size:12px;line-height:1.9}
+.market-history-status{min-height:24px;margin:8px 2px;color:var(--muted,#857c68);font-size:12px}
+.market-history-layout{display:grid;grid-template-columns:minmax(210px,270px) minmax(0,1fr);align-items:start;gap:14px}
+.market-history-days-card,.market-history-detail-card{min-width:0;padding:16px}
+.market-history-card-heading,.market-history-section-heading{display:flex;align-items:center;justify-content:space-between;gap:12px}
+.market-history-card-heading{margin-bottom:12px}
+.market-history-card-heading h3,.market-history-section-heading h4{margin:2px 0;color:var(--ink);font-size:15px}
+.market-history-card-heading span,.market-history-section-heading span{color:var(--muted,#857c68);font-size:11px}
+.market-history-days{display:grid;gap:7px;max-height:68vh;overflow:auto}
+.market-history-day-button{display:flex;align-items:center;justify-content:space-between;gap:10px;width:100%;padding:10px 11px;border:1px solid var(--stroke,rgba(130,115,80,.18));border-radius:10px;background:var(--surface,#fff);color:var(--ink);text-align:start;cursor:pointer;font:inherit;transition:border-color .16s ease,background .16s ease}
+.market-history-day-button:hover,.market-history-day-button.is-selected{border-color:var(--teal,#31b8ad);background:rgba(49,184,173,.08)}
+.market-history-day-button>span:first-child{display:grid;gap:4px}
+.market-history-day-button b{font-size:13px}
+.market-history-day-button small,.market-history-day-count{color:var(--muted,#857c68);font-size:10px}
+.market-history-day-count{white-space:nowrap}
+.market-history-empty{padding:18px 12px;border:1px dashed var(--stroke,rgba(130,115,80,.2));border-radius:10px;color:var(--muted,#857c68);font-size:12px;line-height:1.9;text-align:center}
+.market-history-day-head{display:flex;align-items:flex-start;justify-content:space-between;gap:12px;margin:2px 0 14px}
+.market-history-day-head h3{margin:4px 0;color:var(--ink);font-size:20px}
+.market-history-day-head p{margin:4px 0;color:var(--muted,#857c68);font-size:11px}
+.market-history-status-pill{flex:0 0 auto;padding:6px 10px;border:1px solid rgba(49,184,173,.26);border-radius:999px;background:rgba(49,184,173,.09);color:var(--teal,#168c84);font-size:10px;font-weight:800}
+.market-history-status-pill.is-final{border-color:rgba(48,154,108,.25);background:rgba(48,154,108,.08);color:#268458}
+.market-history-stats{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin-bottom:16px}
+.market-history-stat{display:grid;align-content:start;gap:6px;min-width:0;padding:11px 12px;border:1px solid var(--stroke,rgba(130,115,80,.16));border-radius:10px;background:rgba(130,115,80,.045)}
+.market-history-stat span,.market-history-stat small{color:var(--muted,#857c68);font-size:10px;line-height:1.6}
+.market-history-stat b{overflow-wrap:anywhere;color:var(--ink);font-size:15px;font-variant-numeric:tabular-nums}
+.market-history-section{margin-top:16px}
+.market-history-section-heading{margin-bottom:8px}
+.market-history-timeline{display:grid;gap:0;max-height:320px;margin:0;padding:0 18px 0 0;overflow:auto;border:1px solid var(--stroke,rgba(130,115,80,.16));border-radius:10px;list-style:none}
+.market-history-event{position:relative;display:grid;grid-template-columns:68px minmax(0,1fr);gap:3px 10px;padding:9px 8px;border-bottom:1px solid var(--stroke,rgba(130,115,80,.11));font-size:11px}
+.market-history-event:before{position:absolute;inset-inline-start:-14px;top:14px;width:7px;height:7px;border:2px solid var(--teal,#31b8ad);border-radius:50%;background:var(--surface,#fff);content:""}
+.market-history-event:last-child{border-bottom:0}
+.market-history-event time{grid-row:span 2;color:var(--muted,#857c68);font-size:10px;font-variant-numeric:tabular-nums}
+.market-history-event span{color:var(--ink);font-weight:700}
+.market-history-event small{grid-column:2;color:var(--muted,#857c68);font-size:10px;line-height:1.7}
+.market-history-table-scroll{max-height:62vh;overflow:auto;border:1px solid var(--stroke,rgba(130,115,80,.16));border-radius:10px}
+.market-history-table{min-width:760px;width:100%;border-collapse:collapse}
+.market-history-table th,.market-history-table td{padding:9px 10px;border-bottom:1px solid var(--stroke,rgba(130,115,80,.13));color:var(--ink);font-size:11px;text-align:right;white-space:nowrap}
+.market-history-table th{position:sticky;top:0;z-index:1;background:var(--surface,#fff);color:var(--muted,#857c68);font-weight:800}
+.market-history-table td:first-child{white-space:normal}
+.market-history-table td:first-child b,.market-history-table td:first-child small{display:block}
+.market-history-table td:first-child small{margin-top:3px;color:var(--muted,#857c68);font-size:9px}
+.market-history-up{color:#15946d!important}
+.market-history-down{color:#c24c4c!important}
+.market-history-footnote{margin:12px 2px 0;color:var(--muted,#857c68);font-size:10px;line-height:1.8}
+@media(max-width:900px){.market-history-layout{grid-template-columns:1fr}.market-history-days{grid-template-columns:repeat(2,minmax(0,1fr));max-height:240px}.market-history-stats{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media(max-width:560px){.market-history-heading{align-items:flex-start;flex-direction:column}.market-history-days-card,.market-history-detail-card{padding:12px}.market-history-days{grid-template-columns:1fr}.market-history-day-head{flex-direction:column}.market-history-event{grid-template-columns:56px minmax(0,1fr);gap-inline:7px}.market-history-table{min-width:700px}}

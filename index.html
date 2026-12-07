@@ -33,6 +33,7 @@
 <button class="tab active" data-tab="dashboard"><svg class="nav-icon" viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="3" width="8" height="8" rx="2"/><rect x="13" y="3" width="8" height="5" rx="2"/><rect x="13" y="10" width="8" height="11" rx="2"/><rect x="3" y="13" width="8" height="8" rx="2"/></svg><span class="nav-label">نمای کامل بازار</span></button>
 <button class="tab" data-tab="database"><svg class="nav-icon" viewBox="0 0 24 24" aria-hidden="true"><ellipse cx="12" cy="5" rx="8" ry="3"/><path d="M4 5v7c0 1.7 3.6 3 8 3s8-1.3 8-3V5M4 12v7c0 1.7 3.6 3 8 3s8-1.3 8-3v-7"/></svg><span class="nav-label">اطلاعات اوراق</span></button>
 <button class="tab" data-tab="daily-profit"><svg class="nav-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 18V6m0 12h16M7 15l4-4 3 2 6-7"/><path d="M16 6h4v4"/></svg><span class="nav-label">سود روزانه اوراق</span></button>
+<button class="tab" data-tab="history"><svg class="nav-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 12a9 9 0 1 0 2.6-6.4L3 8"/><path d="M3 3v5h5M12 7v5l3 2"/></svg><span class="nav-label">سابقهٔ روزانه</span></button>
 <button class="tab" data-tab="calc"><svg class="nav-icon" viewBox="0 0 24 24" aria-hidden="true"><rect x="4" y="2.5" width="16" height="19" rx="3"/><path d="M8 7h8M8 12h2m4 0h2M8 16h2m4 0h2"/></svg><span class="nav-label">محاسبات اوراق</span></button>
 <button class="tab" data-tab="settings"><svg class="nav-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 8.5a3.5 3.5 0 1 0 0 7 3.5 3.5 0 0 0 0-7Z"/><path d="m19.4 13.5 1.2.9-1.2 2.1-1.4-.5a7.8 7.8 0 0 1-1.5.9l-.2 1.5h-2.5l-.4-1.4a7.7 7.7 0 0 1-1.7 0l-.8 1.2-2.2-1.2.5-1.4a7.8 7.8 0 0 1-.9-1.5l-1.5-.2v-2.5l1.4-.4a7.7 7.7 0 0 1 0-1.7L7 8.5l1.2-2.2 1.4.5a7.8 7.8 0 0 1 1.5-.9l.2-1.5h2.5l.4 1.4a7.7 7.7 0 0 1 1.7 0l.8-1.2 2.2 1.2-.5 1.4a7.8 7.8 0 0 1 .9 1.5l1.5.2v2.5l-1.4.4a7.7 7.7 0 0 1 0 1.7Z"/></svg><span class="nav-label">تنظیمات</span></button>
 </nav>
@@ -181,6 +182,23 @@
 <table class="daily-profit-table"><thead><tr id="dailyProfitHeadRow"><th>ISIN</th><th>نام نماد</th><th>آخرین تاریخ ثبت</th><th>سود روز جاری</th><th>عملیات</th></tr></thead><tbody id="dailyProfitTable"><tr><td colspan="5">هنوز رکوردی بارگذاری نشده است.</td></tr></tbody></table>
 </div>
 </section>
+</section>
+<section id="history" class="page">
+<div class="market-history-heading">
+<div><span class="eyebrow">گزارش پایان روز</span><h2>سابقهٔ روزانهٔ بازار</h2><p>داده‌های بازار طی روز ثبت و در ساعت ۲۱ به وقت تهران نهایی می‌شوند.</p></div>
+<button id="marketHistoryRefresh" class="btn-soft" type="button">تازه‌سازی سابقه</button>
+</div>
+<div class="market-history-notice" role="note">جمع‌آوری از ۱۶ آذر ۱۴۰۵ و پس از استقرار این نسخه آغاز می‌شود؛ دادهٔ قبل از زمان استقرار قابل بازیابی نیست. گزارش از داده‌های تجمیعی TSETMC ساخته می‌شود و تغییرات مشاهده‌شده را تقریباً هر ۵ دقیقه ثبت می‌کند؛ ریز هر اجرای سفارش در منبع فعلی سایت در دسترس نیست.</div>
+<p id="marketHistoryStatus" class="market-history-status" aria-live="polite">در حال دریافت فهرست روزها…</p>
+<div class="market-history-layout">
+<aside class="glass card market-history-days-card" aria-label="روزهای دارای سابقه">
+<div class="market-history-card-heading"><h3>روزهای ثبت‌شده</h3><span>تاریخ شمسی</span></div>
+<div id="marketHistoryDays" class="market-history-days"><div class="market-history-empty">در حال بارگذاری…</div></div>
+</aside>
+<section class="glass card market-history-detail-card" aria-label="جزئیات روز انتخاب‌شده">
+<div id="marketHistoryDetail"><div class="market-history-empty">برای دیدن گزارش، یک تاریخ را انتخاب کنید.</div></div>
+</section>
+</div>
 </section>
 <section id="calc" class="page">
 <div class="glass card calc-yield-card">
