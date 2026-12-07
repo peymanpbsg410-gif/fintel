@@ -9,8 +9,8 @@
 <link rel="preconnect" href="https://cdn.jsdelivr.net" crossorigin>
 <link href="https://cdn.jsdelivr.net/gh/rastikerdar/vazirmatn@v33.003/Vazirmatn-font-face.css" rel="stylesheet">
 <link rel="icon" type="image/svg+xml" href="fintelmp-logo.svg">
-<link rel="stylesheet" href="style.css?v=20261206-21">
-<script src="script.js?v=20261207-19" defer></script>
+<link rel="stylesheet" href="style.css?v=20261207-01">
+<script src="script.js?v=20261207-20" defer></script>
 </head>
 <body>
 <div class="bg-blob blob-1"></div>
@@ -43,6 +43,14 @@
 <div class="dashboard-heading">
 <div class="dashboard-heading-copy"><h2>نمای کامل بازار</h2></div>
 </div>
+<div class="market-history-market-controls glass-soft">
+<label for="marketHistoryMarketDate">نمای بازار در تاریخ</label>
+<select id="marketHistoryMarketDate" aria-label="انتخاب تاریخ برای نمای کامل بازار"><option value="">بازار زندهٔ امروز</option></select>
+<button id="marketHistoryReturnLive" class="btn-soft" type="button" hidden>بازگشت به بازار زنده</button>
+<span id="marketHistoryMarketState" aria-live="polite">ثبت روزانه از ۱۶ آذر ۱۴۰۵ آغاز شده است.</span>
+</div>
+<aside id="marketHistoryMarketNotice" class="market-history-market-notice" role="status" hidden></aside>
+<section id="marketHistoryMarketActivity" class="glass card market-history-market-activity" aria-label="رویدادهای روز انتخاب‌شده" hidden></section>
 <div class="stats-row">
 <div class="glass stat market-stat"><span>نمادهای معامله‌شده امروز</span><small id="debtMarketTotalNote" class="stat-note">نمادهای معامله‌شده امروز در کل بازار</small><b id="debtMarketTotal">—</b></div>
 <div class="glass stat market-stat market-leader-stat"><span>بالاترین YTM</span><small id="debtAradLeaderNote" class="stat-note">برترین نماد در این گروه</small><b id="debtAradTotal" class="stat-symbol-value">—</b></div>
@@ -185,7 +193,7 @@
 </section>
 <section id="history" class="page">
 <div class="market-history-heading">
-<div><span class="eyebrow">گزارش پایان روز</span><h2>سابقهٔ روزانهٔ بازار</h2><p>داده‌های بازار طی روز ثبت و در ساعت ۲۱ به وقت تهران نهایی می‌شوند.</p></div>
+<div><span class="eyebrow">گزارش پایان روز</span><h2>سابقهٔ روزانهٔ بازار</h2><p>داده‌های بازار طی روز ثبت و در ساعت <b id="marketHistoryCutoffDisplay">۲۱:۰۰</b> به وقت تهران نهایی می‌شوند.</p></div>
 <button id="marketHistoryRefresh" class="btn-soft" type="button">تازه‌سازی سابقه</button>
 </div>
 <div class="market-history-notice" role="note">جمع‌آوری از ۱۶ آذر ۱۴۰۵ و پس از استقرار این نسخه آغاز می‌شود؛ دادهٔ قبل از زمان استقرار قابل بازیابی نیست. گزارش از داده‌های تجمیعی TSETMC ساخته می‌شود و تغییرات مشاهده‌شده را تقریباً هر ۵ دقیقه ثبت می‌کند؛ ریز هر اجرای سفارش در منبع فعلی سایت در دسترس نیست.</div>
@@ -227,11 +235,12 @@
 </section>
 </section>
 <section id="settings" class="page">
-<nav class="settings-sections" aria-label="بخش‌های تنظیمات"><button type="button" class="settings-section-button active" data-settings-section="account" aria-pressed="true">حساب کاربری</button><button type="button" class="settings-section-button" data-settings-section="reports" aria-pressed="false">ارسال گزارش</button></nav>
+<nav class="settings-sections" aria-label="بخش‌های تنظیمات"><button type="button" class="settings-section-button active" data-settings-section="account" aria-pressed="true">حساب کاربری</button><button type="button" class="settings-section-button" data-settings-section="reports" aria-pressed="false">ارسال گزارش</button><button id="marketHistorySettingsNav" type="button" class="settings-section-button" data-settings-section="market-archive" aria-pressed="false" hidden>پایان روز بازار</button></nav>
 <section id="settings-account-panel" class="settings-panel active" aria-label="حساب کاربری"><div class="grid-2">
 <div class="glass card settings-users-card"><div class="settings-account-head"><div><span class="eyebrow">حساب امن</span><h2>حساب کاربری</h2></div><button id="logoutBtn" class="btn-soft" type="button">خروج از سایت</button></div><p id="sessionInfo" class="settings-copy"></p><form id="accountEditForm" class="account-edit-form"><div class="account-edit-grid"><label>نام کاربری جدید<input id="editUsername" name="username" autocomplete="username" minlength="3" maxlength="40" required></label><label>رمز عبور فعلی<input id="editCurrentPassword" name="currentPassword" type="password" autocomplete="current-password" required></label><label>رمز عبور جدید<input id="editNewPassword" name="newPassword" type="password" autocomplete="new-password" minlength="12" maxlength="256" placeholder="برای بدون تغییر خالی بگذارید"></label></div><button id="updateAccountBtn" class="btn-primary" type="submit">ذخیرهٔ تغییرات حساب</button><p id="accountMessage" class="settings-copy" aria-live="polite"></p></form><section id="userManagement" hidden><h3>مدیریت کاربران</h3><div class="settings-user-form"><input id="newUser" autocomplete="off" placeholder="نام کاربری جدید" minlength="3" maxlength="40"><input id="newPass" type="password" autocomplete="new-password" placeholder="رمز عبور (حداقل ۱۲ نویسه)" minlength="12"><button id="createUserBtn" class="btn-primary" type="button">ایجاد کاربر</button></div><p id="userMessage" class="settings-copy" aria-live="polite"></p><ul id="userList" class="list"></ul></section></div>
 </div></section>
 <section id="settings-reports-panel" class="settings-panel" aria-label="ارسال گزارش" hidden><div class="glass card reports-settings-card"><span class="eyebrow">گزارش بازار</span><h2>ارسال گزارش روزانه</h2><p>زمان دلخواه برای گزارش خلاصهٔ معاملات روز جاری و نمودار را انتخاب کنید.</p><form id="reportPreferencesForm" class="report-preferences-form"><label>ساعت ارسال به وقت تهران<input id="reportTime" type="text" inputmode="numeric" dir="ltr" lang="en" autocomplete="off" maxlength="5" pattern="(?:[01][0-9]|2[0-3]):[0-5][0-9]" placeholder="HH:MM" value="15:00" aria-describedby="reportTimeHint" required><small id="reportTimeHint">قالب ۲۴ساعته؛ نمونه: 15:00</small></label><div class="report-channel-grid"><article class="report-channel-card"><span class="report-channel-icon" aria-hidden="true">ب</span><div><h3>پیام‌رسان بله</h3><label>شماره موبایل حساب بله<input id="baleMobile" type="tel" inputmode="tel" autocomplete="tel" placeholder="09xxxxxxxxx"></label><p>حساب بله باید قبلاً ربات را شروع کرده باشد تا امکان دریافت گزارش داشته باشد.</p></div></article><article class="report-channel-card"><span class="report-channel-icon" aria-hidden="true">@</span><div><h3>ایمیل</h3><label>نشانی گیرنده<input id="reportEmail" type="email" autocomplete="email" placeholder="name@example.com"></label><p>گزارش و نمودار پس از اتصال سرویس ایمیل به این نشانی فرستاده می‌شود.</p></div></article></div><button type="submit" class="btn-primary">ذخیرهٔ تنظیمات گزارش</button><p id="reportPreferencesMessage" class="settings-copy" aria-live="polite"></p></form><p class="report-approval-note">تنظیمات محلی ذخیره می‌شوند؛ ارسال خودکار پس از اتصال بله و ایمیل فعال خواهد شد.</p></div></section>
+<section id="settings-market-archive-panel" class="settings-panel" aria-label="تنظیمات پایان روز بازار" hidden><div id="marketHistoryBackupSettings" class="glass card reports-settings-card" hidden><span class="eyebrow">سابقهٔ نمای کامل بازار</span><h2>تنظیم زمان ثبت نهایی بازار</h2><p>دادهٔ کامل نمای بازار و اطلاعات YTM فرابورس تقریباً هر ۵ دقیقه ثبت می‌شوند. در ساعت انتخاب‌شده، یک ثبت نهایی گرفته و آن روز بسته می‌شود. زمان بر اساس تهران است.</p><form id="marketHistorySettingsForm" class="report-preferences-form"><label for="marketHistoryBackupTime">ساعت ثبت نهایی<input id="marketHistoryBackupTime" type="time" value="21:00" required></label><button type="submit" class="btn-primary">ذخیرهٔ ساعت پایان روز</button><p id="marketHistorySettingsMessage" class="settings-copy" aria-live="polite"></p></form></div></section>
 </section>
 </main>
 <div id="modal" class="modal" aria-hidden="true"><div class="glass modal-box" role="dialog" aria-modal="true" aria-label="جزئیات اوراق"><button id="modalCloseButton" class="close" type="button" aria-label="بستن جزئیات">×</button><div id="modalBody"></div></div></div>

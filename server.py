@@ -33,7 +33,7 @@ _history_base_dir = AUTH_FILE.parent if AUTH_FILE.parent != ROOT else ROOT / "da
 MARKET_HISTORY_DIR = Path(os.environ.get("FINTELMP_HISTORY_DIR", str(_history_base_dir / "market-history")))
 MARKET_HISTORY_START_DATE = date(2026, 12, 7)  # 1405/09/16 in the Tehran calendar.
 MARKET_HISTORY_INTERVAL_SECONDS = 5 * 60
-MARKET_HISTORY_FINALIZE_HOUR = 21
+MARKET_HISTORY_DEFAULT_BACKUP_TIME = "21:00"
 TEHRAN_TZ = timezone(timedelta(hours=3, minutes=30), name="Asia/Tehran")
 AUTH_SESSION_SECONDS = 12 * 60 * 60
 AUTH_PBKDF2_ROUNDS = 310_000
@@ -873,25 +873,47 @@ def _history_summary(rows: list[dict]) -> dict:
 
 
 def _compact_market_rows(snapshot: dict) -> list[dict]:
-    compact_rows = []
+    # Keep the complete normalized API records. The full-market table derives
+    # its visible values from these fields; dropping any here makes a historic
+    # view differ from the live one.
+    complete_rows = []
     for row in snapshot.get("data", []):
         if not isinstance(row, dict) or not _history_row_key(row):
             continue
-        compact_rows.append({
-            "insCode": str(row.get("insCode") or ""),
-            "symbol": str(row.get("symbol") or ""),
-            "name": str(row.get("name") or ""),
-            "category": str(row.get("category") or ""),
-            "last": _history_numeric(row.get("last")),
-            "close": _history_numeric(row.get("close")),
-            "volume": _history_numeric(row.get("volume")),
-            "tradeValue": _history_numeric(row.get("tradeValue")),
-            "priceChangePercent": _history_numeric(row.get("priceChangePercent")),
-            "tradeTime": str(row.get("tradeTime") or ""),
-            "tradeDate": str(row.get("tradeDate") or ""),
-            "hasLiveTrade": bool(row.get("hasLiveTrade")),
-        })
-    return compact_rows
+        complete_rows.append(dict(row))
+    return complete_rows
+
+
+def get_market_history_settings() -> dict:
+    """Return the persistent Tehran-time cutoff used to seal each day."""
+    settings_path = MARKET_HISTORY_DIR / "settings.json"
+    try:
+        with settings_path.open("r", encoding="utf-8") as settings_file:
+            settings = json.load(settings_file)
+        backup_time = str(settings.get("backupTime", "")) if isinstance(settings, dict) else ""
+        if re.fullmatch(r"(?:[01]\d|2[0-3]):[0-5]\d", backup_time):
+            return {"backupTime": backup_time}
+    except (OSError, ValueError, TypeError):
+        pass
+    return {"backupTime": MARKET_HISTORY_DEFAULT_BACKUP_TIME}
+
+
+def save_market_history_settings(backup_time: str) -> dict:
+    normalized_time = str(backup_time or "").translate(str.maketrans("۰۱۲۳۴۵۶۷۸۹٠١٢٣٤٥٦٧٨٩", "01234567890123456789"))
+    if not re.fullmatch(r"(?:[01]\d|2[0-3]):[0-5]\d", normalized_time):
+        raise ValueError("ساعت پایان روز را با قالب ۲۴ساعتهٔ HH:MM وارد کنید.")
+    MARKET_HISTORY_DIR.mkdir(parents=True, exist_ok=True)
+    settings_path = MARKET_HISTORY_DIR / "settings.json"
+    temporary = settings_path.with_name(settings_path.name + ".tmp")
+    with temporary.open("w", encoding="utf-8", newline="\n") as settings_file:
+        json.dump({"backupTime": normalized_time}, settings_file, ensure_ascii=False, separators=(",", ":"))
+    os.replace(temporary, settings_path)
+    return {"backupTime": normalized_time}
+
+
+def _market_history_cutoff_minutes() -> int:
+    hour_text, minute_text = get_market_history_settings()["backupTime"].split(":", 1)
+    return int(hour_text) * 60 + int(minute_text)
 
 
 def _history_interval_events(previous_rows: list[dict], rows: list[dict]) -> dict:
@@ -1048,15 +1070,24 @@ def _save_market_history_archive(archive: dict) -> None:
         print(f"Could not update market history index: {exc}")
 
 
-def _record_market_history_snapshot(snapshot: dict, captured_at: datetime | None = None) -> bool:
+def _record_market_history_snapshot(snapshot: dict, captured_at: datetime | None = None, final_capture: bool = False) -> bool:
     if not snapshot.get("success") or snapshot.get("stale"):
         return False
     now = captured_at or datetime.now(TEHRAN_TZ)
-    if now.date() < MARKET_HISTORY_START_DATE or now.hour >= MARKET_HISTORY_FINALIZE_HOUR:
+    current_minutes = now.hour * 60 + now.minute
+    if now.date() < MARKET_HISTORY_START_DATE or (current_minutes >= _market_history_cutoff_minutes() and not final_capture):
         return False
     rows = _compact_market_rows(snapshot)
     if not rows:
         return False
+    try:
+        ifb_catalog = get_ifb_catalog()
+        ifb_rows = ifb_catalog.get("data", []) if ifb_catalog.get("success") else []
+    except Exception as exc:
+        print(f"Could not capture IFB market catalog for history: {exc}")
+        with _ifb_cache_lock:
+            cached_ifb = _ifb_catalog_cache[1] if _ifb_catalog_cache else {}
+        ifb_rows = cached_ifb.get("data", []) if isinstance(cached_ifb, dict) else []
     day_key = now.date().isoformat()
     captured_at_text = now.isoformat(timespec="seconds")
     with _market_history_lock:
@@ -1069,6 +1100,7 @@ def _record_market_history_snapshot(snapshot: dict, captured_at: datetime | None
                 "timezone": "Asia/Tehran",
                 "source": "TSETMC aggregate debt-market snapshots",
                 "captureIntervalSeconds": MARKET_HISTORY_INTERVAL_SECONDS,
+                "backupTime": get_market_history_settings()["backupTime"],
                 "status": "collecting",
                 "startedAt": captured_at_text,
                 "updatedAt": captured_at_text,
@@ -1083,6 +1115,14 @@ def _record_market_history_snapshot(snapshot: dict, captured_at: datetime | None
             "summary": _history_summary(rows),
             "events": events,
             "rows": rows,
+            "ifbCatalog": ifb_rows,
+            "snapshot": {
+                "count": snapshot.get("count", len(rows)),
+                "lastUpdated": snapshot.get("lastUpdated"),
+                "source": snapshot.get("source", "TSETMC"),
+                "stale": bool(snapshot.get("stale")),
+                "finalCapture": bool(final_capture),
+            },
         })
         archive["updatedAt"] = captured_at_text
         archive["summary"] = _market_history_daily_summary(captures)
@@ -1103,6 +1143,7 @@ def _finalize_market_history_day(day: date) -> None:
                 "timezone": "Asia/Tehran",
                 "source": "TSETMC aggregate debt-market snapshots",
                 "captureIntervalSeconds": MARKET_HISTORY_INTERVAL_SECONDS,
+                "backupTime": get_market_history_settings()["backupTime"],
                 "status": "no_data",
                 "startedAt": None,
                 "updatedAt": now_text,
@@ -1114,6 +1155,7 @@ def _finalize_market_history_day(day: date) -> None:
             archive["status"] = "finalized"
             archive["finalizedAt"] = now_text
             archive["updatedAt"] = now_text
+            archive["backupTime"] = get_market_history_settings()["backupTime"]
             archive["summary"] = _market_history_daily_summary(archive.get("captures", []))
         else:
             return
@@ -1136,9 +1178,15 @@ def _market_history_collector() -> None:
                             _finalize_market_history_day(archived_day)
                 except Exception as exc:
                     print(f"Could not finalize previous market history: {exc}")
-            if now.hour >= MARKET_HISTORY_FINALIZE_HOUR:
+            current_minutes = now.hour * 60 + now.minute
+            if current_minutes >= _market_history_cutoff_minutes():
                 try:
-                    _finalize_market_history_day(now.date())
+                    with _market_history_lock:
+                        day_archive = _load_market_history_archive(now.date().isoformat())
+                    if not day_archive or day_archive.get("status") not in ("finalized", "no_data"):
+                        final_snapshot = get_debt_market_snapshot()
+                        _record_market_history_snapshot(final_snapshot, datetime.now(TEHRAN_TZ), final_capture=True)
+                        _finalize_market_history_day(now.date())
                 except Exception as exc:
                     print(f"Could not finalize market history: {exc}")
             elif now.hour >= 8 and time.monotonic() - last_capture_monotonic >= MARKET_HISTORY_INTERVAL_SECONDS:
@@ -1330,7 +1378,7 @@ button:disabled{{opacity:.68;cursor:wait;box-shadow:none}}
 
     def do_POST(self):
         parsed = urlsplit(self.path)
-        if parsed.path not in ("/api/auth/setup", "/api/auth/login", "/api/auth/logout", "/api/auth/users", "/api/auth/users/update", "/api/auth/account"):
+        if parsed.path not in ("/api/auth/setup", "/api/auth/login", "/api/auth/logout", "/api/auth/users", "/api/auth/users/update", "/api/auth/account", "/api/market-history/settings"):
             return self.send_json(404, {"success": False, "message": "مسیر پیدا نشد."})
         if parsed.path == "/api/auth/setup" and os.environ.get("FINTELMP_ALLOW_WEB_SETUP", "1") != "1":
             return self.send_json(404, {"success": False, "message": "راه‌اندازی حساب از طریق مرورگر غیرفعال است."})
@@ -1412,6 +1460,16 @@ button:disabled{{opacity:.68;cursor:wait;box-shadow:none}}
         current_user = self.authenticated_user()
         if not current_user:
             return self.send_json(401, {"success": False, "message": "برای ادامه وارد سایت شوید."})
+        if parsed.path == "/api/market-history/settings":
+            if current_user["role"] != "admin":
+                return self.send_json(403, {"success": False, "message": "فقط مدیر می‌تواند ساعت ثبت سابقه را تغییر دهد."})
+            try:
+                settings = save_market_history_settings(str(payload.get("backupTime", "")))
+                return self.send_json(200, {"success": True, "settings": settings})
+            except ValueError as exc:
+                return self.send_json(400, {"success": False, "message": str(exc)})
+            except OSError as exc:
+                return self.send_json(500, {"success": False, "message": str(exc) or "تنظیمات سابقه ذخیره نشد."})
         if parsed.path == "/api/auth/logout":
             try:
                 cookie = SimpleCookie(self.headers.get("Cookie", ""))
@@ -1542,6 +1600,8 @@ button:disabled{{opacity:.68;cursor:wait;box-shadow:none}}
             return self.send_login_page()
         if not current_user:
             return self.send_json(401, {"success": False, "message": "برای مشاهده سایت وارد شوید."})
+        if parsed.path == "/api/market-history/settings":
+            return self.send_json(200, {"success": True, "settings": get_market_history_settings()})
         if parsed.path == "/api/market-history/days":
             try:
                 return self.send_json(200, {"success": True, "days": get_market_history_days()})
