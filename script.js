@@ -541,6 +541,8 @@ function marketNumeric(row, keys) {
 }
 function marketHistoryTime(value){if(!value)return"—";const parsed=new Date(value);return Number.isNaN(parsed.getTime())?String(value):parsed.toLocaleTimeString("fa-IR",{timeZone:"Asia/Tehran",hour:"2-digit",minute:"2-digit"});}
 function marketHistoryPercent(value){const number=Number(value);if(!Number.isFinite(number))return"—";return`${number>0?"+":""}${number.toLocaleString("fa-IR",{maximumFractionDigits:2})}٪`;}
+function marketDetailsKey(row){const code=String(apiField(row,["insCode","inscode"])||"").trim();if(code)return code;const symbol=String(apiField(row,["symbol","lVal18AFC","lva"])||"").trim();return symbol?"symbol:"+normalizedKey(symbol):"";}
+function marketRowMatchesDetailsKey(row,key){const value=String(key||"");if(value.startsWith("symbol:"))return normalizedKey(apiField(row,["symbol","lVal18AFC","lva"])||"")===value.slice(7);return String(apiField(row,["insCode","inscode"])||"")===value;}
 function marketHistoryDayButtonLabel(day){const state=day.status==="finalized"?"نهایی‌شده":day.status==="no_data"?"بدون داده":"در انتظار ثبت";return`<button type="button" class="market-history-day-button${day.date===selectedMarketHistoryDate?" is-selected":""}" data-market-history-date="${escapeHtml(day.date)}" aria-pressed="${day.date===selectedMarketHistoryDate}"><span><b>${escapeHtml(formatJalali(day.date))}</b><small>${escapeHtml(state)}</small></span><span class="market-history-day-count">${day.status==="no_data"?"۰":"۱"} تصویر</span></button>`;}
 function renderMarketHistoryDays(){const container=document.getElementById("marketHistoryDays");if(!container)return;if(!marketHistoryDays.length){container.innerHTML='<div class="market-history-empty">هنوز سابقه‌ای ثبت نشده است. نخستین ثبت پس از استقرار نسخهٔ جدید انجام می‌شود.</div>';return;}container.innerHTML=marketHistoryDays.map(marketHistoryDayButtonLabel).join("");}
 function marketHistoryStat(label,value,detail=""){return`<div class="market-history-stat"><span>${escapeHtml(label)}</span><b>${value}</b>${detail?`<small>${escapeHtml(detail)}</small>`:""}</div>`;}
@@ -552,8 +554,8 @@ function renderMarketHistoryDay(archive){
   const time=marketHistoryTime(latest.capturedAt),backupTime=archive.backupTime||marketHistorySettings.backupTime||"21:00",isScheduled=Boolean(latest.snapshot&&latest.snapshot.finalCapture),state=isScheduled?"تصویر ثبت‌شده در ساعت "+faNum(backupTime):"آخرین تصویر سابقهٔ قدیمی";
   const totalVolume=tradedRows.reduce((sum,row)=>sum+(marketNumeric(row,["volume","qTotTran5J","vol"])||0),0),totalValue=tradedRows.reduce((sum,row)=>sum+(marketNumeric(row,["tradeValue","value"])||0),0);
   const tableRows=tradedRows.map(row=>{
-    const {symbol,board}=marketSymbolAndBoard(row),category=debtMarketCategoryName(debtMarketCategory(row)),last=marketNumeric(row,["last","pDrCotVal","lastPrice"]),close=marketNumeric(row,["close","pClosing"]),change=marketNumeric(row,["priceChangePercent","percent"]),changeClass=change==null?"market-change-flat":change>0?"market-change-up":change<0?"market-change-down":"market-change-flat",info=ifbMarketInfo(row),maturity=formatMarketDate(apiField(row,["maturityDate","maturity_date","mat"])||(info&&info.maturityDate))||"—",ytm=marketYtm(row),score=marketScore(row),tradeDate=formatMarketDate(apiField(row,["tradeDate","dEven","trade_date"]))||"—",tradeTime=formatMarketTime(apiField(row,["tradeTime","hEvenShow","hEven"])),insCode=String(apiField(row,["insCode","inscode"])||"");
-    return`<tr><td><b>${escapeHtml(symbol||"—")}</b></td><td>${escapeHtml(board||"—")}</td><td>${escapeHtml(category)}</td><td>${formatMarketNumber(last)}</td><td>${formatMarketNumber(close)}</td><td class="${changeClass}">${change==null?"—":marketHistoryPercent(change)}</td><td>${formatMarketNumber(marketNumeric(row,["volume","qTotTran5J","vol"]))}</td><td>${escapeHtml(tradeDate)}${tradeTime!=="—"?`<small>${escapeHtml(tradeTime)}</small>`:""}</td><td>${escapeHtml(maturity)}</td><td>${ytm==null?"—":formatMarketNumber(ytm,1)+"٪"}</td><td>${score==null?"—":formatMarketNumber(score)}</td><td>${insCode?`<button type="button" class="market-detail-button" data-market-details="${escapeHtml(insCode)}">جزئیات</button>`:"—"}</td></tr>`;
+    const {symbol,board}=marketSymbolAndBoard(row),category=debtMarketCategoryName(debtMarketCategory(row)),last=marketNumeric(row,["last","pDrCotVal","lastPrice"]),close=marketNumeric(row,["close","pClosing"]),change=marketNumeric(row,["priceChangePercent","percent"]),changeClass=change==null?"market-change-flat":change>0?"market-change-up":change<0?"market-change-down":"market-change-flat",info=ifbMarketInfo(row),maturity=formatMarketDate(apiField(row,["maturityDate","maturity_date","mat"])||(info&&info.maturityDate))||"—",ytm=marketYtm(row),score=marketScore(row),tradeDate=formatMarketDate(apiField(row,["tradeDate","dEven","trade_date"]))||"—",tradeTime=formatMarketTime(apiField(row,["tradeTime","hEvenShow","hEven"])),detailKey=marketDetailsKey(row);
+    return`<tr><td><b>${escapeHtml(symbol||"—")}</b></td><td>${escapeHtml(board||"—")}</td><td>${escapeHtml(category)}</td><td>${formatMarketNumber(last)}</td><td>${formatMarketNumber(close)}</td><td class="${changeClass}">${change==null?"—":marketHistoryPercent(change)}</td><td>${formatMarketNumber(marketNumeric(row,["volume","qTotTran5J","vol"]))}</td><td>${escapeHtml(tradeDate)}${tradeTime!=="—"?`<small>${escapeHtml(tradeTime)}</small>`:""}</td><td>${escapeHtml(maturity)}</td><td>${ytm==null?"—":formatMarketNumber(ytm,1)+"٪"}</td><td>${score==null?"—":formatMarketNumber(score)}</td><td>${detailKey?`<button type="button" class="market-detail-button" data-market-details="${escapeHtml(detailKey)}">جزئیات</button>`:"—"}</td></tr>`;
   }).join("");
   const event='<li class="market-history-event"><time>'+escapeHtml(time)+'</time><span>'+(isScheduled?'تصویر ساعت تنظیم‌شده ذخیره شد':'آخرین تصویر موجود از سابقهٔ پیشین نمایش داده می‌شود')+' · '+faNum(tradedRows.length)+' نماد معامله‌شده</span><small>اطلاعات جدول از همین تصویر کامل بازار خوانده شده است.</small></li>';
   target.innerHTML=`<div class="market-history-day-head"><div><span class="eyebrow">${escapeHtml(state)}</span><h3>${escapeHtml(formatJalali(archive.date))}</h3><p>${isScheduled?`ثبت در ساعت ${faNum(backupTime)} به وقت تهران`:"زمان آخرین تصویر سابقهٔ قبلی"} · ${escapeHtml(time)}</p></div><span class="market-history-status-pill${archive.status==="finalized"?" is-final":""}">${escapeHtml(archive.status==="finalized"?"نهایی‌شده":"ثبت‌شده")}</span></div><div class="market-history-stats">${marketHistoryStat("نمادهای معامله‌شده",faNum(tradedRows.length))}${marketHistoryStat("حجم معامله‌شده",formatMarketNumber(totalVolume))}${marketHistoryStat("ارزش معامله‌شده (میلیون تومان)",formatMarketNumber(totalValue/10000000,1))}${marketHistoryStat("کل نمادهای دریافت‌شده",faNum(allRows.length))}</div><section class="market-history-section"><div class="market-history-section-heading"><h4>رویداد روز</h4><span>یک تصویر در روز</span></div><ol class="market-history-timeline">${event}</ol></section><section class="market-history-section"><div class="market-history-section-heading"><h4>همهٔ نمادهای معامله‌شده در نمای کامل بازار</h4><span>${faNum(tradedRows.length)} نماد · همان فیلتر بازار زنده</span></div><div class="table-scroll market-history-table-scroll"><table class="market-history-table"><thead><tr><th>نماد</th><th>تابلو</th><th>دستهٔ اوراق</th><th>آخرین قیمت</th><th>قیمت پایانی</th><th>تغییر روز</th><th>حجم معامله</th><th>تاریخ و زمان معامله</th><th>سررسید</th><th>YTM</th><th>امتیاز</th><th>جزئیات</th></tr></thead><tbody>${tableRows||'<tr><td colspan="12">برای این روز نماد معامله‌شده‌ای در تصویر ذخیره‌شده وجود ندارد.</td></tr>'}</tbody></table></div></section><p class="market-history-footnote">گزارش بر اساس داده‌های تجمیعی بازار است و ریز هر اجرای سفارش منفرد را نمایش نمی‌دهد.</p>`;
@@ -821,7 +823,7 @@ function marketSortValue(row,column){
   }
   if(column==="ytm")return marketYtm(row);
   if(column==="score")return marketScore(row);
-  if(column==="details")return apiField(row,["insCode","inscode"])?1:0;
+  if(column==="details")return marketDetailsKey(row)?1:0;
   return null;
 }
 function sortMarketRows(rows,column,direction){
@@ -1026,7 +1028,7 @@ function renderDebtMarketTable() {
     const {symbol,board} = marketSymbolAndBoard(row);
     const category = debtMarketCategory(row);
     const source = String(apiField(row, ["priceSource", "price_source"]) || "");
-    const insCode = String(apiField(row, ["insCode", "inscode"]) || "");
+    const detailKey = marketDetailsKey(row);
     const change = marketNumeric(row, ["priceChangePercent", "percent"]);
     const date = apiField(row, ["tradeDate", "dEven"]);
     const time = apiField(row, ["tradeTime", "hEvenShow", "hEven"]);
@@ -1055,7 +1057,7 @@ function renderDebtMarketTable() {
       '<td class="market-maturity">' + escapeHtml(maturity) + '</td>' +
       '<td class="market-metric-empty market-ytm-value"' + ytmTitle + '>' + (ytm == null ? "—" : formatMarketNumber(ytm, 1) + "٪") + '</td>' +
       '<td class="market-metric-empty market-score-value">' + (score == null ? "—" : formatMarketNumber(score)) + '</td>' +
-      '<td>' + (insCode ? '<button type="button" class="market-detail-button" data-market-details="' + escapeHtml(insCode) + '">جزئیات</button>' : '—') + '</td>' +
+      '<td>' + (detailKey ? '<button type="button" class="market-detail-button" data-market-details="' + escapeHtml(detailKey) + '">جزئیات</button>' : '—') + '</td>' +
       '</tr>';
   }).join("") || '<tr><td colspan="12" class="empty-state">' + (marketRows.length ? "نمادی با این جست‌وجو پیدا نشد." : marketArchiveViewData ? "برای این تاریخ ثبت کامل بازار موجود نیست." : debtMarketRows.length || ifbMarketRows.length ? "امروز معامله‌ای برای نمایش ثبت نشده است." : "فهرست بازار پس از روشن شدن سرویس نمایش داده می‌شود.") + '</td></tr>';
   const count = document.getElementById("debtMarketCount");
@@ -1088,7 +1090,8 @@ function renderDebtMarketDetails(row, info, loading, holdersState, historical=fa
   const dateTime = [formatMarketDate(apiField(row, ["tradeDate", "dEven"])), formatMarketTime(apiField(row, ["tradeTime", "hEvenShow", "hEven"]))]
     .filter(value => value && value !== "—").join(" • ") || "—";
   const change = marketNumeric(row, ["priceChangePercent", "percent"]);
-  const value = marketNumeric(row, ["value_m_toman", "tradeValueM"]);
+  const rawTradeValue = marketNumeric(row, ["tradeValue", "value"]);
+  const value = marketNumeric(row, ["value_m_toman", "tradeValueM"]) ?? (rawTradeValue == null ? null : rawTradeValue / 10000000);
   const ytm = apiNumber(info.ytm) ?? marketYtm(row);
   const score = marketScore(row);
   const detailRows = [
@@ -1141,9 +1144,10 @@ function renderDebtMarketDetails(row, info, loading, holdersState, historical=fa
 async function openDebtMarketDetails(insCode) {
   const historical=Boolean(marketArchiveViewData),captures=historical&&Array.isArray(marketArchiveViewData.captures)?marketArchiveViewData.captures:[],latest=captures[captures.length-1];
   const sourceRows=historical?(latest&&Array.isArray(latest.rows)?latest.rows:[]):debtMarketRows;
-  const row = sourceRows.find(item => String(apiField(item, ["insCode", "inscode"]) || "") === String(insCode));
+  const row = sourceRows.find(item => marketRowMatchesDetailsKey(item, insCode));
   if (!row) return;
   const symbol = String(apiField(row, ["symbol", "lVal18AFC", "lva"]) || "—");
+  const rowInsCode=String(apiField(row,["insCode","inscode"])||"");
   const requestId = ++ifbDetailRequest;
   const marketInfo = ifbMarketInfo(row) || {};
   const modal = document.getElementById("modal");
@@ -1169,7 +1173,7 @@ async function openDebtMarketDetails(insCode) {
   })();
   const holdersTask = (async () => {
     try {
-      const response = await fetch("/api/tsetmc/shareholders?insCode=" + encodeURIComponent(insCode), { cache: "no-store" });
+      const response = await fetch("/api/tsetmc/shareholders?insCode=" + encodeURIComponent(rowInsCode), { cache: "no-store" });
       const payload = await response.json();
       if (!response.ok || !payload || payload.success !== true) throw new Error("TSETMC response failed");
       holdersState.data = Array.isArray(payload.data) ? payload.data : [];

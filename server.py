@@ -879,8 +879,44 @@ def _compact_market_rows(snapshot: dict) -> list[dict]:
     for row in snapshot.get("data", []):
         if not isinstance(row, dict) or not _history_row_key(row):
             continue
-        complete_rows.append(dict(row))
+        compact_row = dict(row)
+        compact_row.pop("timestamp", None)
+        compact_row.pop("value_m_toman", None)
+        complete_rows.append(compact_row)
     return complete_rows
+
+def _compact_ifb_catalog(rows: list[dict], catalog_rows: list[dict]) -> list[dict]:
+    # Keep only instruments needed by this image and fields used in archived
+    # tables/details. The full catalog is repeated each day and dominates size.
+    relevant_symbols = set()
+    for row in rows:
+        symbol = normalized_symbol(row.get("symbol"))
+        if symbol:
+            relevant_symbols.add(symbol)
+            if symbol[-1:] in {"1", "2", "3", "4"}:
+                relevant_symbols.add(symbol[:-1])
+
+    if not relevant_symbols:
+        return []
+
+    fields = (
+        "symbol", "ytm", "ytmDate", "ifbPrice", "maturityDate", "ifbId",
+        "ifbUrl", "issuer", "marketMaker", "couponRate", "faceValue",
+        "firstCouponDate", "couponInterval", "couponIntervalMonths",
+        "couponPayments", "instrumentType",
+    )
+    compact = []
+    for item in catalog_rows:
+        if not isinstance(item, dict) or normalized_symbol(item.get("symbol")) not in relevant_symbols:
+            continue
+        record = {
+            field: item[field]
+            for field in fields
+            if field in item and item[field] is not None and item[field] != ""
+        }
+        if record:
+            compact.append(record)
+    return compact
 
 
 def get_market_history_settings() -> dict:
@@ -1058,7 +1094,7 @@ def _save_market_history_archive(archive: dict) -> None:
     MARKET_HISTORY_DIR.mkdir(parents=True, exist_ok=True)
     path = _history_archive_path(archive["date"])
     temporary = path.with_name(path.name + ".tmp")
-    with gzip.open(temporary, "wt", encoding="utf-8", compresslevel=6) as history_file:
+    with gzip.open(temporary, "wt", encoding="utf-8", compresslevel=9) as history_file:
         json.dump(archive, history_file, ensure_ascii=False, separators=(",", ":"))
     os.replace(temporary, path)
     _market_history_current_date = archive["date"]
@@ -1105,9 +1141,8 @@ def _record_market_history_snapshot(snapshot: dict, captured_at: datetime | None
         capture = {
             "capturedAt": captured_at_text,
             "summary": _history_summary(rows),
-            "events": None,
             "rows": rows,
-            "ifbCatalog": ifb_rows,
+            "ifbCatalog": _compact_ifb_catalog(rows, ifb_rows),
             "snapshot": {
                 "count": snapshot.get("count", len(rows)),
                 "lastUpdated": snapshot.get("lastUpdated"),
