@@ -151,7 +151,7 @@ const accountEditForm=document.getElementById("accountEditForm");if(accountEditF
 async function logoutFromSite(){try{await fetch("/api/auth/logout",{method:"POST",headers:{"Content-Type":"application/json"},body:"{}"});}finally{location.replace("/");}}
 ["logoutBtn","headerLogoutBtn"].forEach(id=>{const button=document.getElementById(id);if(button)button.addEventListener("click",logoutFromSite);});
 const marketAutoRefresh=document.getElementById("marketAutoRefresh");if(marketAutoRefresh)marketAutoRefresh.addEventListener("change",()=>marketAutoRefresh.setAttribute("aria-label",marketAutoRefresh.checked?"دریافت خودکار هر ۳۰ ثانیه فعال است":"دریافت خودکار خاموش است"));
-const marketTableHead=document.querySelector(".market-universe-table thead");if(marketTableHead)marketTableHead.addEventListener("click",event=>{const button=event.target.closest("[data-market-sort]");if(!button)return;const column=button.dataset.marketSort;if(marketSortColumn===column)marketSortDirection=marketSortDirection==="asc"?"desc":"asc";else{marketSortColumn=column;marketSortDirection=defaultMarketSortDirection(column);}marketTablePage=0;const select=document.getElementById("debtMarketSort");if(select)select.value=column;renderDebtMarketTable();});const marketTableBody=document.getElementById("debtMarketTable");if(marketTableBody)marketTableBody.addEventListener("click",event=>{const button=event.target.closest("[data-market-details]");if(button)openDebtMarketDetails(button.dataset.marketDetails);});
+const marketTableHead=document.querySelector(".market-universe-table thead");if(marketTableHead)marketTableHead.addEventListener("click",event=>{const button=event.target.closest("[data-market-sort]");if(!button)return;const column=button.dataset.marketSort;if(marketSortColumn===column)marketSortDirection=marketSortDirection==="asc"?"desc":"asc";else{marketSortColumn=column;marketSortDirection=defaultMarketSortDirection(column);}marketTablePage=0;const select=document.getElementById("debtMarketSort");if(select)select.value=column;renderDebtMarketTable();});const marketTableBody=document.getElementById("debtMarketTable");if(marketTableBody)marketTableBody.addEventListener("click",event=>{const button=event.target.closest("[data-market-details]");if(button)openDebtMarketDetails(button.dataset.marketDetails);});const marketHistoryDetail=document.getElementById("marketHistoryDetail");if(marketHistoryDetail)marketHistoryDetail.addEventListener("click",event=>{const button=event.target.closest("[data-market-details]");if(button)openDebtMarketDetails(button.dataset.marketDetails);});
 const detailModal=document.getElementById("modal");if(detailModal){detailModal.addEventListener("click",event=>{if(event.target===detailModal||event.target.closest("#modalCloseButton"))closeModal();});document.addEventListener("keydown",event=>{if(event.key==="Escape"&&detailModal.classList.contains("open"))closeModal();});}
 document.getElementById("themeBtn").onclick=()=>{const h=document.documentElement;h.dataset.theme=h.dataset.theme==="light"?"dark":"light";localStorage.setItem("theme",h.dataset.theme);renderDebtMarketTable();};
 document.documentElement.dataset.theme=localStorage.getItem("theme")||"light";
@@ -552,8 +552,8 @@ function renderMarketHistoryDay(archive){
   const time=marketHistoryTime(latest.capturedAt),backupTime=archive.backupTime||marketHistorySettings.backupTime||"21:00",isScheduled=Boolean(latest.snapshot&&latest.snapshot.finalCapture),state=isScheduled?"تصویر ثبت‌شده در ساعت "+faNum(backupTime):"آخرین تصویر سابقهٔ قدیمی";
   const totalVolume=tradedRows.reduce((sum,row)=>sum+(marketNumeric(row,["volume","qTotTran5J","vol"])||0),0),totalValue=tradedRows.reduce((sum,row)=>sum+(marketNumeric(row,["tradeValue","value"])||0),0);
   const tableRows=tradedRows.map(row=>{
-    const {symbol,board}=marketSymbolAndBoard(row),category=debtMarketCategoryName(debtMarketCategory(row)),last=marketNumeric(row,["last","pDrCotVal","lastPrice"]),close=marketNumeric(row,["close","pClosing"]),change=marketNumeric(row,["priceChangePercent","percent"]),changeClass=change==null?"market-change-flat":change>0?"market-change-up":change<0?"market-change-down":"market-change-flat",info=ifbMarketInfo(row),maturity=formatMarketDate(apiField(row,["maturityDate","maturity_date","mat"])||(info&&info.maturityDate))||"—",ytm=marketYtm(row),score=marketScore(row),tradeDate=formatMarketDate(apiField(row,["tradeDate","dEven","trade_date"]))||"—",tradeTime=formatMarketTime(apiField(row,["tradeTime","hEvenShow","hEven"]));
-    return`<tr><td><b>${escapeHtml(symbol||"—")}</b></td><td>${escapeHtml(board||"—")}</td><td>${escapeHtml(category)}</td><td>${formatMarketNumber(last)}</td><td>${formatMarketNumber(close)}</td><td class="${changeClass}">${change==null?"—":marketHistoryPercent(change)}</td><td>${formatMarketNumber(marketNumeric(row,["volume","qTotTran5J","vol"]))}</td><td>${escapeHtml(tradeDate)}${tradeTime!=="—"?`<small>${escapeHtml(tradeTime)}</small>`:""}</td><td>${escapeHtml(maturity)}</td><td>${ytm==null?"—":formatMarketNumber(ytm,1)+"٪"}</td><td>${score==null?"—":formatMarketNumber(score)}</td><td>—</td></tr>`;
+    const {symbol,board}=marketSymbolAndBoard(row),category=debtMarketCategoryName(debtMarketCategory(row)),last=marketNumeric(row,["last","pDrCotVal","lastPrice"]),close=marketNumeric(row,["close","pClosing"]),change=marketNumeric(row,["priceChangePercent","percent"]),changeClass=change==null?"market-change-flat":change>0?"market-change-up":change<0?"market-change-down":"market-change-flat",info=ifbMarketInfo(row),maturity=formatMarketDate(apiField(row,["maturityDate","maturity_date","mat"])||(info&&info.maturityDate))||"—",ytm=marketYtm(row),score=marketScore(row),tradeDate=formatMarketDate(apiField(row,["tradeDate","dEven","trade_date"]))||"—",tradeTime=formatMarketTime(apiField(row,["tradeTime","hEvenShow","hEven"])),insCode=String(apiField(row,["insCode","inscode"])||"");
+    return`<tr><td><b>${escapeHtml(symbol||"—")}</b></td><td>${escapeHtml(board||"—")}</td><td>${escapeHtml(category)}</td><td>${formatMarketNumber(last)}</td><td>${formatMarketNumber(close)}</td><td class="${changeClass}">${change==null?"—":marketHistoryPercent(change)}</td><td>${formatMarketNumber(marketNumeric(row,["volume","qTotTran5J","vol"]))}</td><td>${escapeHtml(tradeDate)}${tradeTime!=="—"?`<small>${escapeHtml(tradeTime)}</small>`:""}</td><td>${escapeHtml(maturity)}</td><td>${ytm==null?"—":formatMarketNumber(ytm,1)+"٪"}</td><td>${score==null?"—":formatMarketNumber(score)}</td><td>${insCode?`<button type="button" class="market-detail-button" data-market-details="${escapeHtml(insCode)}">جزئیات</button>`:"—"}</td></tr>`;
   }).join("");
   const event='<li class="market-history-event"><time>'+escapeHtml(time)+'</time><span>'+(isScheduled?'تصویر ساعت تنظیم‌شده ذخیره شد':'آخرین تصویر موجود از سابقهٔ پیشین نمایش داده می‌شود')+' · '+faNum(tradedRows.length)+' نماد معامله‌شده</span><small>اطلاعات جدول از همین تصویر کامل بازار خوانده شده است.</small></li>';
   target.innerHTML=`<div class="market-history-day-head"><div><span class="eyebrow">${escapeHtml(state)}</span><h3>${escapeHtml(formatJalali(archive.date))}</h3><p>${isScheduled?`ثبت در ساعت ${faNum(backupTime)} به وقت تهران`:"زمان آخرین تصویر سابقهٔ قبلی"} · ${escapeHtml(time)}</p></div><span class="market-history-status-pill${archive.status==="finalized"?" is-final":""}">${escapeHtml(archive.status==="finalized"?"نهایی‌شده":"ثبت‌شده")}</span></div><div class="market-history-stats">${marketHistoryStat("نمادهای معامله‌شده",faNum(tradedRows.length))}${marketHistoryStat("حجم معامله‌شده",formatMarketNumber(totalVolume))}${marketHistoryStat("ارزش معامله‌شده (میلیون تومان)",formatMarketNumber(totalValue/10000000,1))}${marketHistoryStat("کل نمادهای دریافت‌شده",faNum(allRows.length))}</div><section class="market-history-section"><div class="market-history-section-heading"><h4>رویداد روز</h4><span>یک تصویر در روز</span></div><ol class="market-history-timeline">${event}</ol></section><section class="market-history-section"><div class="market-history-section-heading"><h4>همهٔ نمادهای معامله‌شده در نمای کامل بازار</h4><span>${faNum(tradedRows.length)} نماد · همان فیلتر بازار زنده</span></div><div class="table-scroll market-history-table-scroll"><table class="market-history-table"><thead><tr><th>نماد</th><th>تابلو</th><th>دستهٔ اوراق</th><th>آخرین قیمت</th><th>قیمت پایانی</th><th>تغییر روز</th><th>حجم معامله</th><th>تاریخ و زمان معامله</th><th>سررسید</th><th>YTM</th><th>امتیاز</th><th>جزئیات</th></tr></thead><tbody>${tableRows||'<tr><td colspan="12">برای این روز نماد معامله‌شده‌ای در تصویر ذخیره‌شده وجود ندارد.</td></tr>'}</tbody></table></div></section><p class="market-history-footnote">گزارش بر اساس داده‌های تجمیعی بازار است و ریز هر اجرای سفارش منفرد را نمایش نمی‌دهد.</p>`;
@@ -574,21 +574,11 @@ function renderMarketHistoryDateOptions(){
 function updateMarketHistoryCutoffDisplay(){
   const label=document.getElementById("marketHistoryCutoffDisplay");if(label)label.textContent=faNum(marketHistorySettings.backupTime||"21:00");
 }
-function renderMarketHistoryMarketActivity(archive){
-  const target=document.getElementById("marketHistoryMarketActivity");if(!target)return;
-  const captures=Array.isArray(archive.captures)?archive.captures:[];
-  if(!captures.length){target.innerHTML='<div class="market-history-card-heading"><h3>رویدادهای روز انتخاب‌شده</h3><span>ثبت معتبری برای این روز وجود ندارد</span></div><div class="market-history-empty">برای این تاریخ تصویر کامل بازار ذخیره نشده است.</div>';return;}
-  const latest=captures[captures.length-1],time=latest&&latest.capturedAt?marketHistoryTime(latest.capturedAt):"—";
-  const tradedCount=(Array.isArray(latest.rows)?latest.rows:[]).filter(row=>marketRowsForArchiveDate([row],archive.date).length>0).length;
-  const isScheduled=Boolean(latest.snapshot&&latest.snapshot.finalCapture),row='<li class="market-history-event"><time>'+escapeHtml(time)+'</time><span>'+(isScheduled?'تصویر ساعت تنظیم‌شده ذخیره شد':'آخرین تصویر موجود از سابقهٔ پیشین نمایش داده می‌شود')+' · '+faNum(tradedCount)+' نماد معامله‌شده</span><small>اطلاعات کامل بازار و کاتالوگ YTM همین تاریخ در دسترس است.</small></li>';
-  target.innerHTML='<div class="market-history-card-heading"><div><h3>'+(isScheduled?'ثبت روزانهٔ بازار':'سابقهٔ نسخهٔ قبلی')+'</h3><span>'+(isScheduled?'یک تصویر در ساعت '+escapeHtml(faNum(archive.backupTime||marketHistorySettings.backupTime||"21:00")):'تصویر نهایی زمان‌بندی‌شده در دسترس نیست')+' · '+escapeHtml(time)+'</span></div><span>'+escapeHtml(archive.status==="finalized"?"نهایی‌شده":"در حال ثبت")+'</span></div><ol class="market-history-timeline">'+row+'</ol><p class="market-history-footnote">جدول، آمار و نمودار از همین تصویر کامل ساخته شده‌اند.</p>';
-}
 function updateMarketHistoryMarketControls(){
-  const notice=document.getElementById("marketHistoryMarketNotice"),activity=document.getElementById("marketHistoryMarketActivity"),state=document.getElementById("marketHistoryMarketState"),returnButton=document.getElementById("marketHistoryReturnLive");
-  if(!marketArchiveViewData){if(notice){notice.hidden=true;notice.textContent="";}if(activity)activity.hidden=true;if(state)state.textContent="ثبت روزانه از ۱۶ آذر ۱۴۰۵ آغاز شده است.";if(returnButton)returnButton.hidden=true;return;}
+  const notice=document.getElementById("marketHistoryMarketNotice"),state=document.getElementById("marketHistoryMarketState"),returnButton=document.getElementById("marketHistoryReturnLive");
+  if(!marketArchiveViewData){if(notice){notice.hidden=true;notice.textContent="";}if(state)state.textContent="ثبت روزانه از ۱۶ آذر ۱۴۰۵ آغاز شده است.";if(returnButton)returnButton.hidden=true;return;}
   const captures=Array.isArray(marketArchiveViewData.captures)?marketArchiveViewData.captures:[],latest=captures[captures.length-1],status=marketArchiveViewData.status==="finalized"?"نهایی‌شده":marketArchiveViewData.status==="no_data"?"بدون داده":"در حال ثبت",legacy=Boolean(latest&&(!Array.isArray(latest.ifbCatalog)||!latest.snapshot||!latest.snapshot.finalCapture));
   if(notice){notice.hidden=false;notice.textContent=`نمای تاریخی ${formatJalali(marketArchiveViewData.date)} · ${status}${latest?` · ثبت در ${marketHistoryTime(latest.capturedAt)}`:""}؛ ${legacy?"آخرین تصویر موجود از سابقهٔ نسخهٔ قبلی نمایش داده می‌شود.":"تصویر کامل ساعت تنظیم‌شده نمایش داده می‌شود."}${legacy?" YTM و امتیاز تاریخی در آرشیو نسخهٔ قبلی ذخیره نشده است.":""}`;}
-  if(activity){activity.hidden=false;renderMarketHistoryMarketActivity(marketArchiveViewData);}
   if(state)state.textContent=`نمایش ${formatJalali(marketArchiveViewData.date)} · ${captures.length?"۱ ثبت":"بدون ثبت"}`;
   if(returnButton)returnButton.hidden=false;
 }
@@ -1065,7 +1055,7 @@ function renderDebtMarketTable() {
       '<td class="market-maturity">' + escapeHtml(maturity) + '</td>' +
       '<td class="market-metric-empty market-ytm-value"' + ytmTitle + '>' + (ytm == null ? "—" : formatMarketNumber(ytm, 1) + "٪") + '</td>' +
       '<td class="market-metric-empty market-score-value">' + (score == null ? "—" : formatMarketNumber(score)) + '</td>' +
-      '<td>' + (marketArchiveViewData ? '—' : (insCode ? '<button type="button" class="market-detail-button" data-market-details="' + escapeHtml(insCode) + '">جزئیات</button>' : '—')) + '</td>' +
+      '<td>' + (insCode ? '<button type="button" class="market-detail-button" data-market-details="' + escapeHtml(insCode) + '">جزئیات</button>' : '—') + '</td>' +
       '</tr>';
   }).join("") || '<tr><td colspan="12" class="empty-state">' + (marketRows.length ? "نمادی با این جست‌وجو پیدا نشد." : marketArchiveViewData ? "برای این تاریخ ثبت کامل بازار موجود نیست." : debtMarketRows.length || ifbMarketRows.length ? "امروز معامله‌ای برای نمایش ثبت نشده است." : "فهرست بازار پس از روشن شدن سرویس نمایش داده می‌شود.") + '</td></tr>';
   const count = document.getElementById("debtMarketCount");
@@ -1089,12 +1079,12 @@ async function exportDebtMarketExcel(){
   const exportDate=marketArchiveViewData?formatJalali(marketArchiveViewData.date):jalToday();
   XLSX.writeFile(workbook,"Fintelmp-"+(categoryNames[debtMarketCategoryFilter]||"market")+"-"+exportDate.replace(/\//g,"-")+".xlsx");
 }
-function renderDebtMarketDetails(row, info, loading, holdersState) {
+function renderDebtMarketDetails(row, info, loading, holdersState, historical=false) {
   const symbol = String(apiField(row, ["symbol", "lVal18AFC", "lva"]) || "—");
   const name = String(apiField(row, ["name", "lVal30"]) || "نام در سرویس ثبت نشده");
   const isLive = apiField(row, ["priceSource", "price_source"]) === "marketwatch";
-  const sourceLabel = isLive ? "قیمت زنده بازار" : "آخرین قیمت ثبت‌شده";
-  const sourceClass = isLive ? "market-detail-source-live" : "market-detail-source-recorded";
+  const sourceLabel = historical ? "تصویر تاریخی · "+formatJalali(marketArchiveViewData.date) : isLive ? "قیمت زنده بازار" : "آخرین قیمت ثبت‌شده";
+  const sourceClass = !historical && isLive ? "market-detail-source-live" : "market-detail-source-recorded";
   const dateTime = [formatMarketDate(apiField(row, ["tradeDate", "dEven"])), formatMarketTime(apiField(row, ["tradeTime", "hEvenShow", "hEven"]))]
     .filter(value => value && value !== "—").join(" • ") || "—";
   const change = marketNumeric(row, ["priceChangePercent", "percent"]);
@@ -1123,13 +1113,13 @@ function renderDebtMarketDetails(row, info, loading, holdersState) {
     ? '<div class="market-detail-table-wrap"><table><thead><tr><th>تاریخ پرداخت</th><th>مبلغ سود هر ورقه (ریال)</th></tr></thead><tbody>' +
       payments.map(payment => '<tr><td>' + escapeHtml(formatMarketDate(payment.date) || "—") + '</td><td>' + escapeHtml(formatMarketNumber(payment.amount, 2)) + '</td></tr>').join("") +
       '</tbody></table></div>'
-    : '<p class="market-table-empty">' + (loading ? "در حال دریافت جدول رسمی پرداخت‌ها از فرابورس…" : "جدول تاریخ و مبلغ کوپن برای این نماد در پاسخ فرابورس موجود نیست.") + '</p>';
+    : '<p class="market-table-empty">' + (historical ? "جدول پرداخت‌های کوپن در تصویر روزانهٔ این تاریخ ذخیره نشده است." : loading ? "در حال دریافت جدول رسمی پرداخت‌ها از فرابورس…" : "جدول تاریخ و مبلغ کوپن برای این نماد در پاسخ فرابورس موجود نیست.") + '</p>';
   const holders = holdersState && Array.isArray(holdersState.data) ? holdersState.data : [];
   const holderMarkup = holders.length
     ? '<div class="market-detail-table-wrap"><table><thead><tr><th>سهامدار ثبت‌شده</th><th>تعداد اوراق</th><th>درصد</th></tr></thead><tbody>' +
       holders.map(holder => '<tr><td class="market-shareholder-name">' + escapeHtml(holder.name || "—") + '</td><td>' + escapeHtml(formatMarketNumber(holder.shares)) + '</td><td>' + escapeHtml(formatMarketNumber(holder.percent, 3)) + '٪</td></tr>').join("") +
       '</tbody></table></div>'
-    : '<p class="market-table-empty">' + (holdersState && holdersState.loading ? "در حال دریافت سهامداران از TSETMC…" : holdersState && holdersState.error ? "دریافت فهرست سهامداران از TSETMC انجام نشد." : "فهرست سهامداران این نماد در پاسخ TSETMC موجود نیست.") + '</p>';
+    : '<p class="market-table-empty">' + (historical ? "فهرست سهامداران در تصویر روزانهٔ این تاریخ ذخیره نشده است." : holdersState && holdersState.loading ? "در حال دریافت سهامداران از TSETMC…" : holdersState && holdersState.error ? "دریافت فهرست سهامداران از TSETMC انجام نشد." : "فهرست سهامداران این نماد در پاسخ TSETMC موجود نیست.") + '</p>';
   const link = info.ifbUrl
     ? '<a class="market-ifb-link" href="' + escapeHtml(info.ifbUrl) + '" target="_blank" rel="noopener noreferrer">مشاهده صفحه‌ی نماد در فرابورس ↗</a>'
     : "";
@@ -1149,21 +1139,24 @@ function renderDebtMarketDetails(row, info, loading, holdersState) {
     '</div>';
 }
 async function openDebtMarketDetails(insCode) {
-  const row = debtMarketRows.find(item => String(apiField(item, ["insCode", "inscode"]) || "") === String(insCode));
+  const historical=Boolean(marketArchiveViewData),captures=historical&&Array.isArray(marketArchiveViewData.captures)?marketArchiveViewData.captures:[],latest=captures[captures.length-1];
+  const sourceRows=historical?(latest&&Array.isArray(latest.rows)?latest.rows:[]):debtMarketRows;
+  const row = sourceRows.find(item => String(apiField(item, ["insCode", "inscode"]) || "") === String(insCode));
   if (!row) return;
   const symbol = String(apiField(row, ["symbol", "lVal18AFC", "lva"]) || "—");
   const requestId = ++ifbDetailRequest;
   const marketInfo = ifbMarketInfo(row) || {};
   const modal = document.getElementById("modal");
   let currentInfo = { ...marketInfo };
-  const holdersState = { loading: true, data: [], error: false };
+  const holdersState = { loading: !historical, data: [], error: false };
   const update = loading => {
     if (requestId !== ifbDetailRequest || !modal.classList.contains("open")) return;
-    renderDebtMarketDetails(row, currentInfo, loading, holdersState);
+    renderDebtMarketDetails(row, currentInfo, loading, holdersState, historical);
   };
   modal.classList.add("open", "market-detail-open");
   modal.setAttribute("aria-hidden", "false");
-  update(true);
+  update(!historical);
+  if(historical)return;
   const infoTask = (async () => {
     try {
       const response = await fetch("/api/ifb/instrument?symbol=" + encodeURIComponent(symbol), { cache: "no-store" });
