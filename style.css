@@ -436,7 +436,7 @@ body{font-size:13px;letter-spacing:0}
 .market-board-badge{display:inline-block;min-width:76px;padding:5px 8px;border:1px solid rgba(113,84,18,.16);border-radius:9px;background:rgba(113,84,18,.07);color:var(--teal);font-size:10px;font-weight:800;white-space:nowrap}
 [data-theme="dark"] .market-board-badge{border-color:rgba(218,191,127,.19);background:rgba(111,84,21,.18);color:#e6d09b}
 .market-metric-empty{color:#b9b4aa}
-.market-detail-button{padding:6px 10px;border:1px solid #e8e2d5;border-radius:8px;background:#f6f3ed;color:#6d5212;font-size:10px;font-weight:700}
+.market-detail-button{min-width:72px;padding:7px 10px;white-space:nowrap;border:1px solid #e8e2d5;border-radius:8px;background:#f6f3ed;color:#6d5212;font-size:10px;font-weight:700}
 [data-theme="dark"] .market-detail-button{border-color:#564b31;background:#3b3320;color:#e0c68b}
 .market-detail{padding:4px 2px}
 .market-detail h2{margin:3px 0;font-size:22px}
