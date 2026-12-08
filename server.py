@@ -32,7 +32,6 @@ AUTH_FILE = Path(os.environ.get("FINTELMP_AUTH_FILE", str(ROOT / ".fintelmp-auth
 _history_base_dir = AUTH_FILE.parent if AUTH_FILE.parent != ROOT else ROOT / "data"
 MARKET_HISTORY_DIR = Path(os.environ.get("FINTELMP_HISTORY_DIR", str(_history_base_dir / "market-history")))
 MARKET_HISTORY_START_DATE = date(2026, 12, 7)  # 1405/09/16 in the Tehran calendar.
-MARKET_HISTORY_INTERVAL_SECONDS = 5 * 60
 MARKET_HISTORY_DEFAULT_BACKUP_TIME = "21:00"
 TEHRAN_TZ = timezone(timedelta(hours=3, minutes=30), name="Asia/Tehran")
 AUTH_SESSION_SECONDS = 12 * 60 * 60
@@ -664,14 +663,14 @@ def get_tsetmc_shareholders(ins_code: str) -> dict:
     return result
 
 
-def get_debt_market_snapshot() -> dict:
+def get_debt_market_snapshot(force_refresh: bool = False) -> dict:
     """Fetch the full fixed-income universe and attach each latest trade price."""
     global _market_cache
     with _market_refresh_lock:
         now = time.monotonic()
         with _cache_lock:
             cached = _market_cache
-        if cached and now - cached[0] < MARKET_CACHE_SECONDS:
+        if cached and now - cached[0] < MARKET_CACHE_SECONDS and not force_refresh:
             return cached[1]
 
         query = urlencode(DEBT_MARKET_PARAMS, doseq=True)
@@ -1071,11 +1070,11 @@ def _save_market_history_archive(archive: dict) -> None:
 
 
 def _record_market_history_snapshot(snapshot: dict, captured_at: datetime | None = None, final_capture: bool = False) -> bool:
-    if not snapshot.get("success") or snapshot.get("stale"):
+    if not final_capture or not snapshot.get("success") or snapshot.get("stale"):
         return False
     now = captured_at or datetime.now(TEHRAN_TZ)
     current_minutes = now.hour * 60 + now.minute
-    if now.date() < MARKET_HISTORY_START_DATE or (current_minutes >= _market_history_cutoff_minutes() and not final_capture):
+    if now.date() < MARKET_HISTORY_START_DATE or current_minutes != _market_history_cutoff_minutes():
         return False
     rows = _compact_market_rows(snapshot)
     if not rows:
@@ -1092,28 +1091,21 @@ def _record_market_history_snapshot(snapshot: dict, captured_at: datetime | None
     captured_at_text = now.isoformat(timespec="seconds")
     with _market_history_lock:
         archive = _load_market_history_archive(day_key)
-        if archive and archive.get("status") == "finalized":
+        if archive and archive.get("status") in ("finalized", "no_data"):
             return False
         if archive is None:
             archive = {
                 "date": day_key,
                 "timezone": "Asia/Tehran",
                 "source": "TSETMC aggregate debt-market snapshots",
-                "captureIntervalSeconds": MARKET_HISTORY_INTERVAL_SECONDS,
                 "backupTime": get_market_history_settings()["backupTime"],
-                "status": "collecting",
                 "startedAt": captured_at_text,
-                "updatedAt": captured_at_text,
-                "finalizedAt": None,
                 "summary": {},
-                "captures": [],
             }
-        captures = archive.setdefault("captures", [])
-        events = _history_interval_events(captures[-1].get("rows", []), rows) if captures else None
-        captures.append({
+        capture = {
             "capturedAt": captured_at_text,
             "summary": _history_summary(rows),
-            "events": events,
+            "events": None,
             "rows": rows,
             "ifbCatalog": ifb_rows,
             "snapshot": {
@@ -1121,10 +1113,20 @@ def _record_market_history_snapshot(snapshot: dict, captured_at: datetime | None
                 "lastUpdated": snapshot.get("lastUpdated"),
                 "source": snapshot.get("source", "TSETMC"),
                 "stale": bool(snapshot.get("stale")),
-                "finalCapture": bool(final_capture),
+                "finalCapture": True,
             },
+        }
+        # Keep prior records intact, and add only this scheduled closing image.
+        # New versions no longer create any intraday captures.
+        captures = archive.setdefault("captures", [])
+        captures.append(capture)
+        archive.update({
+            "captures": captures,
+            "status": "finalized",
+            "backupTime": get_market_history_settings()["backupTime"],
+            "updatedAt": captured_at_text,
+            "finalizedAt": captured_at_text,
         })
-        archive["updatedAt"] = captured_at_text
         archive["summary"] = _market_history_daily_summary(captures)
         _save_market_history_archive(archive)
     return True
@@ -1142,7 +1144,6 @@ def _finalize_market_history_day(day: date) -> None:
                 "date": day_key,
                 "timezone": "Asia/Tehran",
                 "source": "TSETMC aggregate debt-market snapshots",
-                "captureIntervalSeconds": MARKET_HISTORY_INTERVAL_SECONDS,
                 "backupTime": get_market_history_settings()["backupTime"],
                 "status": "no_data",
                 "startedAt": None,
@@ -1164,13 +1165,11 @@ def _finalize_market_history_day(day: date) -> None:
 
 def _market_history_collector() -> None:
     last_capture_day = None
-    last_capture_monotonic = 0.0
     while True:
         now = datetime.now(TEHRAN_TZ)
         if now.date() >= MARKET_HISTORY_START_DATE:
             if now.date() != last_capture_day:
                 last_capture_day = now.date()
-                last_capture_monotonic = 0.0
                 try:
                     for entry in get_market_history_days():
                         archived_day = date.fromisoformat(entry.get("date", ""))
@@ -1179,23 +1178,26 @@ def _market_history_collector() -> None:
                 except Exception as exc:
                     print(f"Could not finalize previous market history: {exc}")
             current_minutes = now.hour * 60 + now.minute
-            if current_minutes >= _market_history_cutoff_minutes():
+            cutoff_minutes = _market_history_cutoff_minutes()
+            if current_minutes == cutoff_minutes:
                 try:
                     with _market_history_lock:
                         day_archive = _load_market_history_archive(now.date().isoformat())
                     if not day_archive or day_archive.get("status") not in ("finalized", "no_data"):
-                        final_snapshot = get_debt_market_snapshot()
-                        _record_market_history_snapshot(final_snapshot, datetime.now(TEHRAN_TZ), final_capture=True)
+                        final_snapshot = get_debt_market_snapshot(force_refresh=True)
+                        _record_market_history_snapshot(final_snapshot, now, final_capture=True)
                         _finalize_market_history_day(now.date())
                 except Exception as exc:
                     print(f"Could not finalize market history: {exc}")
-            elif now.hour >= 8 and time.monotonic() - last_capture_monotonic >= MARKET_HISTORY_INTERVAL_SECONDS:
-                last_capture_monotonic = time.monotonic()
+            elif current_minutes > cutoff_minutes:
                 try:
-                    _record_market_history_snapshot(get_debt_market_snapshot(), datetime.now(TEHRAN_TZ))
+                    # The configured minute was missed (for example during a
+                    # restart). Mark it unavailable instead of saving a later,
+                    # misleading market image.
+                    _finalize_market_history_day(now.date())
                 except Exception as exc:
-                    print(f"Could not capture market history: {exc}")
-        time.sleep(15)
+                    print(f"Could not close missed market history day: {exc}")
+        time.sleep(5)
 
 
 def get_market_history_days() -> list[dict]:
