@@ -1567,7 +1567,8 @@ def _capture_shareholder_snapshot(scheduled_at: datetime, manual: bool = False) 
                 completedCount=len(instruments), processedCount=processed,
                 universeCount=len(targets), failedCount=failures,
                 archiveRevision=archive_revision,
-                message=(f"\u062f\u0631\u06cc\u0627\u0641\u062a \u0633\u0647\u0627\u0645\u062f\u0627\u0631\u0627\u0646: {processed} \u0627\u0632 {len(targets)} \u0648\u0631\u0642\u0647 \u067e\u0631\u062f\u0627\u0632\u0634 \u0634\u062f\u061b "\n                         f"\u062f\u0627\u062f\u0647\u0654 {len(instruments)} \u0648\u0631\u0642\u0647 \u0622\u0645\u0627\u062f\u0647\u0654 \u0646\u0645\u0627\u06cc\u0634 \u0627\u0633\u062a."),
+                message=(f"\u062f\u0631\u06cc\u0627\u0641\u062a \u0633\u0647\u0627\u0645\u062f\u0627\u0631\u0627\u0646: {processed} \u0627\u0632 {len(targets)} \u0648\u0631\u0642\u0647 \u067e\u0631\u062f\u0627\u0632\u0634 \u0634\u062f\u061b "
+                         f"\u062f\u0627\u062f\u0647\u0654 {len(instruments)} \u0648\u0631\u0642\u0647 \u0622\u0645\u0627\u062f\u0647\u0654 \u0646\u0645\u0627\u06cc\u0634 \u0627\u0633\u062a."),
             )
 
     if not instruments:
