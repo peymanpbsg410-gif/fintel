@@ -31,6 +31,9 @@ ROOT = Path(__file__).resolve().parent
 AUTH_FILE = Path(os.environ.get("FINTELMP_AUTH_FILE", str(ROOT / ".fintelmp-auth.json")))
 _history_base_dir = AUTH_FILE.parent if AUTH_FILE.parent != ROOT else ROOT / "data"
 MARKET_HISTORY_DIR = Path(os.environ.get("FINTELMP_HISTORY_DIR", str(_history_base_dir / "market-history")))
+SHAREHOLDER_HISTORY_DIR = Path(os.environ.get("FINTELMP_SHAREHOLDER_HISTORY_DIR", str(_history_base_dir / "shareholder-history")))
+SHAREHOLDER_CAPTURE_TIMES = ("09:00", "13:00", "18:00")
+SHAREHOLDER_CAPTURE_GRACE_SECONDS = 60
 MARKET_HISTORY_START_DATE = date(2026, 12, 7)  # 1405/09/16 in the Tehran calendar.
 MARKET_HISTORY_DEFAULT_BACKUP_TIME = "21:00"
 TEHRAN_TZ = timezone(timedelta(hours=3, minutes=30), name="Asia/Tehran")
@@ -89,6 +92,9 @@ _market_background_refresh_lock = threading.Lock()
 _market_background_refresh_active = False
 _market_history_capture_lock = threading.Lock()
 _market_history_capture_days: set[str] = set()
+_shareholder_history_capture_lock = threading.Lock()
+_shareholder_history_capture_slots: set[str] = set()
+_shareholder_history_last_attempt: dict[str, float] = {}
 
 IFB_YTM_URL = "https://www.ifb.ir/ytm.aspx"
 IFB_MARKET_MAKER_URL = "https://www.ifb.ir/MarketMaker/MarketMakingAuctionBasedList.aspx"
@@ -1352,76 +1358,106 @@ def _finalize_market_history_day(day: date) -> None:
 
 
 
-def _shareholder_archive_path(day_key: str) -> Path:
-    return MARKET_HISTORY_DIR / f"{day_key}.shareholders.json.gz"
+
+def _shareholder_archive_path(day_key: str, time_key: str) -> Path:
+    return SHAREHOLDER_HISTORY_DIR / f"{day_key}.{time_key}.json.gz"
+
+
+def _shareholder_time_key(value: str) -> str | None:
+    normalized = str(value or "").strip().replace(":", "")
+    return normalized if re.fullmatch(r"(?:[01]\d|2[0-3])[0-5]\d", normalized) else None
 
 
 def _save_shareholder_archive(archive: dict) -> None:
-    MARKET_HISTORY_DIR.mkdir(parents=True, exist_ok=True)
-    path = _shareholder_archive_path(archive["date"])
+    SHAREHOLDER_HISTORY_DIR.mkdir(parents=True, exist_ok=True)
+    path = _shareholder_archive_path(archive["date"], archive["timeKey"])
     temporary = path.with_name(path.name + ".tmp")
     with gzip.open(temporary, "wt", encoding="utf-8", compresslevel=9) as archive_file:
         json.dump(archive, archive_file, ensure_ascii=False, separators=(",", ":"))
     os.replace(temporary, path)
 
 
-def _capture_shareholder_snapshot(day_key: str, scheduled_at: datetime, market_rows: list[dict]) -> dict:
-    # Store compact tuples; gzip efficiently compresses repeated names and keys.
-    targets = []
-    seen_codes = set()
-    for row in market_rows:
-        code = str(row.get("insCode") or "").strip()
-        if not re.fullmatch(r"\d{5,32}", code) or code in seen_codes:
+def _fetch_shareholder_instrument_targets() -> list[dict]:
+    """Fetch only the debt universe; do not depend on the market-history pipeline."""
+    query = urlencode(DEBT_MARKET_PARAMS, doseq=True)
+    watch_url = f"{TSETMC_API}/ClosingPrice/GetMarketWatch?{query}"
+    map_url = f"{TSETMC_API}/ClosingPrice/GetMarketMap?{urlencode(DEBT_MARKET_MAP_PARAMS)}"
+    with ThreadPoolExecutor(max_workers=2) as executor:
+        watch_future = executor.submit(fetch_json, watch_url)
+        map_future = executor.submit(fetch_json, map_url)
+        watch_rows = _market_rows(watch_future.result())
+        try:
+            map_rows = _market_rows(map_future.result())
+        except Exception:
+            map_rows = []
+    by_code: dict[str, dict] = {}
+    for row in watch_rows:
+        if _number(row.get("yVal")) not in DEBT_MARKET_TYPES:
             continue
-        seen_codes.add(code)
-        targets.append((code, str(row.get("symbol") or "").strip(), str(row.get("name") or "").strip()))
+        code = str(row.get("insCode") or "").strip()
+        if re.fullmatch(r"\d{5,32}", code):
+            by_code[code] = dict(row)
+    for row in map_rows:
+        code = str(row.get("insCode") or "").strip()
+        if not re.fullmatch(r"\d{5,32}", code):
+            continue
+        row_type = _number(row.get("yVal"))
+        if row_type is not None and row_type not in DEBT_MARKET_TYPES:
+            continue
+        if code in by_code:
+            by_code[code]["_watchRow"] = by_code[code].copy()
+            by_code[code].update(row)
+        else:
+            by_code[code] = dict(row)
+    targets = []
+    for code, row in by_code.items():
+        watch_row = row.get("_watchRow") if isinstance(row.get("_watchRow"), dict) else {}
+        symbol = str(row.get("lVal18AFC") or row.get("lva") or row.get("symbol") or
+                     watch_row.get("lva") or watch_row.get("lVal18AFC") or "").strip()
+        if symbol:
+            name = row.get("lVal30") or row.get("lvc") or watch_row.get("lvc") or symbol
+            targets.append({"insCode": code, "symbol": symbol, "name": str(name).strip()})
+    targets.sort(key=lambda item: normalized_symbol(item["symbol"]))
+    if not targets:
+        raise QuoteError("فهرست نمادهای اوراق بدهی از TSETMC دریافت نشد.")
+    return targets
 
+
+def _capture_shareholder_snapshot(scheduled_at: datetime) -> dict:
+    started_at = datetime.now(TEHRAN_TZ)
+    targets = _fetch_shareholder_instrument_targets()
     instruments = []
     failures = 0
 
     def fetch_one(target):
-        code, symbol, name = target
-        payload = get_tsetmc_shareholders(code, force_refresh=True)
-        holders = [
-            [holder.get("name", ""), _number(holder.get("shares")), _number(holder.get("percent"))]
-            for holder in payload.get("data", [])
-            if isinstance(holder, dict) and holder.get("name")
-        ]
-        return [code, symbol, name, holders]
+        payload = get_tsetmc_shareholders(target["insCode"], force_refresh=True)
+        holders = [[holder.get("name", ""), _number(holder.get("shares")), _number(holder.get("percent"))]
+                   for holder in payload.get("data", [])
+                   if isinstance(holder, dict) and holder.get("name")]
+        return [target["insCode"], target["symbol"], target["name"], holders]
 
-    if targets:
-        with ThreadPoolExecutor(max_workers=2) as executor:
-            futures = {executor.submit(fetch_one, target): target for target in targets}
-            for future in as_completed(futures):
-                try:
-                    instruments.append(future.result())
-                except Exception:
-                    failures += 1
+    with ThreadPoolExecutor(max_workers=2) as executor:
+        futures = [executor.submit(fetch_one, target) for target in targets]
+        for future in as_completed(futures):
+            try:
+                instruments.append(future.result())
+            except Exception:
+                failures += 1
+    if not instruments:
+        raise QuoteError("دریافت سهامداران هیچ‌یک از اوراق در این نوبت موفق نشد.")
     instruments.sort(key=lambda item: normalized_symbol(item[1]))
-
     archive = {
-        "date": day_key,
-        "capturedAt": scheduled_at.isoformat(timespec="seconds"),
+        "date": scheduled_at.date().isoformat(), "timeKey": scheduled_at.strftime("%H%M"),
+        "scheduledTime": scheduled_at.strftime("%H:%M"),
+        "capturedAt": started_at.isoformat(timespec="seconds"),
         "completedAt": datetime.now(TEHRAN_TZ).isoformat(timespec="seconds"),
-        "status": "no_data" if not instruments else ("partial" if failures else "complete"),
-        "universeCount": len(targets),
-        "completedCount": len(instruments),
-        "failedCount": failures,
-        "instruments": instruments,
+        "timezone": "Asia/Tehran", "source": "TSETMC debt instrument shareholders",
+        "status": "partial" if failures else "complete",
+        "universeCount": len(targets), "completedCount": len(instruments),
+        "failedCount": failures, "instruments": instruments,
     }
     _save_shareholder_archive(archive)
     return archive
-
-
-def get_shareholder_history_days() -> list[dict]:
-    if not MARKET_HISTORY_DIR.is_dir():
-        return []
-    days = []
-    for path in MARKET_HISTORY_DIR.glob("????-??-??.shareholders.json.gz"):
-        day_key = path.name[:10]
-        if re.fullmatch(r"\d{4}-\d{2}-\d{2}", day_key) and day_key >= MARKET_HISTORY_START_DATE.isoformat():
-            days.append({"date": day_key})
-    return sorted(days, key=lambda item: item["date"], reverse=True)
 
 
 def _load_shareholder_archive(path: Path) -> dict | None:
@@ -1433,7 +1469,68 @@ def _load_shareholder_archive(path: Path) -> dict | None:
         return None
 
 
-def get_shareholder_history_day(day_key: str) -> dict | None:
+def _shareholder_archive_datetime(archive: dict, day_key: str, time_label: str) -> datetime:
+    try:
+        parsed = datetime.fromisoformat(str(archive.get("capturedAt") or ""))
+        return parsed.replace(tzinfo=TEHRAN_TZ) if parsed.tzinfo is None else parsed.astimezone(TEHRAN_TZ)
+    except ValueError:
+        try:
+            return datetime.fromisoformat(f"{day_key}T{time_label}:00+03:30")
+        except ValueError:
+            return datetime.min.replace(tzinfo=TEHRAN_TZ)
+
+
+def _shareholder_archive_entries() -> list[dict]:
+    found: dict[tuple[str, str], dict] = {}
+    if SHAREHOLDER_HISTORY_DIR.is_dir():
+        for path in SHAREHOLDER_HISTORY_DIR.glob("????-??-??.????.json.gz"):
+            match = re.fullmatch(r"(\d{4}-\d{2}-\d{2})\.(\d{4})\.json\.gz", path.name)
+            if not match or match.group(1) < MARKET_HISTORY_START_DATE.isoformat():
+                continue
+            day_key, time_key = match.groups()
+            label = f"{time_key[:2]}:{time_key[2:]}"
+            found[(day_key, time_key)] = {
+                "date": day_key, "time": label, "timeKey": time_key,
+                "archive": None, "path": path, "legacy": False,
+            }
+    if MARKET_HISTORY_DIR.is_dir():
+        for path in MARKET_HISTORY_DIR.glob("????-??-??.shareholders.json.gz"):
+            day_key = path.name[:10]
+            if not re.fullmatch(r"\d{4}-\d{2}-\d{2}", day_key) or day_key < MARKET_HISTORY_START_DATE.isoformat():
+                continue
+            archive = _load_shareholder_archive(path)
+            if archive is None:
+                continue
+            captured = str(archive.get("capturedAt") or "")
+            label = str(archive.get("scheduledTime") or (captured[11:16] if len(captured) >= 16 else "21:00"))
+            time_key = _shareholder_time_key(label) or "2100"
+            found.setdefault((day_key, time_key), {
+                "date": day_key, "time": f"{time_key[:2]}:{time_key[2:]}",
+                "timeKey": time_key, "archive": archive, "path": path, "legacy": True,
+            })
+    entries = list(found.values())
+    entries.sort(key=lambda item: _shareholder_archive_datetime(
+        item.get("archive") or {}, item["date"], item["time"]
+    ))
+    return entries
+
+
+def get_shareholder_history_days() -> list[dict]:
+    grouped: dict[str, list[dict]] = {}
+    for entry in _shareholder_archive_entries():
+        archive = entry.get("archive") or {}
+        slot = {"time": entry["time"]}
+        if archive:
+            slot["status"] = archive.get("status", "complete")
+            slot["completedCount"] = archive.get("completedCount", len(archive.get("instruments", [])))
+            slot["universeCount"] = archive.get("universeCount", len(archive.get("instruments", [])))
+            slot["legacy"] = True
+        grouped.setdefault(entry["date"], []).append(slot)
+    return [{"date": day, "slots": sorted(slots, key=lambda item: item["time"])}
+            for day, slots in sorted(grouped.items(), reverse=True)]
+
+
+def get_shareholder_history_snapshot(day_key: str, time_label: str) -> dict | None:
     if not re.fullmatch(r"\d{4}-\d{2}-\d{2}", day_key):
         return None
     try:
@@ -1441,22 +1538,96 @@ def get_shareholder_history_day(day_key: str) -> dict | None:
             return None
     except ValueError:
         return None
-
-    current = _load_shareholder_archive(_shareholder_archive_path(day_key))
+    time_key = _shareholder_time_key(time_label)
+    if not time_key:
+        return None
+    entries = _shareholder_archive_entries()
+    current_entry = next((item for item in entries
+                          if item["date"] == day_key and item["timeKey"] == time_key), None)
+    if current_entry is None:
+        return None
+    current = current_entry.get("archive") or _load_shareholder_archive(current_entry["path"])
     if current is None:
         return None
-
+    current_dt = _shareholder_archive_datetime(current, day_key, current_entry["time"])
+    earlier = sorted(
+        (item for item in entries if item is not current_entry
+         and _shareholder_archive_datetime(item.get("archive") or {}, item["date"], item["time"]) < current_dt),
+        key=lambda item: _shareholder_archive_datetime(
+            item.get("archive") or {}, item["date"], item["time"]
+        ),
+        reverse=True,
+    )
     previous = None
-    earlier = [
-        path for path in MARKET_HISTORY_DIR.glob("????-??-??.shareholders.json.gz")
-        if path.name[:10] < day_key and path.name[:10] >= MARKET_HISTORY_START_DATE.isoformat()
-    ] if MARKET_HISTORY_DIR.is_dir() else []
-    for path in sorted(earlier, key=lambda item: item.name, reverse=True):
-        candidate = _load_shareholder_archive(path)
+    for item in earlier:
+        candidate = item.get("archive") or _load_shareholder_archive(item["path"])
         if candidate and candidate.get("instruments"):
             previous = candidate
             break
     return {"current": current, "previous": previous}
+
+
+def get_shareholder_history_day(day_key: str) -> dict | None:
+    entries = [item for item in _shareholder_archive_entries() if item["date"] == day_key]
+    if not entries:
+        return None
+    latest = max(entries, key=lambda item: _shareholder_archive_datetime(item["archive"], item["date"], item["time"]))
+    return get_shareholder_history_snapshot(day_key, latest["time"])
+
+
+def _shareholder_history_capture_worker(scheduled_at: datetime) -> None:
+    slot_id = scheduled_at.strftime("%Y-%m-%d.%H%M")
+    try:
+        archive = _capture_shareholder_snapshot(scheduled_at)
+        print(f"Shareholder snapshot {slot_id}: {archive['completedCount']}/{archive['universeCount']}, {archive['status']}")
+    except Exception as exc:
+        print(f"Could not capture shareholder snapshot {slot_id}: {exc}")
+    finally:
+        with _shareholder_history_capture_lock:
+            _shareholder_history_capture_slots.discard(slot_id)
+
+
+def _schedule_shareholder_history_capture(scheduled_at: datetime) -> None:
+    slot_id = scheduled_at.strftime("%Y-%m-%d.%H%M")
+    with _shareholder_history_capture_lock:
+        if slot_id in _shareholder_history_capture_slots:
+            return
+        _shareholder_history_capture_slots.add(slot_id)
+        _shareholder_history_last_attempt[slot_id] = time.monotonic()
+    try:
+        threading.Thread(target=_shareholder_history_capture_worker, args=(scheduled_at,),
+                         name=f"shareholders-{slot_id}", daemon=True).start()
+    except Exception:
+        with _shareholder_history_capture_lock:
+            _shareholder_history_capture_slots.discard(slot_id)
+        raise
+
+
+def _shareholder_history_collector() -> None:
+    while True:
+        now = datetime.now(TEHRAN_TZ)
+        if now.date() >= MARKET_HISTORY_START_DATE:
+            for label in SHAREHOLDER_CAPTURE_TIMES:
+                hour, minute = (int(value) for value in label.split(":"))
+                scheduled = now.replace(hour=hour, minute=minute, second=0, microsecond=0)
+                delay = (now - scheduled).total_seconds()
+                if delay < 0 or delay > SHAREHOLDER_CAPTURE_GRACE_SECONDS:
+                    continue
+                slot_id = scheduled.strftime("%Y-%m-%d.%H%M")
+                path = _shareholder_archive_path(scheduled.date().isoformat(), scheduled.strftime("%H%M"))
+                if _load_shareholder_archive(path):
+                    continue
+                with _shareholder_history_capture_lock:
+                    if slot_id in _shareholder_history_capture_slots:
+                        continue
+                    if time.monotonic() - _shareholder_history_last_attempt.get(slot_id, 0.0) < 45:
+                        continue
+                try:
+                    _schedule_shareholder_history_capture(scheduled)
+                except Exception as exc:
+                    print(f"Could not schedule shareholder snapshot {slot_id}: {exc}")
+        time.sleep(5)
+
 
 
 def _market_history_capture_worker(scheduled_at: datetime) -> None:
@@ -1464,29 +1635,20 @@ def _market_history_capture_worker(scheduled_at: datetime) -> None:
     try:
         with _market_history_lock:
             archive = _load_market_history_archive(day_key)
-        shareholder_archive = _load_shareholder_archive(_shareholder_archive_path(day_key))
-        if archive and archive.get("status") in ("finalized", "no_data") and shareholder_archive is not None:
+        if archive and archive.get("status") in ("finalized", "no_data"):
             return
-
         snapshot = get_debt_market_snapshot(force_refresh=True)
         try:
             _record_market_history_snapshot(snapshot, scheduled_at, final_capture=True)
         except Exception as exc:
             print(f"Could not save market history for {day_key}: {exc}")
-        # Shareholder history covers the full debt-market universe. It must not
-        # depend on market-history filters or market-archive writes succeeding.
-        if snapshot.get("success") and snapshot.get("data"):
-            try:
-                _capture_shareholder_snapshot(day_key, scheduled_at, snapshot.get("data", []))
-            except Exception as exc:
-                print(f"Could not capture shareholder history for {day_key}: {exc}")
         _finalize_market_history_day(scheduled_at.date())
     except Exception as exc:
         print(f"Could not save end-of-day history for {day_key}: {exc}")
         try:
             _finalize_market_history_day(scheduled_at.date())
         except Exception as finalize_exc:
-            print(f"Could not close market history for {day_key}: {finalize_exc}")
+            print(f"Could not close market history day: {finalize_exc}")
     finally:
         with _market_history_capture_lock:
             _market_history_capture_days.discard(day_key)
@@ -1499,12 +1661,8 @@ def _schedule_market_history_capture(scheduled_at: datetime) -> None:
             return
         _market_history_capture_days.add(day_key)
     try:
-        threading.Thread(
-            target=_market_history_capture_worker,
-            args=(scheduled_at,),
-            name=f"market-history-{day_key}",
-            daemon=True,
-        ).start()
+        threading.Thread(target=_market_history_capture_worker, args=(scheduled_at,),
+                         name=f"market-history-{day_key}", daemon=True).start()
     except Exception:
         with _market_history_capture_lock:
             _market_history_capture_days.discard(day_key)
@@ -1531,17 +1689,12 @@ def _market_history_collector() -> None:
                 try:
                     with _market_history_lock:
                         day_archive = _load_market_history_archive(now.date().isoformat())
-                    shareholder_archive = _load_shareholder_archive(_shareholder_archive_path(now.date().isoformat()))
-                    market_finished = day_archive and day_archive.get("status") in ("finalized", "no_data")
-                    if not market_finished or shareholder_archive is None:
+                    if not day_archive or day_archive.get("status") not in ("finalized", "no_data"):
                         _schedule_market_history_capture(now)
                 except Exception as exc:
                     print(f"Could not schedule end-of-day history: {exc}")
             elif current_minutes > cutoff_minutes:
                 try:
-                    # The configured minute was missed (for example during a
-                    # restart). Mark it unavailable instead of saving a later,
-                    # misleading market image.
                     _finalize_market_history_day(now.date())
                 except Exception as exc:
                     print(f"Could not close missed market history day: {exc}")
@@ -1962,6 +2115,16 @@ button:disabled{{opacity:.68;cursor:wait;box-shadow:none}}
                 return self.send_json(200, {"success": True, "days": get_market_history_days()})
             except Exception as exc:
                 return self.send_json(500, {"success": False, "message": str(exc) or "فهرست سابقهٔ بازار قابل خواندن نیست."})
+        if parsed.path == "/api/shareholders/history/days":
+            return self.send_json(200, {"success": True, "days": get_shareholder_history_days()})
+        if parsed.path == "/api/shareholders/history/snapshot":
+            params = parse_qs(parsed.query)
+            history = get_shareholder_history_snapshot(
+                params.get("date", [""])[0].strip(), params.get("time", [""])[0].strip()
+            )
+            if history is None:
+                return self.send_json(404, {"success": False, "message": "برای این تاریخ و نوبت سابقهٔ سهامداران ثبت نشده است."})
+            return self.send_json(200, {"success": True, **history})
         if parsed.path == "/api/market-history/shareholders/days":
             return self.send_json(200, {"success": True, "days": get_shareholder_history_days()})
         if parsed.path == "/api/market-history/shareholders/day":
@@ -2025,6 +2188,8 @@ button:disabled{{opacity:.68;cursor:wait;box-shadow:none}}
 if __name__ == "__main__":
     history_collector = threading.Thread(target=_market_history_collector, name="market-history-collector", daemon=True)
     history_collector.start()
+    shareholder_history_collector = threading.Thread(target=_shareholder_history_collector, name="shareholder-history-collector", daemon=True)
+    shareholder_history_collector.start()
     _schedule_market_background_refresh()
     server = ThreadingHTTPServer((HOST, PORT), FintelmpHandler)
     print(f"Fintelmp is running at http://{HOST}:{PORT}")

@@ -9,9 +9,9 @@
 <link rel="preconnect" href="https://cdn.jsdelivr.net" crossorigin>
 <link href="https://cdn.jsdelivr.net/gh/rastikerdar/vazirmatn@v33.003/Vazirmatn-font-face.css" rel="stylesheet">
 <link rel="icon" type="image/svg+xml" href="fintelmp-logo.svg">
-<link rel="stylesheet" href="style.css?v=market-shareholders-20261209">
-<script src="script.js?v=market-shareholders-20261209" defer></script>
-<script src="shareholders.js?v=market-shareholders-20261209" defer></script>
+<link rel="stylesheet" href="style.css?v=shareholder-snapshots-20261209">
+<script src="script.js?v=shareholder-snapshots-20261209" defer></script>
+<script src="shareholders.js?v=shareholder-snapshots-20261209" defer></script>
 </head>
 <body>
 <div class="bg-blob blob-1"></div>
@@ -210,16 +210,25 @@
 </div>
 </section>
 <section id="shareholders" class="page">
-<div class="market-history-heading"><div><span class="eyebrow">ردیابی مالکیت و تغییرات روزانه</span><h2>تحلیل سهامداران اوراق بدهی</h2><p>سهامداران هر ورقه را با نزدیک‌ترین سابقهٔ قبلی مقایسه کنید یا نام سهامدار را برای یافتن اوراق او جست‌وجو کنید.</p></div></div>
-<div class="market-history-notice">اطلاعات از TSETMC در ساعت ثبت روزانهٔ تنظیم‌شده دریافت می‌شود. اولین سابقه پس از استقرار این نسخه و در نوبت بعدی ثبت ساخته خواهد شد؛ دادهٔ پیش از آن قابل بازیابی نیست.</div>
+<div class="market-history-heading"><div><span class="eyebrow">ردیابی مالکیت و رفتار سهامداران</span><h2>تحلیل سهامداران اوراق بدهی</h2><p>تصویر سهامداران اوراق را در نوبت‌های روزانه بررسی کنید و تغییرات مالکیت یا سبد هر سهامدار را ببینید.</p></div></div>
+<div class="market-history-notice">آرشیو سهامداران مستقل از سابقهٔ بازار است و هر روز در ساعت‌های ۰۹:۰۰، ۱۳:۰۰ و ۱۸:۰۰ به وقت تهران از TSETMC دریافت می‌شود. سابقه‌های قدیمی نیز برای مشاهده نگه داشته می‌شوند.</div>
+<div class="shareholder-mode-switch" role="tablist" aria-label="نوع تحلیل سهامداران">
+<button type="button" class="shareholder-mode-button active" data-shareholder-view="bond" role="tab" aria-selected="true">تغییرات سهامداران هر ورقه</button>
+<button type="button" class="shareholder-mode-button" data-shareholder-view="holder" role="tab" aria-selected="false">اوراق موجود در سبد سهامدار</button>
+</div>
 <div class="glass card shareholder-controls">
 <label for="shareholderHistoryDate">تاریخ سابقه<select id="shareholderHistoryDate"><option value="">در حال دریافت تاریخ‌ها…</option></select></label>
-<label for="shareholderBondSelect">اوراق<select id="shareholderBondSelect" disabled><option value="">ابتدا تاریخ را انتخاب کنید</option></select></label>
-<label for="shareholderSearch">جست‌وجوی سهامدار<input id="shareholderSearch" type="search" placeholder="نام کامل یا بخشی از نام…" autocomplete="off"></label>
-<p id="shareholderStatus" class="market-history-status" aria-live="polite">برای بار نخست، سابقه در ساعت تنظیم‌شده ذخیره می‌شود.</p>
+<label for="shareholderHistoryTime">نوبت دریافت<select id="shareholderHistoryTime" disabled><option value="">ابتدا تاریخ را انتخاب کنید</option></select></label>
+<p id="shareholderStatus" class="market-history-status" aria-live="polite">در حال دریافت فهرست سابقه‌های سهامداران…</p>
 </div>
-<section class="glass card shareholder-result-card"><div class="market-history-section-heading"><h3>تغییر سهامداران ورقه</h3><span id="shareholderCompareDates">—</span></div><div id="shareholderInstrumentResults"><div class="market-history-empty">یک تاریخ و ورقه را انتخاب کنید.</div></div></section>
-<section class="glass card shareholder-result-card"><div class="market-history-section-heading"><h3>اوراق موجود در پرتفوی سهامدار</h3><span>براساس تصویر همان تاریخ</span></div><div id="shareholderReverseResults"><div class="market-history-empty">نام سهامدار را جست‌وجو کنید.</div></div></section>
+<section class="shareholder-analysis-view" data-shareholder-panel="bond">
+<div class="glass card shareholder-view-controls"><label for="shareholderBondSelect">انتخاب ورقه<select id="shareholderBondSelect" disabled><option value="">ابتدا سابقه را انتخاب کنید</option></select></label></div>
+<section class="glass card shareholder-result-card"><div class="market-history-section-heading"><h3>تغییرات مالکیت سهامداران</h3><span id="shareholderBondCompareDates">—</span></div><div id="shareholderInstrumentResults"><div class="market-history-empty">یک تاریخ و نوبت دریافت را انتخاب کنید.</div></div></section>
+</section>
+<section class="shareholder-analysis-view" data-shareholder-panel="holder" hidden>
+<div class="glass card shareholder-view-controls"><label for="shareholderSearch">جست‌وجوی سهامدار<input id="shareholderSearch" type="search" placeholder="نام کامل یا بخشی از نام…" autocomplete="off"></label></div>
+<section class="glass card shareholder-result-card"><div class="market-history-section-heading"><h3>اوراق موجود در سبد سهامدار</h3><span id="shareholderHolderCompareDates">—</span></div><div id="shareholderReverseResults"><div class="market-history-empty">نام سهامدار را جست‌وجو کنید.</div></div></section>
+</section>
 </section>
 <section id="calc" class="page">
 <div class="glass card calc-yield-card">
