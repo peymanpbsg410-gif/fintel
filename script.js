@@ -642,7 +642,7 @@ async function loadShareholderScheduleSettings(){
     const statusPayload=await statusResponse.json();
     if(!statusResponse.ok||!statusPayload.success)throw new Error(statusPayload.message||"وضعیت دریافت سهامداران قابل خواندن نیست.");
     const status=statusPayload.lastRun,output=document.getElementById("shareholderScheduleStatus");
-    if(output)output.textContent=status?((status.message||"وضعیت دریافت مشخص است.")+(status.completedCount!=null?" · "+faNum(status.completedCount)+" از "+faNum(status.universeCount||0)+" ورقه":"")+(status.updatedAt?" · "+status.updatedAt.slice(11,16):"")):"هنوز تصویری ثبت نشده است؛ برای آغاز، از بخش تحلیل سهامداران «دریافت تصویر همین حالا» را بزنید.");
+    if(output)output.textContent=status?((status.message||"وضعیت دریافت مشخص است.")+(status.completedCount!=null?" · "+faNum(status.completedCount)+" از "+faNum(status.universeCount||0)+" ورقه":"")+(status.updatedAt?" · "+status.updatedAt.slice(11,16):"")):"هنوز تصویری ثبت نشده است؛ برای آغاز، از بخش تحلیل سهامداران «دریافت تصویر همین حالا» را بزنید.";
   }catch(error){const output=document.getElementById("shareholderScheduleStatus");if(output)output.textContent=error.message||"وضعیت تنظیمات سهامداران دریافت نشد.";}
 }
 document.getElementById("shareholderScheduleSettingsForm")?.addEventListener("submit",async event=>{
