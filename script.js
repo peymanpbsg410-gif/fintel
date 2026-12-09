@@ -461,7 +461,7 @@ document.getElementById("userList")?.addEventListener("submit",async event=>{
   finally{button.disabled=false;}
 });
 async function loadAuthSettings(){
-  try{const response=await fetch("/api/auth/me",{cache:"no-store"});if(!response.ok)return;currentAuthUser=await response.json();const chip=document.getElementById("userChip");if(chip)chip.textContent=currentAuthUser.username;const editUsername=document.getElementById("editUsername");if(editUsername)editUsername.value=currentAuthUser.username;const headerLogout=document.getElementById("headerLogoutBtn");if(headerLogout)headerLogout.hidden=false;const info=document.getElementById("sessionInfo");if(info)info.textContent="وارد شده‌اید با نام کاربری «"+currentAuthUser.username+"».";const management=document.getElementById("userManagement");if(management)management.hidden=currentAuthUser.role!=="admin";const historySettingsNav=document.getElementById("marketHistorySettingsNav"),historySettingsCard=document.getElementById("marketHistoryBackupSettings");if(historySettingsNav)historySettingsNav.hidden=currentAuthUser.role!=="admin";if(historySettingsCard)historySettingsCard.hidden=currentAuthUser.role!=="admin";loadMarketHistorySettings();if(currentAuthUser.role==="admin")renderUsers();}catch(error){}
+  try{const response=await fetch("/api/auth/me",{cache:"no-store"});if(!response.ok)return;currentAuthUser=await response.json();const chip=document.getElementById("userChip");if(chip)chip.textContent=currentAuthUser.username;const editUsername=document.getElementById("editUsername");if(editUsername)editUsername.value=currentAuthUser.username;const headerLogout=document.getElementById("headerLogoutBtn");if(headerLogout)headerLogout.hidden=false;const info=document.getElementById("sessionInfo");if(info)info.textContent="وارد شده‌اید با نام کاربری «"+currentAuthUser.username+"».";const management=document.getElementById("userManagement");if(management)management.hidden=currentAuthUser.role!=="admin";const isAdmin=currentAuthUser.role==="admin",historySettingsNav=document.getElementById("marketHistorySettingsNav"),historySettingsCard=document.getElementById("marketHistoryBackupSettings"),shareholderSettingsNav=document.getElementById("shareholderScheduleSettingsNav"),shareholderSettingsCard=document.getElementById("shareholderScheduleSettingsCard"),shareholderCaptureButton=document.getElementById("shareholderCaptureNow");if(historySettingsNav)historySettingsNav.hidden=!isAdmin;if(historySettingsCard)historySettingsCard.hidden=!isAdmin;if(shareholderSettingsNav)shareholderSettingsNav.hidden=!isAdmin;if(shareholderSettingsCard)shareholderSettingsCard.hidden=!isAdmin;if(shareholderCaptureButton)shareholderCaptureButton.hidden=!isAdmin;loadMarketHistorySettings();if(isAdmin){renderUsers();loadShareholderScheduleSettings();}}catch(error){}
 }
 const apiUrlInput=document.getElementById("apiUrl");
 if(apiUrlInput){const savedApiUrl=localStorage.getItem("liveApiUrl");if(savedApiUrl)apiUrlInput.value=savedApiUrl;}
@@ -629,6 +629,32 @@ async function loadMarketHistorySettings(){
   try{const response=await fetch("/api/market-history/settings",{cache:"no-store"}),payload=await response.json();if(!response.ok||!payload.success)throw new Error(payload.message||"تنظیمات ساعت سابقه دریافت نشد.");marketHistorySettings=payload.settings||{backupTime:"21:00"};const input=document.getElementById("marketHistoryBackupTime");if(input)input.value=marketHistorySettings.backupTime||"21:00";updateMarketHistoryCutoffDisplay();}
   catch(error){const message=document.getElementById("marketHistorySettingsMessage");if(message)message.textContent=error.message||"دریافت ساعت ثبت بازار انجام نشد.";}
 }
+async function loadShareholderScheduleSettings(){
+  try{
+    const [settingsResponse,statusResponse]=await Promise.all([
+      fetch("/api/shareholders/settings",{cache:"no-store"}),
+      fetch("/api/shareholders/status",{cache:"no-store"})
+    ]);
+    const settingsPayload=await settingsResponse.json();
+    if(!settingsResponse.ok||!settingsPayload.success)throw new Error(settingsPayload.message||"زمان‌بندی سهامداران دریافت نشد.");
+    const times=settingsPayload.settings&&Array.isArray(settingsPayload.settings.captureTimes)?settingsPayload.settings.captureTimes:["09:00","13:00","18:00"];
+    times.forEach((value,index)=>{const input=document.getElementById("shareholderCaptureTime"+(index+1));if(input)input.value=value;});
+    const statusPayload=await statusResponse.json();
+    if(!statusResponse.ok||!statusPayload.success)throw new Error(statusPayload.message||"وضعیت دریافت سهامداران قابل خواندن نیست.");
+    const status=statusPayload.lastRun,output=document.getElementById("shareholderScheduleStatus");
+    if(output)output.textContent=status?((status.message||"وضعیت دریافت مشخص است.")+(status.completedCount!=null?" · "+faNum(status.completedCount)+" از "+faNum(status.universeCount||0)+" ورقه":"")+(status.updatedAt?" · "+status.updatedAt.slice(11,16):"")):"هنوز تصویری ثبت نشده است؛ برای آغاز، از بخش تحلیل سهامداران «دریافت تصویر همین حالا» را بزنید.");
+  }catch(error){const output=document.getElementById("shareholderScheduleStatus");if(output)output.textContent=error.message||"وضعیت تنظیمات سهامداران دریافت نشد.";}
+}
+document.getElementById("shareholderScheduleSettingsForm")?.addEventListener("submit",async event=>{
+  event.preventDefault();
+  const inputs=[1,2,3].map(index=>document.getElementById("shareholderCaptureTime"+index)),message=document.getElementById("shareholderScheduleSettingsMessage"),button=event.currentTarget.querySelector('button[type="submit"]'),captureTimes=inputs.map(input=>faToEn(input&&input.value||""));
+  if(captureTimes.some(value=>!/^(?:[01]\d|2[0-3]):[0-5]\d$/.test(value))){if(message)message.textContent="هر ساعت را با قالب ۲۴ساعته HH:MM وارد کنید؛ نمونه: 15:30.";return;}
+  if(new Set(captureTimes).size!==3){if(message)message.textContent="سه ساعت دریافت باید متفاوت باشند.";return;}
+  if(button)button.disabled=true;if(message)message.textContent="در حال ذخیرهٔ زمان‌بندی…";
+  try{const response=await fetch("/api/shareholders/settings",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({captureTimes})}),payload=await response.json();if(!response.ok||!payload.success)throw new Error(payload.message||"ذخیرهٔ زمان‌بندی انجام نشد.");const saved=payload.settings.captureTimes;saved.forEach((value,index)=>{if(inputs[index])inputs[index].value=value;});if(message)message.textContent="سه نوبت دریافت روی "+saved.map(faNum).join("، ")+" به وقت تهران ذخیره شد؛ زمان‌بندی جدید حداکثر تا چند ثانیه دیگر فعال می‌شود.";}
+  catch(error){if(message)message.textContent=error.message||"ذخیرهٔ زمان‌بندی انجام نشد.";}
+  finally{if(button)button.disabled=false;}
+});
 document.getElementById("marketHistorySettingsForm")?.addEventListener("submit",async event=>{
   event.preventDefault();const input=document.getElementById("marketHistoryBackupTime"),message=document.getElementById("marketHistorySettingsMessage"),button=event.currentTarget.querySelector('button[type="submit"]'),backupTime=faToEn(input&&input.value||"");
   if(!/^(?:[01]\d|2[0-3]):[0-5]\d$/.test(backupTime)){if(message)message.textContent="ساعت را با قالب ۲۴ساعته وارد کنید.";return;}

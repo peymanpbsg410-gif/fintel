@@ -5,6 +5,7 @@ let shareholderSelectedTime = "";
 let shareholderPayload = null;
 let shareholderPayloadCache = new Map();
 let shareholderMode = "bond";
+let shareholderCapturePollTimer = 0;
 
 function shareholderNumber(value) {
   const number = Number(value);
@@ -50,6 +51,29 @@ function renderShareholderTimeOptions() {
   shareholderSelectedTime = chosen ? chosen.time : "";
   select.value = shareholderSelectedTime;
 }
+async function loadShareholderOperationalStatus() {
+  const status = document.getElementById("shareholderStatus");
+  try {
+    const response = await fetch("/api/shareholders/status", {cache:"no-store"});
+    const payload = await response.json();
+    if (!response.ok || !payload.success) throw new Error(payload.message || "وضعیت دریافت اطلاعات خوانده نشد.");
+    const run = payload.lastRun;
+    const times = payload.settings && Array.isArray(payload.settings.captureTimes) ? payload.settings.captureTimes : ["09:00", "13:00", "18:00"];
+    if (!run) {
+      if (status) status.textContent = "هنوز تصویری ذخیره نشده است. نوبت‌های برنامه‌ریزی‌شده: " + times.join("، ") + " به وقت تهران؛ برای شروع، دریافت فوری را بزنید.";
+      return "idle";
+    }
+    if (status) {
+      const counts = run.completedCount != null ? " · " + faNum(run.completedCount) + " از " + faNum(run.universeCount || 0) + " ورقه" : "";
+      const time = run.updatedAt ? " · " + run.updatedAt.slice(11, 16) : "";
+      status.textContent = (run.message || "وضعیت دریافت موجود است.") + counts + time;
+    }
+    return run.state || "idle";
+  } catch (error) {
+    if (status) status.textContent = error.message || "وضعیت دریافت اطلاعات خوانده نشد.";
+    return "error";
+  }
+}
 async function loadShareholderHistoryDays() {
   const status = document.getElementById("shareholderStatus");
   const dateSelect = document.getElementById("shareholderHistoryDate");
@@ -73,7 +97,7 @@ async function loadShareholderHistoryDays() {
       await loadShareholderSnapshot(shareholderSelectedDate, shareholderSelectedTime);
     else {
       shareholderPayload = null;
-      if (status) status.textContent = "اولین تصویر در نوبت بعدی ۰۹:۰۰، ۱۳:۰۰ یا ۱۸:۰۰ به وقت تهران ثبت می‌شود.";
+      await loadShareholderOperationalStatus();
       renderShareholderAnalysis();
     }
   } catch (error) {
@@ -103,9 +127,13 @@ async function loadShareholderSnapshot(dayKey, timeLabel) {
     renderShareholderBondOptions();
     const current = payload.current || {};
     const note = current.status === "partial" ? " · دریافت بخشی از نمادها ناموفق بود" : "";
+    const capturedHolderCount = current.holderCount != null ? current.holderCount :
+      (current.instruments || []).reduce((total, item) => total + (Array.isArray(item) ?
+        (Array.isArray(item[3]) ? item[3].length : 0) : ((item && item.holders) || []).length), 0);
     if (status) status.textContent = faNum(current.completedCount || 0) + " از " +
       faNum(current.universeCount || 0) + " ورقه در تصویر " +
-      (current.scheduledTime || timeLabel) + (current.status === "partial" ? " (ناقص)" : "") + note;
+      (current.scheduledTime || timeLabel) + " · " + faNum(capturedHolderCount) + " سهامدار" +
+      (current.status === "partial" ? " (ناقص)" : "") + note;
     renderShareholderAnalysis();
   } catch (error) {
     if (status) status.textContent = error.message || "بارگذاری تصویر سهامداران ناموفق بود.";
@@ -249,6 +277,49 @@ function setShareholderMode(mode) {
 }
 document.querySelectorAll("[data-shareholder-view]").forEach(button =>
   button.addEventListener("click", () => setShareholderMode(button.dataset.shareholderView)));
+async function startShareholderCapture() {
+  const button = document.getElementById("shareholderCaptureNow");
+  const status = document.getElementById("shareholderStatus");
+  if (!button || button.disabled) return;
+  button.disabled = true;
+  if (status) status.textContent = "در حال آغاز دریافت تصویر از TSETMC…";
+  try {
+    const response = await fetch("/api/shareholders/history/capture", {method:"POST", headers:{"Content-Type":"application/json"}, body:"{}"});
+    const payload = await response.json();
+    if (!response.ok || !payload.success) throw new Error(payload.message || "دریافت فوری آغاز نشد.");
+    const deadline = Date.now() + 12 * 60 * 1000;
+    const poll = async () => {
+      shareholderCapturePollTimer = 0;
+      try {
+        const statusResponse = await fetch("/api/shareholders/status", {cache:"no-store"});
+        const statusPayload = await statusResponse.json();
+        if (!statusResponse.ok || !statusPayload.success) throw new Error(statusPayload.message || "وضعیت دریافت قابل خواندن نیست.");
+        const run = statusPayload.lastRun || {};
+        if (run.state === "running" && Date.now() < deadline) {
+          if (status) status.textContent = run.message || "دریافت اطلاعات در حال انجام است؛ ممکن است چند دقیقه طول بکشد.";
+          shareholderCapturePollTimer = setTimeout(poll, 2500);
+          return;
+        }
+        if (run.state === "success" || run.state === "partial") {
+          await loadShareholderHistoryDays();
+          if (status && run.state === "partial") status.textContent = (run.message || "تصویر ناقص ذخیره شد.") + " · " + faNum(run.completedCount || 0) + " از " + faNum(run.universeCount || 0) + " ورقه";
+        } else if (status) {
+          status.textContent = run.message || (Date.now() >= deadline ? "دریافت بیش از ۱۲ دقیقه طول کشید؛ وضعیت را از رویدادهای Liara بررسی کنید." : "دریافت تصویر پایان یافت، اما نتیجه‌ای ثبت نشد.");
+        }
+      } catch (error) {
+        if (status) status.textContent = error.message || "بررسی نتیجهٔ دریافت ناموفق بود.";
+        if (Date.now() < deadline) shareholderCapturePollTimer = setTimeout(poll, 3000);
+      } finally {
+        if (!shareholderCapturePollTimer) button.disabled = false;
+      }
+    };
+    shareholderCapturePollTimer = setTimeout(poll, 1000);
+  } catch (error) {
+    if (status) status.textContent = error.message || "دریافت تصویر سهامداران آغاز نشد.";
+    button.disabled = false;
+  }
+}
+document.getElementById("shareholderCaptureNow")?.addEventListener("click", startShareholderCapture);
 const shareholderTabButton = document.querySelector('.tab[data-tab="shareholders"]');
 if (shareholderTabButton) shareholderTabButton.addEventListener("click", loadShareholderHistoryDays);
 document.getElementById("shareholderHistoryDate")?.addEventListener("change", event => {

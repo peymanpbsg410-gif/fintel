@@ -32,8 +32,10 @@ AUTH_FILE = Path(os.environ.get("FINTELMP_AUTH_FILE", str(ROOT / ".fintelmp-auth
 _history_base_dir = AUTH_FILE.parent if AUTH_FILE.parent != ROOT else ROOT / "data"
 MARKET_HISTORY_DIR = Path(os.environ.get("FINTELMP_HISTORY_DIR", str(_history_base_dir / "market-history")))
 SHAREHOLDER_HISTORY_DIR = Path(os.environ.get("FINTELMP_SHAREHOLDER_HISTORY_DIR", str(_history_base_dir / "shareholder-history")))
-SHAREHOLDER_CAPTURE_TIMES = ("09:00", "13:00", "18:00")
+SHAREHOLDER_DEFAULT_CAPTURE_TIMES = ("09:00", "13:00", "18:00")
 SHAREHOLDER_CAPTURE_GRACE_SECONDS = 60
+SHAREHOLDER_SETTINGS_PATH = SHAREHOLDER_HISTORY_DIR / "settings.json"
+SHAREHOLDER_STATUS_PATH = SHAREHOLDER_HISTORY_DIR / "status.json"
 MARKET_HISTORY_START_DATE = date(2026, 12, 7)  # 1405/09/16 in the Tehran calendar.
 MARKET_HISTORY_DEFAULT_BACKUP_TIME = "21:00"
 TEHRAN_TZ = timezone(timedelta(hours=3, minutes=30), name="Asia/Tehran")
@@ -95,6 +97,9 @@ _market_history_capture_days: set[str] = set()
 _shareholder_history_capture_lock = threading.Lock()
 _shareholder_history_capture_slots: set[str] = set()
 _shareholder_history_last_attempt: dict[str, float] = {}
+_shareholder_history_settings_lock = threading.RLock()
+_shareholder_history_status_lock = threading.Lock()
+_shareholder_history_status: dict | None = None
 
 IFB_YTM_URL = "https://www.ifb.ir/ytm.aspx"
 IFB_MARKET_MAKER_URL = "https://www.ifb.ir/MarketMaker/MarketMakingAuctionBasedList.aspx"
@@ -641,8 +646,11 @@ def get_tsetmc_shareholders(ins_code: str, force_refresh: bool = False) -> dict:
     payload = fetch_json(
         f"{TSETMC_API}/Shareholder/GetInstrumentShareHolderLast/{quote(code, safe='')}"
     )
-    source_rows = payload.get("shareHolder", []) if isinstance(payload, dict) else []
-    if not isinstance(source_rows, list):
+    if isinstance(payload, list):
+        source_rows = payload
+    elif isinstance(payload, dict):
+        source_rows = next((payload.get(key) for key in ("shareHolder", "shareholder", "shareholders", "data", "items") if isinstance(payload.get(key), list)), [])
+    else:
         source_rows = []
 
     unique: dict[str, dict] = {}
@@ -1359,6 +1367,82 @@ def _finalize_market_history_day(day: date) -> None:
 
 
 
+def _normalize_shareholder_capture_times(values) -> list[str]:
+    if not isinstance(values, (list, tuple)) or len(values) != 3:
+        raise ValueError("سه ساعت مستقل برای دریافت سهامداران وارد کنید.")
+    digit_map = str.maketrans("۰۱۲۳۴۵۶۷۸۹٠١٢٣٤٥٦٧٨٩", "01234567890123456789")
+    normalized = [str(value or "").translate(digit_map).strip() for value in values]
+    if any(not re.fullmatch(r"(?:[01]\d|2[0-3]):[0-5]\d", value) for value in normalized):
+        raise ValueError("ساعت‌ها را با قالب ۲۴ساعتهٔ HH:MM وارد کنید؛ نمونه: 13:00.")
+    if len(set(normalized)) != 3:
+        raise ValueError("هر سه ساعت دریافت باید متفاوت باشند.")
+    return sorted(normalized)
+
+
+def get_shareholder_history_settings() -> dict:
+    try:
+        with _shareholder_history_settings_lock:
+            with SHAREHOLDER_SETTINGS_PATH.open("r", encoding="utf-8") as settings_file:
+                settings = json.load(settings_file)
+        return {"captureTimes": _normalize_shareholder_capture_times(settings.get("captureTimes"))}
+    except (OSError, ValueError, TypeError, AttributeError):
+        return {"captureTimes": list(SHAREHOLDER_DEFAULT_CAPTURE_TIMES)}
+
+
+def save_shareholder_history_settings(values) -> dict:
+    times = _normalize_shareholder_capture_times(values)
+    SHAREHOLDER_HISTORY_DIR.mkdir(parents=True, exist_ok=True)
+    temporary = SHAREHOLDER_SETTINGS_PATH.with_name(SHAREHOLDER_SETTINGS_PATH.name + ".tmp")
+    with _shareholder_history_settings_lock:
+        with temporary.open("w", encoding="utf-8", newline="\n") as settings_file:
+            json.dump({"captureTimes": times, "timezone": "Asia/Tehran"}, settings_file,
+                      ensure_ascii=False, separators=(",", ":"))
+        os.replace(temporary, SHAREHOLDER_SETTINGS_PATH)
+    return {"captureTimes": times}
+
+
+def _set_shareholder_history_status(state: str, **details) -> dict:
+    global _shareholder_history_status
+    status = {
+        "state": state,
+        "updatedAt": datetime.now(TEHRAN_TZ).isoformat(timespec="seconds"),
+        **details,
+    }
+    with _shareholder_history_status_lock:
+        _shareholder_history_status = status
+    try:
+        SHAREHOLDER_HISTORY_DIR.mkdir(parents=True, exist_ok=True)
+        temporary = SHAREHOLDER_STATUS_PATH.with_name(SHAREHOLDER_STATUS_PATH.name + ".tmp")
+        with temporary.open("w", encoding="utf-8", newline="\n") as status_file:
+            json.dump(status, status_file, ensure_ascii=False, separators=(",", ":"))
+        os.replace(temporary, SHAREHOLDER_STATUS_PATH)
+    except OSError as exc:
+        print(f"Could not persist shareholder collector status: {exc}")
+    return status
+
+
+def get_shareholder_history_status() -> dict:
+    status = None
+    try:
+        with SHAREHOLDER_STATUS_PATH.open("r", encoding="utf-8") as status_file:
+            candidate = json.load(status_file)
+        if isinstance(candidate, dict):
+            status = candidate
+    except (OSError, ValueError):
+        pass
+    if status is None:
+        with _shareholder_history_status_lock:
+            status = dict(_shareholder_history_status) if _shareholder_history_status else None
+    if status and status.get("state") == "running":
+        try:
+            started = datetime.fromisoformat(str(status.get("startedAt") or status.get("updatedAt")))
+            if (datetime.now(TEHRAN_TZ) - started.astimezone(TEHRAN_TZ)).total_seconds() > 1800:
+                status = {**status, "state": "error", "message": "فرایند دریافت قبلی بیش از ۳۰ دقیقه بدون نتیجه مانده است؛ سرویس را بررسی کنید."}
+        except (TypeError, ValueError):
+            pass
+    return {"settings": get_shareholder_history_settings(), "lastRun": status}
+
+
 def _shareholder_archive_path(day_key: str, time_key: str) -> Path:
     return SHAREHOLDER_HISTORY_DIR / f"{day_key}.{time_key}.json.gz"
 
@@ -1454,6 +1538,8 @@ def _capture_shareholder_snapshot(scheduled_at: datetime) -> dict:
         "timezone": "Asia/Tehran", "source": "TSETMC debt instrument shareholders",
         "status": "partial" if failures else "complete",
         "universeCount": len(targets), "completedCount": len(instruments),
+        "instrumentWithHoldersCount": sum(1 for item in instruments if item[3]),
+        "holderCount": sum(len(item[3]) for item in instruments),
         "failedCount": failures, "instruments": instruments,
     }
     _save_shareholder_archive(archive)
@@ -1575,39 +1661,70 @@ def get_shareholder_history_day(day_key: str) -> dict | None:
     return get_shareholder_history_snapshot(day_key, latest["time"])
 
 
-def _shareholder_history_capture_worker(scheduled_at: datetime) -> None:
+def _shareholder_history_capture_worker(scheduled_at: datetime, manual: bool = False) -> None:
     slot_id = scheduled_at.strftime("%Y-%m-%d.%H%M")
     try:
         archive = _capture_shareholder_snapshot(scheduled_at)
+        state = "partial" if archive["status"] == "partial" else "success"
+        _set_shareholder_history_status(
+            state,
+            startedAt=archive["capturedAt"], completedAt=archive["completedAt"],
+            scheduledTime=archive["scheduledTime"], manual=manual,
+            completedCount=archive["completedCount"], universeCount=archive["universeCount"],
+            instrumentWithHoldersCount=archive["instrumentWithHoldersCount"],
+            holderCount=archive["holderCount"], failedCount=archive["failedCount"],
+            message=(f"تصویر ذخیره شد؛ {archive['holderCount']} سهامدار برای "
+                     f"{archive['instrumentWithHoldersCount']} ورقه دریافت شد."
+                     if state == "success" else
+                     f"تصویر ناقص ذخیره شد؛ {archive['holderCount']} سهامدار دریافت و "
+                     f"{archive['failedCount']} ورقه ناموفق بود."),
+        )
         print(f"Shareholder snapshot {slot_id}: {archive['completedCount']}/{archive['universeCount']}, {archive['status']}")
     except Exception as exc:
-        print(f"Could not capture shareholder snapshot {slot_id}: {exc}")
+        message = str(exc)[:500] or "دریافت تصویر سهامداران ناموفق بود."
+        _set_shareholder_history_status(
+            "error", startedAt=datetime.now(TEHRAN_TZ).isoformat(timespec="seconds"),
+            scheduledTime=scheduled_at.strftime("%H:%M"), manual=manual, message=message,
+        )
+        print(f"Could not capture shareholder snapshot {slot_id}: {message}")
     finally:
         with _shareholder_history_capture_lock:
             _shareholder_history_capture_slots.discard(slot_id)
 
 
-def _schedule_shareholder_history_capture(scheduled_at: datetime) -> None:
+def _schedule_shareholder_history_capture(scheduled_at: datetime, manual: bool = False) -> bool:
     slot_id = scheduled_at.strftime("%Y-%m-%d.%H%M")
+    path = _shareholder_archive_path(scheduled_at.date().isoformat(), scheduled_at.strftime("%H%M"))
     with _shareholder_history_capture_lock:
-        if slot_id in _shareholder_history_capture_slots:
-            return
+        if slot_id in _shareholder_history_capture_slots or _shareholder_history_capture_slots or (manual and path.exists()):
+            return False
         _shareholder_history_capture_slots.add(slot_id)
         _shareholder_history_last_attempt[slot_id] = time.monotonic()
+    _set_shareholder_history_status(
+        "running", startedAt=datetime.now(TEHRAN_TZ).isoformat(timespec="seconds"),
+        scheduledTime=scheduled_at.strftime("%H:%M"), manual=manual,
+        message="در حال دریافت فهرست اوراق و سهامداران از TSETMC…",
+    )
     try:
-        threading.Thread(target=_shareholder_history_capture_worker, args=(scheduled_at,),
+        threading.Thread(target=_shareholder_history_capture_worker, args=(scheduled_at, manual),
                          name=f"shareholders-{slot_id}", daemon=True).start()
     except Exception:
         with _shareholder_history_capture_lock:
             _shareholder_history_capture_slots.discard(slot_id)
+        _set_shareholder_history_status(
+            "error", startedAt=datetime.now(TEHRAN_TZ).isoformat(timespec="seconds"),
+            scheduledTime=scheduled_at.strftime("%H:%M"), manual=manual,
+            message="راه‌اندازی فرایند دریافت سهامداران ممکن نشد.",
+        )
         raise
+    return True
 
 
 def _shareholder_history_collector() -> None:
     while True:
         now = datetime.now(TEHRAN_TZ)
         if now.date() >= MARKET_HISTORY_START_DATE:
-            for label in SHAREHOLDER_CAPTURE_TIMES:
+            for label in get_shareholder_history_settings()["captureTimes"]:
                 hour, minute = (int(value) for value in label.split(":"))
                 scheduled = now.replace(hour=hour, minute=minute, second=0, microsecond=0)
                 delay = (now - scheduled).total_seconds()
@@ -1884,7 +2001,7 @@ button:disabled{{opacity:.68;cursor:wait;box-shadow:none}}
 
     def do_POST(self):
         parsed = urlsplit(self.path)
-        if parsed.path not in ("/api/auth/setup", "/api/auth/login", "/api/auth/logout", "/api/auth/users", "/api/auth/users/update", "/api/auth/account", "/api/market-history/settings"):
+        if parsed.path not in ("/api/auth/setup", "/api/auth/login", "/api/auth/logout", "/api/auth/users", "/api/auth/users/update", "/api/auth/account", "/api/market-history/settings", "/api/shareholders/settings", "/api/shareholders/history/capture"):
             return self.send_json(404, {"success": False, "message": "مسیر پیدا نشد."})
         if parsed.path == "/api/auth/setup" and os.environ.get("FINTELMP_ALLOW_WEB_SETUP", "1") != "1":
             return self.send_json(404, {"success": False, "message": "راه‌اندازی حساب از طریق مرورگر غیرفعال است."})
@@ -1966,6 +2083,23 @@ button:disabled{{opacity:.68;cursor:wait;box-shadow:none}}
         current_user = self.authenticated_user()
         if not current_user:
             return self.send_json(401, {"success": False, "message": "برای ادامه وارد سایت شوید."})
+        if parsed.path == "/api/shareholders/settings":
+            if current_user["role"] != "admin":
+                return self.send_json(403, {"success": False, "message": "فقط مدیر می‌تواند زمان‌بندی دریافت سهامداران را تغییر دهد."})
+            try:
+                settings = save_shareholder_history_settings(payload.get("captureTimes"))
+                return self.send_json(200, {"success": True, "settings": settings})
+            except ValueError as exc:
+                return self.send_json(400, {"success": False, "message": str(exc)})
+            except OSError as exc:
+                return self.send_json(500, {"success": False, "message": str(exc) or "تنظیم زمان‌بندی ذخیره نشد."})
+        if parsed.path == "/api/shareholders/history/capture":
+            if current_user["role"] != "admin":
+                return self.send_json(403, {"success": False, "message": "فقط مدیر می‌تواند دریافت فوری را آغاز کند."})
+            started = _schedule_shareholder_history_capture(datetime.now(TEHRAN_TZ), manual=True)
+            if not started:
+                return self.send_json(409, {"success": False, "message": "یک دریافت در حال اجراست یا برای همین دقیقه تصویری ثبت شده است."})
+            return self.send_json(202, {"success": True, "message": "دریافت تصویر سهامداران آغاز شد."})
         if parsed.path == "/api/market-history/settings":
             if current_user["role"] != "admin":
                 return self.send_json(403, {"success": False, "message": "فقط مدیر می‌تواند ساعت ثبت سابقه را تغییر دهد."})
@@ -2108,6 +2242,10 @@ button:disabled{{opacity:.68;cursor:wait;box-shadow:none}}
             return self.send_login_page()
         if not current_user:
             return self.send_json(401, {"success": False, "message": "برای مشاهده سایت وارد شوید."})
+        if parsed.path == "/api/shareholders/settings":
+            return self.send_json(200, {"success": True, "settings": get_shareholder_history_settings()})
+        if parsed.path == "/api/shareholders/status":
+            return self.send_json(200, {"success": True, **get_shareholder_history_status()})
         if parsed.path == "/api/market-history/settings":
             return self.send_json(200, {"success": True, "settings": get_market_history_settings()})
         if parsed.path == "/api/market-history/days":
