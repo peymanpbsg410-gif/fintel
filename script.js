@@ -12,7 +12,8 @@ let dailyProfitRecords=[];let dailyProfitSelectedIsin="";try{const savedDailyPro
 
 try{let v2=JSON.parse(localStorage.getItem("profits_v2")||"[]");if(v2.length&&!profits.length){profits=v2;localStorage.setItem("profits",JSON.stringify(profits));}}catch(e){}
 let currentBond=bonds[0].s, filterCat="all", charts={},liveUpdateTime=null,liveRequestActive=false,debtMarketRows=[],debtMarketDisplayedRows=[],debtMarketCategoryFilter="all",ifbMarketRows=[],ifbMarketMap=new Map(),ifbDetailRequest=0,marketSortColumn="symbol",marketSortDirection="asc",relativeMarketScores=new WeakMap(),debtMarketChartsSignature="",currentAuthUser=null;
-let marketHistoryDays=[],selectedMarketHistoryDate="",marketHistoryLoadActive=false,marketArchiveViewData=null,marketArchiveIfbRows=[],marketArchiveIfbMap=new Map(),marketHistorySettings={backupTime:"21:00"};
+let marketHistoryDays=[],selectedMarketHistoryDate="",marketHistoryLoadActive=false,marketArchiveViewData=null,marketArchiveIfbRows=[],marketArchiveIfbMap=new Map(),marketHistorySettings={backupTime:"21:00"},liveMarketStale=false,liveRetryTimer=0;
+const marketHistoryArchiveCache=new Map();
 let selectedBondDetailCache=new Map(),selectedBondHolderCache=new Map();
 const LIVE_REFRESH_MS=30000;
 const MARKET_TABLE_PAGE_SIZE = 100;
@@ -230,7 +231,7 @@ function bindJalPreview(inputId,previewId){let inp=document.getElementById(input
 function initBondSelect(){const input=document.getElementById("bondSearch");if(input){input.value=currentBond;input.addEventListener("input",()=>renderBondDrop());input.addEventListener("focus",()=>{if(normalizedKey(input.value)===normalizedKey(currentBond)){input.select();renderBondDrop("");}else renderBondDrop();});}const drop=document.getElementById("bondDrop");if(drop){drop.addEventListener("click",event=>{const item=event.target.closest("[data-bond-symbol]");if(item)selectBond(item.dataset.bondSymbol);});drop.addEventListener("keydown",event=>{const item=event.target.closest("[data-bond-symbol]");if(item&&(event.key==="Enter"||event.key===" ")){event.preventDefault();selectBond(item.dataset.bondSymbol);}});}document.getElementById("calcSymbol").innerHTML=bonds.map(b=>`<option>${b.s}</option>`).join("");bindJalPreview("tBuyDate","tBuyJal");bindJalPreview("tSellDate","tSellJal");bindJalPreview("buyDate","buyDateJal");}
 function buildLiveApiUrl(endpoint){return new URL(endpoint,window.location.href);}
 async function refreshLivePrices(manual=false){
-  if(liveRequestActive)return;liveRequestActive=true;
+  if(liveRequestActive)return;liveRequestActive=true;let retryLive=false,retryDelay=3500;
   const button=document.getElementById("refreshBtn"),input=document.getElementById("apiUrl"),endpoint=(input&&input.value.trim())||"/api/tsetmc/debt-market";
   if(button){button.disabled=true;button.classList.add("is-busy");}
   setMarketStatus("loading","در حال دریافت فهرست کامل نمادهای بازار بدهی");
@@ -245,12 +246,13 @@ async function refreshLivePrices(manual=false){
     if(!response.ok)throw new Error((payload&&(payload.message||payload.error))||("پاسخ سرور: "+response.status));
     if(payload&&payload.success===false)throw new Error(payload.message||payload.error||"سرویس دریافت قیمت خطا برگرداند.");
     const rows=extractQuoteRows(payload).filter(row=>apiField(row,["symbol","lVal18AFC"])!=null);
+    if(payload&&payload.loading&&!rows.length){retryLive=true;retryDelay=2200;setMarketStatus("loading","در حال دریافت تازهٔ بازار؛ آخرین داده پس از آماده‌شدن خودکار نمایش داده می‌شود.");const hint=document.getElementById("marketDataHint");if(hint)hint.textContent="دریافت اولیه از TSETMC در پس‌زمینه انجام می‌شود.";return;}
     if(!rows.length)throw new Error("فهرست نمادهای بازار در پاسخ API پیدا نشد.");
     debtMarketRows=rows;
     let matched=0;
     rows.forEach(row=>{const bond=findBondForQuote(row),quote=quoteForBond(row);if(!bond||!quote)return;bond.last=quote.last;bond.close=quote.close;if(quote.volume!=null)bond.vol=quote.volume;if(quote.value!=null)bond.val=quote.value;bond.live=true;bond.quoteTime=apiField(row,["timestamp","time","updatedAt","updated_at","asOf","date"]);matched++;});
     liveUpdateTime=Date.parse(payload&&payload.lastUpdated)||Date.now();
-    const stale=Boolean(payload&&payload.stale);
+    const stale=Boolean(payload&&payload.stale);liveMarketStale=stale;retryLive=stale||Boolean(payload&&payload.refreshing);
     const updateDetail=`${faNum(rows.length)} نماد در فهرست بازار • ${liveTimestamp()}${matched?` • ${faNum(matched)} نماد منتخب برای تحلیل`:""}${stale?" • آخرین داده ذخیره‌شده":""}`;
     setMarketStatus(stale?"stale":"live",updateDetail);
     const hint=document.getElementById("marketDataHint");if(hint)hint.textContent=`${stale?"اتصال تازه برقرار نشد؛ آخرین فهرست دریافت‌شده نمایش داده می‌شود":"فهرست کامل بازار بدهی دریافت شد"} • ${faNum(rows.length)} نماد • آخرین به‌روزرسانی ${liveTimestamp()}.`;
@@ -262,8 +264,9 @@ async function refreshLivePrices(manual=false){
     renderDebtMarketTable();
     if(manual)console.warn("Fintelmp live prices:",error);
   }finally{
-    if(ytmUpdatePromise)await ytmUpdatePromise;
+    if(ytmUpdatePromise)ytmUpdatePromise.catch(()=>{});
     clearTimeout(timer);liveRequestActive=false;
+    if(retryLive){clearTimeout(liveRetryTimer);liveRetryTimer=setTimeout(()=>{liveRetryTimer=0;if(!document.hidden&&!marketArchiveViewData)refreshLivePrices(false);},retryDelay);}else{clearTimeout(liveRetryTimer);liveRetryTimer=0;}
     if(button){button.disabled=false;button.classList.remove("is-busy");}
   }
 }
@@ -557,9 +560,20 @@ function renderMarketHistoryDay(archive){
     const {symbol,board}=marketSymbolAndBoard(row),category=debtMarketCategoryName(debtMarketCategory(row)),last=marketNumeric(row,["last","pDrCotVal","lastPrice"]),close=marketNumeric(row,["close","pClosing"]),change=marketNumeric(row,["priceChangePercent","percent"]),changeClass=change==null?"market-change-flat":change>0?"market-change-up":change<0?"market-change-down":"market-change-flat",info=ifbMarketInfo(row),maturity=formatMarketDate(apiField(row,["maturityDate","maturity_date","mat"])||(info&&info.maturityDate))||"—",ytm=marketYtm(row),score=marketScore(row),tradeDate=formatMarketDate(apiField(row,["tradeDate","dEven","trade_date"]))||"—",tradeTime=formatMarketTime(apiField(row,["tradeTime","hEvenShow","hEven"])),detailKey=marketDetailsKey(row);
     return`<tr><td><b>${escapeHtml(symbol||"—")}</b></td><td>${detailKey?`<button type="button" class="market-detail-button" data-market-details="${escapeHtml(detailKey)}">جزئیات</button>`:"—"}</td><td>${escapeHtml(board||"—")}</td><td>${escapeHtml(category)}</td><td>${formatMarketNumber(last)}</td><td>${formatMarketNumber(close)}</td><td class="${changeClass}">${change==null?"—":marketHistoryPercent(change)}</td><td>${formatMarketNumber(marketNumeric(row,["volume","qTotTran5J","vol"]))}</td><td>${escapeHtml(tradeDate)}${tradeTime!=="—"?`<small>${escapeHtml(tradeTime)}</small>`:""}</td><td>${escapeHtml(maturity)}</td><td>${ytm==null?"—":formatMarketNumber(ytm,1)+"٪"}</td><td>${score==null?"—":formatMarketNumber(score)}</td></tr>`;
   }).join("");
-  const event='<li class="market-history-event"><time>'+escapeHtml(time)+'</time><span>'+(isScheduled?'تصویر ساعت تنظیم‌شده ذخیره شد':'آخرین تصویر موجود از سابقهٔ پیشین نمایش داده می‌شود')+' · '+faNum(tradedRows.length)+' نماد معامله‌شده</span><small>اطلاعات جدول از همین تصویر کامل بازار خوانده شده است.</small></li>';
-  target.innerHTML=`<div class="market-history-day-head"><div><span class="eyebrow">${escapeHtml(state)}</span><h3>${escapeHtml(formatJalali(archive.date))}</h3><p>${isScheduled?`ثبت در ساعت ${faNum(backupTime)} به وقت تهران`:"زمان آخرین تصویر سابقهٔ قبلی"} · ${escapeHtml(time)}</p></div><span class="market-history-status-pill${archive.status==="finalized"?" is-final":""}">${escapeHtml(archive.status==="finalized"?"نهایی‌شده":"ثبت‌شده")}</span></div><div class="market-history-stats">${marketHistoryStat("نمادهای معامله‌شده",faNum(tradedRows.length))}${marketHistoryStat("حجم معامله‌شده",formatMarketNumber(totalVolume))}${marketHistoryStat("ارزش معامله‌شده (میلیون تومان)",formatMarketNumber(totalValue/10000000,1))}${marketHistoryStat("کل نمادهای دریافت‌شده",faNum(allRows.length))}</div><section class="market-history-section"><div class="market-history-section-heading"><h4>رویداد روز</h4><span>یک تصویر در روز</span></div><ol class="market-history-timeline">${event}</ol></section><section class="market-history-section"><div class="market-history-section-heading"><h4>همهٔ نمادهای معامله‌شده در نمای کامل بازار</h4><span>${faNum(tradedRows.length)} نماد · همان فیلتر بازار زنده</span></div><div class="table-scroll market-history-table-scroll"><table class="market-history-table"><thead><tr><th>نماد</th><th>جزئیات</th><th>تابلو</th><th>دستهٔ اوراق</th><th>آخرین قیمت</th><th>قیمت پایانی</th><th>تغییر روز</th><th>حجم معامله</th><th>تاریخ و زمان معامله</th><th>سررسید</th><th>YTM</th><th>امتیاز</th></tr></thead><tbody>${tableRows||'<tr><td colspan="12">برای این روز نماد معامله‌شده‌ای در تصویر ذخیره‌شده وجود ندارد.</td></tr>'}</tbody></table></div></section><p class="market-history-footnote">گزارش بر اساس داده‌های تجمیعی بازار است و ریز هر اجرای سفارش منفرد را نمایش نمی‌دهد.</p>`;
-}async function loadMarketHistoryDay(dayKey){const status=document.getElementById("marketHistoryStatus"),detail=document.getElementById("marketHistoryDetail");if(!dayKey)return;selectedMarketHistoryDate=dayKey;renderMarketHistoryDays();if(status)status.textContent=`در حال خواندن سابقهٔ ${formatJalali(dayKey)}…`;if(detail)detail.innerHTML='<div class="market-history-empty">در حال بارگذاری گزارش روز…</div>';try{const response=await fetch(`/api/market-history/day?date=${encodeURIComponent(dayKey)}`,{cache:"no-store"});const payload=await response.json();if(!response.ok||!payload.success)throw new Error(payload.message||"گزارش روز دریافت نشد.");applyMarketArchiveView(payload.day);if(status)status.textContent="گزارش بازار به‌روزرسانی شد.";}catch(error){if(status)status.textContent=error.message||"اتصال به سابقهٔ بازار برقرار نشد.";if(detail)detail.innerHTML='<div class="market-history-empty">بارگذاری گزارش انجام نشد؛ دوباره تازه‌سازی کنید.</div>';}}
+  target.innerHTML=`<div class="market-history-day-head"><div><span class="eyebrow">${escapeHtml(state)}</span><h3>${escapeHtml(formatJalali(archive.date))}</h3><p>${isScheduled?`ثبت در ساعت ${faNum(backupTime)} به وقت تهران`:"زمان آخرین تصویر سابقهٔ قبلی"} · ${escapeHtml(time)}</p></div><span class="market-history-status-pill${archive.status==="finalized"?" is-final":""}">${escapeHtml(archive.status==="finalized"?"نهایی‌شده":"ثبت‌شده")}</span></div><div class="market-history-stats">${marketHistoryStat("نمادهای معامله‌شده",faNum(tradedRows.length))}${marketHistoryStat("حجم معامله‌شده",formatMarketNumber(totalVolume))}${marketHistoryStat("ارزش معامله‌شده (میلیون تومان)",formatMarketNumber(totalValue/10000000,1))}${marketHistoryStat("کل نمادهای دریافت‌شده",faNum((latest.snapshot&&latest.snapshot.count)||allRows.length))}</div><section class="market-history-section"><div class="market-history-section-heading"><h4>همهٔ نمادهای معامله‌شده در نمای کامل بازار</h4><span>${faNum(tradedRows.length)} نماد · همان فیلتر بازار زنده</span></div><div class="table-scroll market-history-table-scroll"><table class="market-history-table"><thead><tr><th>نماد</th><th>جزئیات</th><th>تابلو</th><th>دستهٔ اوراق</th><th>آخرین قیمت</th><th>قیمت پایانی</th><th>تغییر روز</th><th>حجم معامله</th><th>تاریخ و زمان معامله</th><th>سررسید</th><th>YTM</th><th>امتیاز</th></tr></thead><tbody>${tableRows||'<tr><td colspan="12">برای این روز نماد معامله‌شده‌ای در تصویر ذخیره‌شده وجود ندارد.</td></tr>'}</tbody></table></div></section><p class="market-history-footnote">گزارش بر اساس داده‌های تجمیعی بازار است و ریز هر اجرای سفارش منفرد را نمایش نمی‌دهد.</p>`;
+}async function fetchMarketHistoryArchive(dayKey){
+  if(marketHistoryArchiveCache.has(dayKey)){const cached=marketHistoryArchiveCache.get(dayKey);marketHistoryArchiveCache.delete(dayKey);marketHistoryArchiveCache.set(dayKey,cached);return cached;}
+  const response=await fetch("/api/market-history/day?date="+encodeURIComponent(dayKey),{cache:"no-store"}),payload=await response.json();
+  if(!response.ok||!payload.success||!payload.day)throw new Error(payload.message||"سابقهٔ این روز دریافت نشد.");
+  marketHistoryArchiveCache.set(dayKey,payload.day);while(marketHistoryArchiveCache.size>10)marketHistoryArchiveCache.delete(marketHistoryArchiveCache.keys().next().value);return payload.day;
+}
+async function loadMarketHistoryDay(dayKey){
+  const status=document.getElementById("marketHistoryStatus"),detail=document.getElementById("marketHistoryDetail");if(!dayKey)return;
+  selectedMarketHistoryDate=dayKey;renderMarketHistoryDays();if(status)status.textContent="در حال خواندن سابقهٔ "+formatJalali(dayKey)+"…";
+  if(detail)detail.innerHTML='<div class="market-history-empty">در حال بارگذاری گزارش روز…</div>';
+  try{const archive=await fetchMarketHistoryArchive(dayKey);applyMarketArchiveView(archive);if(status)status.textContent="گزارش بازار به‌روزرسانی شد.";}
+  catch(error){if(status)status.textContent=error.message||"اتصال به سابقهٔ بازار برقرار نشد.";if(detail)detail.innerHTML='<div class="market-history-empty">بارگذاری گزارش انجام نشد؛ دوباره تازه‌سازی کنید.</div>';}
+}
 async function loadMarketHistoryDays(){if(marketHistoryLoadActive)return;marketHistoryLoadActive=true;const status=document.getElementById("marketHistoryStatus");if(status)status.textContent="در حال دریافت فهرست روزهای ثبت‌شده…";try{const response=await fetch("/api/market-history/days",{cache:"no-store"});const payload=await response.json();if(!response.ok||!payload.success)throw new Error(payload.message||"فهرست سابقه دریافت نشد.");marketHistoryDays=Array.isArray(payload.days)?payload.days:[];if(!marketHistoryDays.some(day=>day.date===selectedMarketHistoryDate))selectedMarketHistoryDate=marketHistoryDays.length?marketHistoryDays[0].date:"";renderMarketHistoryDays();renderMarketHistoryDateOptions();if(selectedMarketHistoryDate&&document.getElementById("history")?.classList.contains("active"))await loadMarketHistoryDay(selectedMarketHistoryDate);else{const detail=document.getElementById("marketHistoryDetail");if(detail)detail.innerHTML='<div class="market-history-empty">برای دیدن گزارش، یک تاریخ را از فهرست یا نمای کامل بازار انتخاب کنید.</div>';if(status)status.textContent=marketHistoryDays.length?"برای مشاهدهٔ یک روز، تاریخ را انتخاب کنید.":"روزهای بازار از زمان استقرار نسخهٔ جدید ثبت می‌شوند.";}}catch(error){if(status)status.textContent=error.message||"اتصال به سرویس سابقه برقرار نشد.";}finally{marketHistoryLoadActive=false;}}
 const marketHistoryDaysNode=document.getElementById("marketHistoryDays");if(marketHistoryDaysNode)marketHistoryDaysNode.addEventListener("click",event=>{const button=event.target.closest("[data-market-history-date]");if(button)loadMarketHistoryDay(button.dataset.marketHistoryDate);});
 const marketHistoryRefreshButton=document.getElementById("marketHistoryRefresh");if(marketHistoryRefreshButton)marketHistoryRefreshButton.addEventListener("click",loadMarketHistoryDays);
@@ -597,15 +611,12 @@ function applyMarketArchiveView(archive){
 async function loadMarketArchiveView(dayKey){
   const select=document.getElementById("marketHistoryMarketDate"),state=document.getElementById("marketHistoryMarketState");
   if(!dayKey){returnToLiveMarket();return;}
-  if(select)select.disabled=true;if(state)state.textContent=`در حال دریافت نمای بازار ${formatJalali(dayKey)}…`;
-  try{
-    const response=await fetch(`/api/market-history/day?date=${encodeURIComponent(dayKey)}`,{cache:"no-store"}),payload=await response.json();
-    if(!response.ok||!payload.success||!payload.day)throw new Error(payload.message||"سابقهٔ این روز دریافت نشد.");
-    applyMarketArchiveView(payload.day);
-  }catch(error){
+  if(select)select.disabled=true;if(state)state.textContent="در حال دریافت نمای بازار "+formatJalali(dayKey)+"…";
+  try{const archive=await fetchMarketHistoryArchive(dayKey);applyMarketArchiveView(archive);}
+  catch(error){
     if(select)select.value="";marketArchiveViewData=null;marketArchiveIfbRows=[];marketArchiveIfbMap=new Map();invalidateMarketViewCaches();updateMarketHistoryMarketControls();renderMarketHistoryDateOptions();renderDebtMarketTable();
     if(state)state.textContent=error.message||"دریافت سابقه انجام نشد.";
-    setMarketStatus(liveUpdateTime?"live":"idle",liveUpdateTime?`آخرین دریافت موفق: ${liveTimestamp()}`:"در انتظار اتصال به بازار");
+    setMarketStatus(liveUpdateTime?"live":"idle",liveUpdateTime?"آخرین دریافت موفق: "+liveTimestamp():"در انتظار اتصال به بازار");
   }finally{if(select)select.disabled=false;}
 }
 function returnToLiveMarket(){
@@ -752,7 +763,9 @@ function marketRowsForDisplay() {
     ? (Array.isArray(marketArchiveViewData.captures)&&marketArchiveViewData.captures.length?marketArchiveViewData.captures[marketArchiveViewData.captures.length-1].rows||[]:[])
     : debtMarketRows;
   const todayKey=marketArchiveViewData?marketArchiveViewData.date:iranTodayJalaliKey();
-  return marketRowsForArchiveDate(activeRows,todayKey);
+  const todaysRows=marketRowsForArchiveDate(activeRows,todayKey);
+  if(!marketArchiveViewData&&!todaysRows.length&&liveMarketStale)return activeRows.filter(row=>{const volume=marketNumeric(row,["volume","qTotTran5J","vol"]);return volume!=null&&volume>0;});
+  return todaysRows;
 }
 async function loadIfbMarketData(forceRefresh = false) {
   try {

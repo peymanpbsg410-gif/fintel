@@ -9,8 +9,9 @@
 <link rel="preconnect" href="https://cdn.jsdelivr.net" crossorigin>
 <link href="https://cdn.jsdelivr.net/gh/rastikerdar/vazirmatn@v33.003/Vazirmatn-font-face.css" rel="stylesheet">
 <link rel="icon" type="image/svg+xml" href="fintelmp-logo.svg">
-<link rel="stylesheet" href="style.css?v=20261207-01">
-<script src="script.js?v=20261207-20" defer></script>
+<link rel="stylesheet" href="style.css?v=market-shareholders-20261209">
+<script src="script.js?v=market-shareholders-20261209" defer></script>
+<script src="shareholders.js?v=market-shareholders-20261209" defer></script>
 </head>
 <body>
 <div class="bg-blob blob-1"></div>
@@ -34,6 +35,7 @@
 <button class="tab" data-tab="database"><svg class="nav-icon" viewBox="0 0 24 24" aria-hidden="true"><ellipse cx="12" cy="5" rx="8" ry="3"/><path d="M4 5v7c0 1.7 3.6 3 8 3s8-1.3 8-3V5M4 12v7c0 1.7 3.6 3 8 3s8-1.3 8-3v-7"/></svg><span class="nav-label">اطلاعات اوراق</span></button>
 <button class="tab" data-tab="daily-profit"><svg class="nav-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 18V6m0 12h16M7 15l4-4 3 2 6-7"/><path d="M16 6h4v4"/></svg><span class="nav-label">سود روزانه اوراق</span></button>
 <button class="tab" data-tab="history"><svg class="nav-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 12a9 9 0 1 0 2.6-6.4L3 8"/><path d="M3 3v5h5M12 7v5l3 2"/></svg><span class="nav-label">سابقهٔ روزانه</span></button>
+<button class="tab" data-tab="shareholders"><svg class="nav-icon" viewBox="0 0 24 24" aria-hidden="true"><circle cx="8" cy="8" r="3"/><circle cx="17" cy="9" r="2.5"/><path d="M2.5 20c.4-4 2.1-6 5.5-6s5.1 2 5.5 6M14 15c3.8-.8 6.5 1.3 7 5" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"/></svg><span class="nav-label">تحلیل سهامداران اوراق بدهی</span></button>
 <button class="tab" data-tab="calc"><svg class="nav-icon" viewBox="0 0 24 24" aria-hidden="true"><rect x="4" y="2.5" width="16" height="19" rx="3"/><path d="M8 7h8M8 12h2m4 0h2M8 16h2m4 0h2"/></svg><span class="nav-label">محاسبات اوراق</span></button>
 <button class="tab" data-tab="settings"><svg class="nav-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 8.5a3.5 3.5 0 1 0 0 7 3.5 3.5 0 0 0 0-7Z"/><path d="m19.4 13.5 1.2.9-1.2 2.1-1.4-.5a7.8 7.8 0 0 1-1.5.9l-.2 1.5h-2.5l-.4-1.4a7.7 7.7 0 0 1-1.7 0l-.8 1.2-2.2-1.2.5-1.4a7.8 7.8 0 0 1-.9-1.5l-1.5-.2v-2.5l1.4-.4a7.7 7.7 0 0 1 0-1.7L7 8.5l1.2-2.2 1.4.5a7.8 7.8 0 0 1 1.5-.9l.2-1.5h2.5l.4 1.4a7.7 7.7 0 0 1 1.7 0l.8-1.2 2.2 1.2-.5 1.4a7.8 7.8 0 0 1 .9 1.5l1.5.2v2.5l-1.4.4a7.7 7.7 0 0 1 0 1.7Z"/></svg><span class="nav-label">تنظیمات</span></button>
 </nav>
@@ -206,6 +208,18 @@
 <div id="marketHistoryDetail"><div class="market-history-empty">برای دیدن گزارش، یک تاریخ را انتخاب کنید.</div></div>
 </section>
 </div>
+</section>
+<section id="shareholders" class="page">
+<div class="market-history-heading"><div><span class="eyebrow">ردیابی مالکیت و تغییرات روزانه</span><h2>تحلیل سهامداران اوراق بدهی</h2><p>سهامداران هر ورقه را با نزدیک‌ترین سابقهٔ قبلی مقایسه کنید یا نام سهامدار را برای یافتن اوراق او جست‌وجو کنید.</p></div></div>
+<div class="market-history-notice">اطلاعات از TSETMC در ساعت ثبت روزانهٔ تنظیم‌شده دریافت می‌شود. اولین سابقه پس از استقرار این نسخه و در نوبت بعدی ثبت ساخته خواهد شد؛ دادهٔ پیش از آن قابل بازیابی نیست.</div>
+<div class="glass card shareholder-controls">
+<label for="shareholderHistoryDate">تاریخ سابقه<select id="shareholderHistoryDate"><option value="">در حال دریافت تاریخ‌ها…</option></select></label>
+<label for="shareholderBondSelect">اوراق<select id="shareholderBondSelect" disabled><option value="">ابتدا تاریخ را انتخاب کنید</option></select></label>
+<label for="shareholderSearch">جست‌وجوی سهامدار<input id="shareholderSearch" type="search" placeholder="نام کامل یا بخشی از نام…" autocomplete="off"></label>
+<p id="shareholderStatus" class="market-history-status" aria-live="polite">برای بار نخست، سابقه در ساعت تنظیم‌شده ذخیره می‌شود.</p>
+</div>
+<section class="glass card shareholder-result-card"><div class="market-history-section-heading"><h3>تغییر سهامداران ورقه</h3><span id="shareholderCompareDates">—</span></div><div id="shareholderInstrumentResults"><div class="market-history-empty">یک تاریخ و ورقه را انتخاب کنید.</div></div></section>
+<section class="glass card shareholder-result-card"><div class="market-history-section-heading"><h3>اوراق موجود در پرتفوی سهامدار</h3><span>براساس تصویر همان تاریخ</span></div><div id="shareholderReverseResults"><div class="market-history-empty">نام سهامدار را جست‌وجو کنید.</div></div></section>
 </section>
 <section id="calc" class="page">
 <div class="glass card calc-yield-card">

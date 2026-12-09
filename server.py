@@ -39,7 +39,7 @@ AUTH_PBKDF2_ROUNDS = 310_000
 MIN_PASSWORD_LENGTH = 12
 AUTH_LOGIN_WINDOW_SECONDS = 15 * 60
 AUTH_LOGIN_MAX_ATTEMPTS = 10
-STATIC_ASSET_PATHS = frozenset({"/", "/index.html", "/script.js", "/style.css", "/fintelmp-logo.svg", "/market-symbols.svg"})
+STATIC_ASSET_PATHS = frozenset({"/", "/index.html", "/script.js", "/shareholders.js", "/style.css", "/fintelmp-logo.svg", "/market-symbols.svg"})
 _auth_lock = threading.Lock()
 _auth_sessions: dict[str, tuple[str, str, float]] = {}
 _auth_login_failures: dict[str, list[float]] = {}
@@ -83,6 +83,12 @@ _shareholder_cache: dict[str, tuple[float, dict]] = {}
 SHAREHOLDER_CACHE_SECONDS = 900
 _market_refresh_lock = threading.Lock()
 _market_cache: tuple[float, dict] | None = None
+_market_latest_disk_load_lock = threading.Lock()
+_market_latest_disk_loaded = False
+_market_background_refresh_lock = threading.Lock()
+_market_background_refresh_active = False
+_market_history_capture_lock = threading.Lock()
+_market_history_capture_days: set[str] = set()
 
 IFB_YTM_URL = "https://www.ifb.ir/ytm.aspx"
 IFB_MARKET_MAKER_URL = "https://www.ifb.ir/MarketMaker/MarketMakingAuctionBasedList.aspx"
@@ -613,7 +619,7 @@ def _number(value: object) -> float | int | None:
         return None
 
 
-def get_tsetmc_shareholders(ins_code: str) -> dict:
+def get_tsetmc_shareholders(ins_code: str, force_refresh: bool = False) -> dict:
     code = str(ins_code or "").translate(
         str.maketrans("۰۱۲۳۴۵۶۷۸۹٠١٢٣٤٥٦٧٨٩", "01234567890123456789")
     ).strip()
@@ -623,7 +629,7 @@ def get_tsetmc_shareholders(ins_code: str) -> dict:
     now = time.monotonic()
     with _cache_lock:
         cached = _shareholder_cache.get(code)
-        if cached and now - cached[0] < SHAREHOLDER_CACHE_SECONDS:
+        if not force_refresh and cached and now - cached[0] < SHAREHOLDER_CACHE_SECONDS:
             return cached[1]
 
     payload = fetch_json(
@@ -663,7 +669,7 @@ def get_tsetmc_shareholders(ins_code: str) -> dict:
     return result
 
 
-def get_debt_market_snapshot(force_refresh: bool = False) -> dict:
+def _fetch_debt_market_snapshot(force_refresh: bool = False) -> dict:
     """Fetch the full fixed-income universe and attach each latest trade price."""
     global _market_cache
     with _market_refresh_lock:
@@ -835,6 +841,10 @@ def get_debt_market_snapshot(force_refresh: bool = False) -> dict:
             }
             with _cache_lock:
                 _market_cache = (time.monotonic(), body)
+            try:
+                _save_latest_market_snapshot(body)
+            except OSError as exc:
+                print(f"Could not persist latest market snapshot: {exc}")
             return body
         except Exception as exc:
             with _cache_lock:
@@ -850,6 +860,110 @@ def get_debt_market_snapshot(force_refresh: bool = False) -> dict:
             raise
 
 
+
+def _latest_market_cache_path() -> Path:
+    return MARKET_HISTORY_DIR / "latest-market.json.gz"
+
+
+def _save_latest_market_snapshot(snapshot: dict) -> None:
+    MARKET_HISTORY_DIR.mkdir(parents=True, exist_ok=True)
+    path = _latest_market_cache_path()
+    temporary = path.with_name(path.name + ".tmp")
+    with gzip.open(temporary, "wt", encoding="utf-8", compresslevel=1) as snapshot_file:
+        json.dump(snapshot, snapshot_file, ensure_ascii=False, separators=(",", ":"))
+    os.replace(temporary, path)
+
+
+def _load_latest_market_snapshot() -> dict | None:
+    global _market_latest_disk_loaded, _market_cache
+    with _market_latest_disk_load_lock:
+        if _market_latest_disk_loaded:
+            with _cache_lock:
+                return _market_cache[1] if _market_cache else None
+        _market_latest_disk_loaded = True
+        path = _latest_market_cache_path()
+        if not path.is_file():
+            return None
+        try:
+            with gzip.open(path, "rt", encoding="utf-8") as snapshot_file:
+                snapshot = json.load(snapshot_file)
+            if not isinstance(snapshot, dict) or not snapshot.get("success") or not isinstance(snapshot.get("data"), list):
+                return None
+            snapshot = dict(snapshot)
+            snapshot.update({"stale": True, "refreshing": True})
+            with _cache_lock:
+                if _market_cache is None:
+                    _market_cache = (time.monotonic() - MARKET_CACHE_SECONDS - 1, snapshot)
+                return _market_cache[1]
+        except (OSError, ValueError, gzip.BadGzipFile):
+            return None
+
+
+def _market_background_refresh_worker() -> None:
+    global _market_background_refresh_active
+    try:
+        _fetch_debt_market_snapshot(force_refresh=True)
+    except Exception as exc:
+        print(f"Background market refresh failed: {exc}")
+    finally:
+        with _market_background_refresh_lock:
+            _market_background_refresh_active = False
+
+
+def _schedule_market_background_refresh() -> None:
+    global _market_background_refresh_active
+    with _market_background_refresh_lock:
+        if _market_background_refresh_active:
+            return
+        _market_background_refresh_active = True
+    try:
+        threading.Thread(
+            target=_market_background_refresh_worker,
+            name="market-data-refresh",
+            daemon=True,
+        ).start()
+    except Exception:
+        with _market_background_refresh_lock:
+            _market_background_refresh_active = False
+        raise
+
+
+def get_debt_market_snapshot(force_refresh: bool = False) -> dict:
+    if force_refresh:
+        return _fetch_debt_market_snapshot(force_refresh=True)
+
+    with _cache_lock:
+        cached = _market_cache
+    if cached and time.monotonic() - cached[0] < MARKET_CACHE_SECONDS:
+        return cached[1]
+
+    if cached is None:
+        _load_latest_market_snapshot()
+        with _cache_lock:
+            cached = _market_cache
+
+    _schedule_market_background_refresh()
+    if cached:
+        response = dict(cached[1])
+        response.update({
+            "success": True,
+            "stale": True,
+            "refreshing": True,
+            "message": "آخرین تصویر بازار نمایش داده می‌شود و تازه‌سازی در پس‌زمینه ادامه دارد.",
+        })
+        return response
+    return {
+        "success": True,
+        "stale": True,
+        "refreshing": True,
+        "loading": True,
+        "count": 0,
+        "lastUpdated": None,
+        "data": [],
+        "message": "دریافت اولیهٔ فهرست بازار در پس‌زمینه در حال انجام است.",
+    }
+
+
 def _history_numeric(value):
     return value if isinstance(value, (int, float)) and not isinstance(value, bool) else None
 
@@ -862,7 +976,7 @@ def _history_summary(rows: list[dict]) -> dict:
     prices = [row.get("priceChangePercent") for row in rows]
     return {
         "instrumentCount": len(rows),
-        "tradedSymbols": sum(1 for row in rows if row.get("hasLiveTrade")),
+        "tradedSymbols": len(rows),
         "totalVolume": sum(max(0, row.get("volume") or 0) for row in rows),
         "totalTradeValue": sum(max(0, row.get("tradeValue") or 0) for row in rows),
         "gainers": sum(1 for value in prices if value is not None and value > 0),
@@ -871,19 +985,59 @@ def _history_summary(rows: list[dict]) -> dict:
     }
 
 
-def _compact_market_rows(snapshot: dict) -> list[dict]:
-    # Keep the complete normalized API records. The full-market table derives
-    # its visible values from these fields; dropping any here makes a historic
-    # view differ from the live one.
-    complete_rows = []
+def _jalali_day_key(value: date) -> str:
+    gy, gm, gd = value.year, value.month, value.day
+    month_offsets = [0, 31, 59, 90, 120, 151, 181, 212, 243, 273, 304, 334]
+    if gy > 1600:
+        jy = 979
+        gy -= 1600
+    else:
+        jy = 0
+        gy -= 621
+    gy2 = gy + 1 if gm > 2 else gy
+    days = (
+        365 * gy + (gy2 + 3) // 4 - (gy2 + 99) // 100
+        + (gy2 + 399) // 400 - 80 + gd + month_offsets[gm - 1]
+    )
+    jy += 33 * (days // 12053)
+    days %= 12053
+    jy += 4 * (days // 1461)
+    days %= 1461
+    if days > 365:
+        jy += (days - 1) // 365
+        days = (days - 1) % 365
+    if days < 186:
+        jm, jd = 1 + days // 31, 1 + days % 31
+    else:
+        jm, jd = 7 + (days - 186) // 30, 1 + (days - 186) % 30
+    return f"{jy:04d}{jm:02d}{jd:02d}"
+
+
+def _compact_market_rows(snapshot: dict, capture_date: date) -> list[dict]:
+    # Match the Full Market date and volume filter, then retain only its fields.
+    fields = (
+        "insCode", "symbol", "name", "category", "last", "close", "volume",
+        "tradeValue", "priceChangePercent", "tradeTime", "tradeDate",
+        "hasLiveTrade", "priceSource",
+    )
+    target_date = _jalali_day_key(capture_date)
+    compact_rows = []
     for row in snapshot.get("data", []):
         if not isinstance(row, dict) or not _history_row_key(row):
             continue
-        compact_row = dict(row)
-        compact_row.pop("timestamp", None)
-        compact_row.pop("value_m_toman", None)
-        complete_rows.append(compact_row)
-    return complete_rows
+        volume = _number(row.get("volume"))
+        if volume is None or volume <= 0:
+            continue
+        raw_date = str(row.get("tradeDate") or "")
+        row_date = "".join(str(unicodedata.digit(char)) if char.isdigit() else "" for char in raw_date)
+        if row_date != target_date:
+            continue
+        compact_rows.append({
+            field: row[field]
+            for field in fields
+            if field in row and row[field] is not None and row[field] != ""
+        })
+    return compact_rows
 
 def _compact_ifb_catalog(rows: list[dict], catalog_rows: list[dict]) -> list[dict]:
     # Keep only instruments needed by this image and fields used in archived
@@ -1112,7 +1266,7 @@ def _record_market_history_snapshot(snapshot: dict, captured_at: datetime | None
     current_minutes = now.hour * 60 + now.minute
     if now.date() < MARKET_HISTORY_START_DATE or current_minutes != _market_history_cutoff_minutes():
         return False
-    rows = _compact_market_rows(snapshot)
+    rows = _compact_market_rows(snapshot, now.date())
     if not rows:
         return False
     try:
@@ -1151,10 +1305,8 @@ def _record_market_history_snapshot(snapshot: dict, captured_at: datetime | None
                 "finalCapture": True,
             },
         }
-        # Keep prior records intact, and add only this scheduled closing image.
-        # New versions no longer create any intraday captures.
-        captures = archive.setdefault("captures", [])
-        captures.append(capture)
+        # Keep exactly one compact end-of-day image for this date.
+        captures = [capture]
         archive.update({
             "captures": captures,
             "status": "finalized",
@@ -1198,6 +1350,160 @@ def _finalize_market_history_day(day: date) -> None:
         _save_market_history_archive(archive)
 
 
+
+def _shareholder_archive_path(day_key: str) -> Path:
+    return MARKET_HISTORY_DIR / f"{day_key}.shareholders.json.gz"
+
+
+def _save_shareholder_archive(archive: dict) -> None:
+    MARKET_HISTORY_DIR.mkdir(parents=True, exist_ok=True)
+    path = _shareholder_archive_path(archive["date"])
+    temporary = path.with_name(path.name + ".tmp")
+    with gzip.open(temporary, "wt", encoding="utf-8", compresslevel=9) as archive_file:
+        json.dump(archive, archive_file, ensure_ascii=False, separators=(",", ":"))
+    os.replace(temporary, path)
+
+
+def _capture_shareholder_snapshot(day_key: str, scheduled_at: datetime, market_rows: list[dict]) -> dict:
+    # Store compact tuples; gzip efficiently compresses repeated names and keys.
+    targets = []
+    seen_codes = set()
+    for row in market_rows:
+        code = str(row.get("insCode") or "").strip()
+        if not re.fullmatch(r"\d{5,32}", code) or code in seen_codes:
+            continue
+        seen_codes.add(code)
+        targets.append((code, str(row.get("symbol") or "").strip(), str(row.get("name") or "").strip()))
+
+    instruments = []
+    failures = 0
+
+    def fetch_one(target):
+        code, symbol, name = target
+        payload = get_tsetmc_shareholders(code, force_refresh=True)
+        holders = [
+            [holder.get("name", ""), _number(holder.get("shares")), _number(holder.get("percent"))]
+            for holder in payload.get("data", [])
+            if isinstance(holder, dict) and holder.get("name")
+        ]
+        return [code, symbol, name, holders]
+
+    if targets:
+        with ThreadPoolExecutor(max_workers=12) as executor:
+            futures = {executor.submit(fetch_one, target): target for target in targets}
+            for future in as_completed(futures):
+                try:
+                    instruments.append(future.result())
+                except Exception:
+                    failures += 1
+    instruments.sort(key=lambda item: normalized_symbol(item[1]))
+
+    archive = {
+        "date": day_key,
+        "capturedAt": scheduled_at.isoformat(timespec="seconds"),
+        "completedAt": datetime.now(TEHRAN_TZ).isoformat(timespec="seconds"),
+        "status": "no_data" if not instruments else ("partial" if failures else "complete"),
+        "universeCount": len(targets),
+        "completedCount": len(instruments),
+        "failedCount": failures,
+        "instruments": instruments,
+    }
+    _save_shareholder_archive(archive)
+    return archive
+
+
+def get_shareholder_history_days() -> list[dict]:
+    if not MARKET_HISTORY_DIR.is_dir():
+        return []
+    days = []
+    for path in MARKET_HISTORY_DIR.glob("????-??-??.shareholders.json.gz"):
+        day_key = path.name[:10]
+        if re.fullmatch(r"\d{4}-\d{2}-\d{2}", day_key) and day_key >= MARKET_HISTORY_START_DATE.isoformat():
+            days.append({"date": day_key})
+    return sorted(days, key=lambda item: item["date"], reverse=True)
+
+
+def _load_shareholder_archive(path: Path) -> dict | None:
+    try:
+        with gzip.open(path, "rt", encoding="utf-8") as archive_file:
+            archive = json.load(archive_file)
+        return archive if isinstance(archive, dict) and isinstance(archive.get("instruments"), list) else None
+    except (OSError, ValueError, gzip.BadGzipFile):
+        return None
+
+
+def get_shareholder_history_day(day_key: str) -> dict | None:
+    if not re.fullmatch(r"\d{4}-\d{2}-\d{2}", day_key):
+        return None
+    try:
+        if date.fromisoformat(day_key) < MARKET_HISTORY_START_DATE:
+            return None
+    except ValueError:
+        return None
+
+    current = _load_shareholder_archive(_shareholder_archive_path(day_key))
+    if current is None:
+        return None
+
+    previous = None
+    earlier = [
+        path for path in MARKET_HISTORY_DIR.glob("????-??-??.shareholders.json.gz")
+        if path.name[:10] < day_key and path.name[:10] >= MARKET_HISTORY_START_DATE.isoformat()
+    ] if MARKET_HISTORY_DIR.is_dir() else []
+    for path in sorted(earlier, key=lambda item: item.name, reverse=True):
+        candidate = _load_shareholder_archive(path)
+        if candidate and candidate.get("instruments"):
+            previous = candidate
+            break
+    return {"current": current, "previous": previous}
+
+
+def _market_history_capture_worker(scheduled_at: datetime) -> None:
+    day_key = scheduled_at.date().isoformat()
+    try:
+        with _market_history_lock:
+            archive = _load_market_history_archive(day_key)
+        if archive and archive.get("status") in ("finalized", "no_data"):
+            return
+
+        snapshot = get_debt_market_snapshot(force_refresh=True)
+        stored = _record_market_history_snapshot(snapshot, scheduled_at, final_capture=True)
+        if stored:
+            try:
+                _capture_shareholder_snapshot(day_key, scheduled_at, snapshot.get("data", []))
+            except Exception as exc:
+                print(f"Could not capture shareholder history for {day_key}: {exc}")
+        _finalize_market_history_day(scheduled_at.date())
+    except Exception as exc:
+        print(f"Could not save end-of-day history for {day_key}: {exc}")
+        try:
+            _finalize_market_history_day(scheduled_at.date())
+        except Exception as finalize_exc:
+            print(f"Could not close market history for {day_key}: {finalize_exc}")
+    finally:
+        with _market_history_capture_lock:
+            _market_history_capture_days.discard(day_key)
+
+
+def _schedule_market_history_capture(scheduled_at: datetime) -> None:
+    day_key = scheduled_at.date().isoformat()
+    with _market_history_capture_lock:
+        if day_key in _market_history_capture_days:
+            return
+        _market_history_capture_days.add(day_key)
+    try:
+        threading.Thread(
+            target=_market_history_capture_worker,
+            args=(scheduled_at,),
+            name=f"market-history-{day_key}",
+            daemon=True,
+        ).start()
+    except Exception:
+        with _market_history_capture_lock:
+            _market_history_capture_days.discard(day_key)
+        raise
+
+
 def _market_history_collector() -> None:
     last_capture_day = None
     while True:
@@ -1219,11 +1525,9 @@ def _market_history_collector() -> None:
                     with _market_history_lock:
                         day_archive = _load_market_history_archive(now.date().isoformat())
                     if not day_archive or day_archive.get("status") not in ("finalized", "no_data"):
-                        final_snapshot = get_debt_market_snapshot(force_refresh=True)
-                        _record_market_history_snapshot(final_snapshot, now, final_capture=True)
-                        _finalize_market_history_day(now.date())
+                        _schedule_market_history_capture(now)
                 except Exception as exc:
-                    print(f"Could not finalize market history: {exc}")
+                    print(f"Could not schedule end-of-day history: {exc}")
             elif current_minutes > cutoff_minutes:
                 try:
                     # The configured minute was missed (for example during a
@@ -1272,7 +1576,10 @@ def get_market_history_day(day_key: str) -> dict | None:
         archive = _load_market_history_archive(day_key)
         if archive is None:
             return None
-        return json.loads(json.dumps(archive, ensure_ascii=False))
+        response = dict(archive)
+        captures = archive.get("captures", [])
+        response["captures"] = [captures[-1]] if captures else []
+        return response
 
 
 class FintelmpHandler(SimpleHTTPRequestHandler):
@@ -1644,6 +1951,14 @@ button:disabled{{opacity:.68;cursor:wait;box-shadow:none}}
                 return self.send_json(200, {"success": True, "days": get_market_history_days()})
             except Exception as exc:
                 return self.send_json(500, {"success": False, "message": str(exc) or "فهرست سابقهٔ بازار قابل خواندن نیست."})
+        if parsed.path == "/api/market-history/shareholders/days":
+            return self.send_json(200, {"success": True, "days": get_shareholder_history_days()})
+        if parsed.path == "/api/market-history/shareholders/day":
+            day_key = parse_qs(parsed.query).get("date", [""])[0].strip()
+            history = get_shareholder_history_day(day_key)
+            if history is None:
+                return self.send_json(404, {"success": False, "message": "برای این تاریخ سابقهٔ سهامداران ثبت نشده است."})
+            return self.send_json(200, {"success": True, **history})
         if parsed.path == "/api/market-history/day":
             day_key = parse_qs(parsed.query).get("date", [""])[0].strip()
             archive = get_market_history_day(day_key)
@@ -1699,6 +2014,7 @@ button:disabled{{opacity:.68;cursor:wait;box-shadow:none}}
 if __name__ == "__main__":
     history_collector = threading.Thread(target=_market_history_collector, name="market-history-collector", daemon=True)
     history_collector.start()
+    _schedule_market_background_refresh()
     server = ThreadingHTTPServer((HOST, PORT), FintelmpHandler)
     print(f"Fintelmp is running at http://{HOST}:{PORT}")
     print("Press Ctrl+C to stop the local server.")
