@@ -56,7 +56,7 @@ MAX_SYMBOLS = 20
 MARKET_CACHE_SECONDS = 30
 MARKET_QUOTE_CACHE_SECONDS = 180
 MARKET_ARAD_QUOTE_CACHE_SECONDS = 300
-MARKET_QUOTE_WORKERS = 24
+MARKET_QUOTE_WORKERS = 4
 DEBT_MARKET_PARAMS = {
     "market": 0,
     "industrialGroup": "",
@@ -664,8 +664,9 @@ def get_tsetmc_shareholders(ins_code: str, force_refresh: bool = False) -> dict:
         "count": len(data),
         "data": data,
     }
-    with _cache_lock:
-        _shareholder_cache[code] = (now, result)
+    if not force_refresh:
+        with _cache_lock:
+            _shareholder_cache[code] = (now, result)
     return result
 
 
@@ -1389,7 +1390,7 @@ def _capture_shareholder_snapshot(day_key: str, scheduled_at: datetime, market_r
         return [code, symbol, name, holders]
 
     if targets:
-        with ThreadPoolExecutor(max_workers=12) as executor:
+        with ThreadPoolExecutor(max_workers=2) as executor:
             futures = {executor.submit(fetch_one, target): target for target in targets}
             for future in as_completed(futures):
                 try:

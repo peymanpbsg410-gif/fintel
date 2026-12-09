@@ -8,7 +8,7 @@ ENV PYTHONDONTWRITEBYTECODE=1 \
     FINTELMP_ALLOW_WEB_SETUP=0 \
     FINTELMP_TRUST_PROXY=1
 WORKDIR /app
-COPY server.py bootstrap_admin.py index.html script.js style.css fintelmp-logo.svg market-symbols.svg ./
+COPY server.py bootstrap_admin.py index.html script.js shareholders.js style.css fintelmp-logo.svg market-symbols.svg ./
 RUN mkdir -p /data && chown -R 10001:10001 /app /data
 USER 10001:10001
 VOLUME ["/data"]
