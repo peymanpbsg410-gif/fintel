@@ -288,6 +288,7 @@ async function startShareholderCapture() {
     const payload = await response.json();
     if (!response.ok || !payload.success) throw new Error(payload.message || "دریافت فوری آغاز نشد.");
     const deadline = Date.now() + 12 * 60 * 1000;
+    let lastArchiveRevision = 0;
     const poll = async () => {
       shareholderCapturePollTimer = 0;
       try {
@@ -295,13 +296,22 @@ async function startShareholderCapture() {
         const statusPayload = await statusResponse.json();
         if (!statusResponse.ok || !statusPayload.success) throw new Error(statusPayload.message || "وضعیت دریافت قابل خواندن نیست.");
         const run = statusPayload.lastRun || {};
+        const archiveRevision = Number(run.archiveRevision || 0);
+        if (archiveRevision > lastArchiveRevision) {
+          lastArchiveRevision = archiveRevision;
+          shareholderPayloadCache.clear();
+          await loadShareholderHistoryDays();
+        }
         if (run.state === "running" && Date.now() < deadline) {
           if (status) status.textContent = run.message || "دریافت اطلاعات در حال انجام است؛ ممکن است چند دقیقه طول بکشد.";
           shareholderCapturePollTimer = setTimeout(poll, 2500);
           return;
         }
         if (run.state === "success" || run.state === "partial") {
-          await loadShareholderHistoryDays();
+          if (archiveRevision <= lastArchiveRevision) {
+            shareholderPayloadCache.clear();
+            await loadShareholderHistoryDays();
+          }
           if (status && run.state === "partial") status.textContent = (run.message || "تصویر ناقص ذخیره شد.") + " · " + faNum(run.completedCount || 0) + " از " + faNum(run.universeCount || 0) + " ورقه";
         } else if (status) {
           status.textContent = run.message || (Date.now() >= deadline ? "دریافت بیش از ۱۲ دقیقه طول کشید؛ وضعیت را از رویدادهای Liara بررسی کنید." : "دریافت تصویر پایان یافت، اما نتیجه‌ای ثبت نشد.");

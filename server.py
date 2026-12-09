@@ -1507,11 +1507,13 @@ def _fetch_shareholder_instrument_targets() -> list[dict]:
     return targets
 
 
-def _capture_shareholder_snapshot(scheduled_at: datetime) -> dict:
+def _capture_shareholder_snapshot(scheduled_at: datetime, manual: bool = False) -> dict:
     started_at = datetime.now(TEHRAN_TZ)
     targets = _fetch_shareholder_instrument_targets()
     instruments = []
     failures = 0
+    processed = 0
+    archive_revision = 0
 
     def fetch_one(target):
         payload = get_tsetmc_shareholders(target["insCode"], force_refresh=True)
@@ -1520,31 +1522,60 @@ def _capture_shareholder_snapshot(scheduled_at: datetime) -> dict:
                    if isinstance(holder, dict) and holder.get("name")]
         return [target["insCode"], target["symbol"], target["name"], holders]
 
-    with ThreadPoolExecutor(max_workers=2) as executor:
+    def make_archive(final: bool) -> dict:
+        ordered = sorted(instruments, key=lambda item: normalized_symbol(item[1]))
+        return {
+            "date": scheduled_at.date().isoformat(), "timeKey": scheduled_at.strftime("%H%M"),
+            "scheduledTime": scheduled_at.strftime("%H:%M"),
+            "capturedAt": started_at.isoformat(timespec="seconds"),
+            "completedAt": datetime.now(TEHRAN_TZ).isoformat(timespec="seconds") if final else None,
+            "timezone": "Asia/Tehran", "source": "TSETMC debt instrument shareholders",
+            "status": "complete" if final and not failures else "partial",
+            "inProgress": not final, "archiveRevision": archive_revision,
+            "universeCount": len(targets), "completedCount": len(ordered),
+            "processedCount": processed,
+            "instrumentWithHoldersCount": sum(1 for item in ordered if item[3]),
+            "holderCount": sum(len(item[3]) for item in ordered),
+            "failedCount": failures, "instruments": ordered,
+        }
+
+    _set_shareholder_history_status(
+        "running", startedAt=started_at.isoformat(timespec="seconds"),
+        scheduledTime=scheduled_at.strftime("%H:%M"), manual=manual,
+        completedCount=0, processedCount=0, universeCount=len(targets), archiveRevision=0,
+        message=f"\u0641\u0647\u0631\u0633\u062a {len(targets)} \u0648\u0631\u0642\u0647 \u062f\u0631\u06cc\u0627\u0641\u062a \u0634\u062f\u061b \u062f\u0631\u06cc\u0627\u0641\u062a \u0633\u0647\u0627\u0645\u062f\u0627\u0631\u0627\u0646 \u0622\u063a\u0627\u0632 \u0634\u062f.",
+    )
+    with ThreadPoolExecutor(max_workers=min(4, max(1, len(targets)))) as executor:
         futures = [executor.submit(fetch_one, target) for target in targets]
         for future in as_completed(futures):
+            processed += 1
             try:
                 instruments.append(future.result())
             except Exception:
                 failures += 1
+
+            checkpoint_due = bool(instruments) and (
+                archive_revision == 0 or processed % 3 == 0 or processed == len(targets)
+            )
+            if checkpoint_due:
+                archive_revision += 1
+                _save_shareholder_archive(make_archive(final=False))
+
+            _set_shareholder_history_status(
+                "running", startedAt=started_at.isoformat(timespec="seconds"),
+                scheduledTime=scheduled_at.strftime("%H:%M"), manual=manual,
+                completedCount=len(instruments), processedCount=processed,
+                universeCount=len(targets), failedCount=failures,
+                archiveRevision=archive_revision,
+                message=(f"\u062f\u0631\u06cc\u0627\u0641\u062a \u0633\u0647\u0627\u0645\u062f\u0627\u0631\u0627\u0646: {processed} \u0627\u0632 {len(targets)} \u0648\u0631\u0642\u0647 \u067e\u0631\u062f\u0627\u0632\u0634 \u0634\u062f\u061b "\n                         f"\u062f\u0627\u062f\u0647\u0654 {len(instruments)} \u0648\u0631\u0642\u0647 \u0622\u0645\u0627\u062f\u0647\u0654 \u0646\u0645\u0627\u06cc\u0634 \u0627\u0633\u062a."),
+            )
+
     if not instruments:
-        raise QuoteError("دریافت سهامداران هیچ‌یک از اوراق در این نوبت موفق نشد.")
-    instruments.sort(key=lambda item: normalized_symbol(item[1]))
-    archive = {
-        "date": scheduled_at.date().isoformat(), "timeKey": scheduled_at.strftime("%H%M"),
-        "scheduledTime": scheduled_at.strftime("%H:%M"),
-        "capturedAt": started_at.isoformat(timespec="seconds"),
-        "completedAt": datetime.now(TEHRAN_TZ).isoformat(timespec="seconds"),
-        "timezone": "Asia/Tehran", "source": "TSETMC debt instrument shareholders",
-        "status": "partial" if failures else "complete",
-        "universeCount": len(targets), "completedCount": len(instruments),
-        "instrumentWithHoldersCount": sum(1 for item in instruments if item[3]),
-        "holderCount": sum(len(item[3]) for item in instruments),
-        "failedCount": failures, "instruments": instruments,
-    }
+        raise QuoteError("\u062f\u0631\u06cc\u0627\u0641\u062a \u0633\u0647\u0627\u0645\u062f\u0627\u0631\u0627\u0646 \u0647\u06cc\u0686\u200c\u06cc\u06a9 \u0627\u0632 \u0627\u0648\u0631\u0627\u0642 \u062f\u0631 \u0627\u06cc\u0646 \u0646\u0648\u0628\u062a \u0645\u0648\u0641\u0642 \u0646\u0634\u062f.")
+    archive_revision += 1
+    archive = make_archive(final=True)
     _save_shareholder_archive(archive)
     return archive
-
 
 def _load_shareholder_archive(path: Path) -> dict | None:
     try:
@@ -1664,7 +1695,7 @@ def get_shareholder_history_day(day_key: str) -> dict | None:
 def _shareholder_history_capture_worker(scheduled_at: datetime, manual: bool = False) -> None:
     slot_id = scheduled_at.strftime("%Y-%m-%d.%H%M")
     try:
-        archive = _capture_shareholder_snapshot(scheduled_at)
+        archive = _capture_shareholder_snapshot(scheduled_at, manual=manual)
         state = "partial" if archive["status"] == "partial" else "success"
         _set_shareholder_history_status(
             state,
@@ -1695,8 +1726,10 @@ def _shareholder_history_capture_worker(scheduled_at: datetime, manual: bool = F
 def _schedule_shareholder_history_capture(scheduled_at: datetime, manual: bool = False) -> bool:
     slot_id = scheduled_at.strftime("%Y-%m-%d.%H%M")
     path = _shareholder_archive_path(scheduled_at.date().isoformat(), scheduled_at.strftime("%H%M"))
+    existing_archive = _load_shareholder_archive(path) if manual else None
     with _shareholder_history_capture_lock:
-        if slot_id in _shareholder_history_capture_slots or _shareholder_history_capture_slots or (manual and path.exists()):
+        already_complete = bool(existing_archive and existing_archive.get("status") == "complete" and not existing_archive.get("inProgress"))
+        if slot_id in _shareholder_history_capture_slots or _shareholder_history_capture_slots or (manual and already_complete):
             return False
         _shareholder_history_capture_slots.add(slot_id)
         _shareholder_history_last_attempt[slot_id] = time.monotonic()
@@ -1732,7 +1765,8 @@ def _shareholder_history_collector() -> None:
                     continue
                 slot_id = scheduled.strftime("%Y-%m-%d.%H%M")
                 path = _shareholder_archive_path(scheduled.date().isoformat(), scheduled.strftime("%H%M"))
-                if _load_shareholder_archive(path):
+                archive = _load_shareholder_archive(path)
+                if archive and not archive.get("inProgress"):
                     continue
                 with _shareholder_history_capture_lock:
                     if slot_id in _shareholder_history_capture_slots:

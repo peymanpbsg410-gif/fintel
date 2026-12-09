@@ -1208,7 +1208,7 @@ body.sidebar-collapsed .sidebar-toggle{right:18px}
 /* Keep the close control in the full navigation and expose the opener above the compact icon rail. */
 .sidebar-toggle{right:18px;visibility:hidden;opacity:0;pointer-events:none}
 body.sidebar-collapsed .sidebar-toggle{right:18px;visibility:visible;opacity:1;pointer-events:auto}
-body.sidebar-compact .sidebar-toggle{top:calc(50% - 205px);right:32px;width:44px;min-height:44px;padding:0;border-radius:14px}
+body.sidebar-compact .sidebar-toggle{top:calc(50% - 249px);right:32px;width:44px;min-height:44px;padding:0;border-radius:14px}
 body.sidebar-compact .sidebar-toggle span{display:none}
 .sidebar-topbar{display:flex;align-items:center;justify-content:space-between;gap:10px;margin:0 2px 4px;padding:3px 4px 11px;border-bottom:1px solid rgba(120,104,65,.16);color:#4b3c19}
 .sidebar-topbar>span{font-size:13px;font-weight:850;letter-spacing:.1px}
