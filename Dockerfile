@@ -13,5 +13,5 @@ RUN mkdir -p /data && chown -R 10001:10001 /app /data
 USER 10001:10001
 VOLUME ["/data"]
 EXPOSE 5000
-HEALTHCHECK --interval=30s --timeout=5s --start-period=20s --retries=3 CMD python -c "import urllib.request; urllib.request.urlopen('http://127.0.0.1:5000/', timeout=4).read(1)"
+HEALTHCHECK --interval=30s --timeout=5s --start-period=20s --retries=3 CMD python -c "import urllib.request; urllib.request.urlopen('http://127.0.0.1:5000/healthz', timeout=4).read(1)"
 CMD ["python", "server.py"]

@@ -1464,12 +1464,18 @@ def _market_history_capture_worker(scheduled_at: datetime) -> None:
     try:
         with _market_history_lock:
             archive = _load_market_history_archive(day_key)
-        if archive and archive.get("status") in ("finalized", "no_data"):
+        shareholder_archive = _load_shareholder_archive(_shareholder_archive_path(day_key))
+        if archive and archive.get("status") in ("finalized", "no_data") and shareholder_archive is not None:
             return
 
         snapshot = get_debt_market_snapshot(force_refresh=True)
-        stored = _record_market_history_snapshot(snapshot, scheduled_at, final_capture=True)
-        if stored:
+        try:
+            _record_market_history_snapshot(snapshot, scheduled_at, final_capture=True)
+        except Exception as exc:
+            print(f"Could not save market history for {day_key}: {exc}")
+        # Shareholder history covers the full debt-market universe. It must not
+        # depend on market-history filters or market-archive writes succeeding.
+        if snapshot.get("success") and snapshot.get("data"):
             try:
                 _capture_shareholder_snapshot(day_key, scheduled_at, snapshot.get("data", []))
             except Exception as exc:
@@ -1525,7 +1531,9 @@ def _market_history_collector() -> None:
                 try:
                     with _market_history_lock:
                         day_archive = _load_market_history_archive(now.date().isoformat())
-                    if not day_archive or day_archive.get("status") not in ("finalized", "no_data"):
+                    shareholder_archive = _load_shareholder_archive(_shareholder_archive_path(now.date().isoformat()))
+                    market_finished = day_archive and day_archive.get("status") in ("finalized", "no_data")
+                    if not market_finished or shareholder_archive is None:
                         _schedule_market_history_capture(now)
                 except Exception as exc:
                     print(f"Could not schedule end-of-day history: {exc}")
@@ -1927,6 +1935,8 @@ button:disabled{{opacity:.68;cursor:wait;box-shadow:none}}
 
     def do_GET(self):
         parsed = urlsplit(self.path)
+        if parsed.path == "/healthz":
+            return self.send_json(200, {"success": True, "status": "ok"})
         current_user = self.authenticated_user()
         if parsed.path == "/api/auth/users":
             if not current_user:
