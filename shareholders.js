@@ -15,16 +15,58 @@ function shareholderHolder(item) {
   if (Array.isArray(item)) return {name:String(item[0] || ""), shares:shareholderNumber(item[1]), percent:shareholderNumber(item[2])};
   return {name:String(item && item.name || ""), shares:shareholderNumber(item && item.shares), percent:shareholderNumber(item && item.percent)};
 }
+function shareholderNormalizeIsin(value) {
+  return String(value || "").normalize("NFKC").replace(/[^a-z0-9]/gi, "").toUpperCase();
+}
 function shareholderInstrument(item) {
-  if (!Array.isArray(item)) return item || {};
-  return {insCode:String(item[0] || ""), symbol:String(item[1] || ""), name:String(item[2] || ""), holders:(Array.isArray(item[3]) ? item[3] : []).map(shareholderHolder)};
+  if (Array.isArray(item)) {
+    const hasIsin = item.length >= 5;
+    const holders = item[hasIsin ? 4 : 3];
+    return {
+      insCode:String(item[0] || ""),
+      symbol:String(item[1] || ""),
+      name:String(item[2] || ""),
+      isin:hasIsin ? String(item[3] || "") : "",
+      holders:(Array.isArray(holders) ? holders : []).map(shareholderHolder)
+    };
+  }
+  const row = item || {};
+  return {
+    ...row,
+    insCode:String(row.insCode || ""),
+    symbol:String(row.symbol || ""),
+    name:String(row.name || ""),
+    isin:String(row.isin || row.cIsin || ""),
+    holders:(Array.isArray(row.holders) ? row.holders : []).map(shareholderHolder)
+  };
+}
+function shareholderInstrumentKey(instrument) {
+  return shareholderNormalizeIsin(instrument && instrument.isin) || String(instrument && instrument.insCode || "");
 }
 function shareholderMap(snapshot) {
   const rows = snapshot && Array.isArray(snapshot.instruments) ? snapshot.instruments : [];
-  return new Map(rows.map(item => {
+  const result = new Map();
+  for (const item of rows) {
     const instrument = shareholderInstrument(item);
-    return [instrument.insCode, instrument];
-  }));
+    const key = shareholderInstrumentKey(instrument);
+    if (!key) continue;
+    const previous = result.get(key);
+    if (!previous || instrument.holders.length > previous.holders.length) result.set(key, instrument);
+  }
+  return result;
+}
+function alignShareholderPreviousMap(currentMap, previousMap) {
+  const aligned = new Map();
+  for (const previous of previousMap.values()) {
+    let current = previous.isin ? currentMap.get(shareholderInstrumentKey(previous)) : null;
+    if (!current && previous.insCode) {
+      current = [...currentMap.values()].find(item => item.insCode === previous.insCode) || null;
+    }
+    const key = current ? shareholderInstrumentKey(current) : shareholderInstrumentKey(previous);
+    const existing = aligned.get(key);
+    if (!existing || previous.holders.length > existing.holders.length) aligned.set(key, previous);
+  }
+  return aligned;
 }
 function shareholderSafe(value) {
   return escapeHtml(String(value == null ? "" : value));
@@ -129,7 +171,7 @@ async function loadShareholderSnapshot(dayKey, timeLabel) {
     const note = current.status === "partial" ? " · دریافت بخشی از نمادها ناموفق بود" : "";
     const capturedHolderCount = current.holderCount != null ? current.holderCount :
       (current.instruments || []).reduce((total, item) => total + (Array.isArray(item) ?
-        (Array.isArray(item[3]) ? item[3].length : 0) : ((item && item.holders) || []).length), 0);
+        (Array.isArray(item[4]) ? item[4].length : (Array.isArray(item[3]) ? item[3].length : 0)) : ((item && item.holders) || []).length), 0);
     if (status) status.textContent = faNum(current.completedCount || 0) + " از " +
       faNum(current.universeCount || 0) + " ورقه در تصویر " +
       (current.scheduledTime || timeLabel) + " · " + faNum(capturedHolderCount) + " سهامدار" +
@@ -142,16 +184,26 @@ async function loadShareholderSnapshot(dayKey, timeLabel) {
 function renderShareholderBondOptions() {
   const select = document.getElementById("shareholderBondSelect");
   if (!select) return;
-  const rows = shareholderPayload && shareholderPayload.current && Array.isArray(shareholderPayload.current.instruments)
-    ? shareholderPayload.current.instruments.map(shareholderInstrument) : [];
+  const search = document.getElementById("shareholderBondSearch");
+  const rows = shareholderPayload && shareholderPayload.current
+    ? [...shareholderMap(shareholderPayload.current).values()] : [];
+  rows.sort((a, b) => normalizedKey(a.symbol || a.name).localeCompare(normalizedKey(b.symbol || b.name)));
+  const rawQuery = String(search && search.value || "").trim();
+  const symbolQuery = normalizedKey(rawQuery);
+  const isinQuery = shareholderNormalizeIsin(rawQuery);
+  const filtered = rawQuery ? rows.filter(row =>
+    normalizedKey((row.symbol || "") + " " + (row.name || "")).includes(symbolQuery) ||
+    (!!isinQuery && shareholderNormalizeIsin(row.isin).includes(isinQuery))
+  ) : rows;
   const selected = select.value;
-  select.innerHTML = rows.length
-    ? rows.map(row => '<option value="' + shareholderSafe(row.insCode) + '">' +
+  select.innerHTML = filtered.length
+    ? filtered.map(row => '<option value="' + shareholderSafe(shareholderInstrumentKey(row)) + '">' +
       shareholderSafe(row.symbol || row.name || row.insCode) +
       (row.name && row.name !== row.symbol ? " · " + shareholderSafe(row.name) : "") + "</option>").join("")
-    : '<option value="">نمادی در این تصویر نیست</option>';
-  select.disabled = !rows.length;
-  select.value = rows.some(row => row.insCode === selected) ? selected : (rows.length ? rows[0].insCode : "");
+    : '<option value="">' + (rawQuery ? "ورقه‌ای با این نماد یا ISIN پیدا نشد" : "نمادی در این تصویر نیست") + "</option>";
+  select.disabled = !filtered.length;
+  select.value = filtered.some(row => shareholderInstrumentKey(row) === selected)
+    ? selected : (filtered.length ? shareholderInstrumentKey(filtered[0]) : "");
 }
 function shareholderState(now, before, hasPrevious, completeComparison) {
   if (!hasPrevious) return "نیاز به تصویر قبلی";
@@ -179,18 +231,18 @@ function renderShareholderAnalysis() {
   const current = shareholderPayload.current;
   const previous = shareholderPayload.previous;
   const currentMap = shareholderMap(current);
-  const previousMap = shareholderMap(previous);
+  const previousMap = alignShareholderPreviousMap(currentMap, shareholderMap(previous));
   const completeComparison = !!previous && current.status !== "partial" && previous.status !== "partial";
   const previousLabel = shareholderSnapshotLabel(previous);
   if (bondCompare) bondCompare.textContent = shareholderSnapshotLabel(current) + " در برابر " + previousLabel;
   if (holderCompare) holderCompare.textContent = shareholderSnapshotLabel(current) + " در برابر " + previousLabel;
 
   const select = document.getElementById("shareholderBondSelect");
-  const bond = currentMap.get(select && select.value) || currentMap.values().next().value;
+  const bond = select && select.value ? currentMap.get(select.value) : null;
   if (!bond) {
-    target.innerHTML = '<div class="market-history-empty">برای این نوبت فهرست ورقه‌ای ثبت نشده است.</div>';
+    target.innerHTML = '<div class="market-history-empty">برای جست‌وجوی فعلی ورقه‌ای پیدا نشد یا فهرست این نوبت خالی است.</div>';
   } else {
-    const beforeBond = previousMap.get(bond.insCode);
+    const beforeBond = previousMap.get(shareholderInstrumentKey(bond));
     const beforeMap = new Map((beforeBond ? beforeBond.holders : []).map(holder => [normalizedKey(holder.name), holder]));
     const nowMap = new Map(bond.holders.map(holder => [normalizedKey(holder.name), holder]));
     const names = new Set([...beforeMap.keys(), ...nowMap.keys()]);
@@ -342,6 +394,10 @@ document.getElementById("shareholderHistoryDate")?.addEventListener("change", ev
 document.getElementById("shareholderHistoryTime")?.addEventListener("change", event =>
   loadShareholderSnapshot(shareholderSelectedDate, event.target.value));
 document.getElementById("shareholderBondSelect")?.addEventListener("change", renderShareholderAnalysis);
+document.getElementById("shareholderBondSearch")?.addEventListener("input", () => {
+  renderShareholderBondOptions();
+  renderShareholderAnalysis();
+});
 let shareholderSearchTimer = 0;
 document.getElementById("shareholderSearch")?.addEventListener("input", () => {
   clearTimeout(shareholderSearchTimer);

@@ -86,6 +86,8 @@ _quote_cache: dict[str, tuple[float, dict]] = {}
 _market_quote_cache: dict[str, tuple[float, dict]] = {}
 _shareholder_cache: dict[str, tuple[float, dict]] = {}
 SHAREHOLDER_CACHE_SECONDS = 900
+_shareholder_isin_cache: dict[str, tuple[float, str]] = {}
+SHAREHOLDER_ISIN_CACHE_SECONDS = 24 * 60 * 60
 _market_refresh_lock = threading.Lock()
 _market_cache: tuple[float, dict] | None = None
 _market_latest_disk_load_lock = threading.Lock()
@@ -1461,8 +1463,42 @@ def _save_shareholder_archive(archive: dict) -> None:
     os.replace(temporary, path)
 
 
+def _normalize_shareholder_isin(value: object) -> str:
+    normalized = unicodedata.normalize("NFKC", str(value or "")).strip().upper()
+    compact = re.sub(r"[^A-Z0-9]", "", normalized)
+    return compact if len(compact) == 12 else ""
+
+
+def _get_instrument_isin(ins_code: str, known_isin: str = "") -> str:
+    code = str(ins_code or "").strip()
+    normalized_known = _normalize_shareholder_isin(known_isin)
+    if normalized_known:
+        with _cache_lock:
+            _shareholder_isin_cache[code] = (time.monotonic(), normalized_known)
+        return normalized_known
+    if not re.fullmatch(r"\d{5,32}", code):
+        return ""
+
+    now = time.monotonic()
+    with _cache_lock:
+        cached = _shareholder_isin_cache.get(code)
+        if cached and now - cached[0] < SHAREHOLDER_ISIN_CACHE_SECONDS:
+            return cached[1]
+
+    try:
+        payload = fetch_json(f"{TSETMC_API}/Instrument/GetInstrumentInfo/{quote(code, safe='')}")
+    except Exception:
+        return ""
+    info = payload.get("instrumentInfo") if isinstance(payload, dict) else None
+    info = info if isinstance(info, dict) else {}
+    isin = _normalize_shareholder_isin(info.get("cIsin") or info.get("isin") or info.get("ISIN"))
+    with _cache_lock:
+        _shareholder_isin_cache[code] = (now, isin)
+    return isin
+
+
 def _fetch_shareholder_instrument_targets() -> list[dict]:
-    """Fetch only the debt universe; do not depend on the market-history pipeline."""
+    """Fetch the active debt universe and deduplicate instruments by exact ISIN."""
     query = urlencode(DEBT_MARKET_PARAMS, doseq=True)
     watch_url = f"{TSETMC_API}/ClosingPrice/GetMarketWatch?{query}"
     map_url = f"{TSETMC_API}/ClosingPrice/GetMarketMap?{urlencode(DEBT_MARKET_MAP_PARAMS)}"
@@ -1493,17 +1529,50 @@ def _fetch_shareholder_instrument_targets() -> list[dict]:
             by_code[code].update(row)
         else:
             by_code[code] = dict(row)
+
     targets = []
     for code, row in by_code.items():
         watch_row = row.get("_watchRow") if isinstance(row.get("_watchRow"), dict) else {}
         symbol = str(row.get("lVal18AFC") or row.get("lva") or row.get("symbol") or
                      watch_row.get("lva") or watch_row.get("lVal18AFC") or "").strip()
-        if symbol:
-            name = row.get("lVal30") or row.get("lvc") or watch_row.get("lvc") or symbol
-            targets.append({"insCode": code, "symbol": symbol, "name": str(name).strip()})
-    targets.sort(key=lambda item: normalized_symbol(item["symbol"]))
+        if not symbol:
+            continue
+        name = row.get("lVal30") or row.get("lvc") or watch_row.get("lvc") or symbol
+        targets.append({
+            "insCode": code,
+            "symbol": symbol,
+            "name": str(name).strip(),
+            "isin": row.get("cIsin") or watch_row.get("cIsin") or "",
+            "_volume": max(
+                _number(row.get("qTotTran5J")) or 0,
+                _number(watch_row.get("qTotTran5J")) or 0,
+            ),
+        })
     if not targets:
         raise QuoteError("فهرست نمادهای اوراق بدهی از TSETMC دریافت نشد.")
+
+    def resolve_isin(target):
+        target["isin"] = _get_instrument_isin(target["insCode"], target.get("isin", ""))
+
+    with ThreadPoolExecutor(max_workers=min(8, len(targets))) as executor:
+        list(executor.map(resolve_isin, targets))
+
+    def display_priority(target):
+        symbol = normalized_symbol(target["symbol"])
+        return (_number(target.get("_volume")) or 0, -len(symbol), symbol)
+
+    unique_targets = {}
+    for target in targets:
+        isin = target["isin"]
+        identity = "isin:" + isin if isin else "insCode:" + target["insCode"]
+        existing = unique_targets.get(identity)
+        if existing is None or display_priority(target) > display_priority(existing):
+            unique_targets[identity] = target
+
+    targets = list(unique_targets.values())
+    for target in targets:
+        target.pop("_volume", None)
+    targets.sort(key=lambda item: normalized_symbol(item["symbol"]))
     return targets
 
 
@@ -1520,7 +1589,7 @@ def _capture_shareholder_snapshot(scheduled_at: datetime, manual: bool = False) 
         holders = [[holder.get("name", ""), _number(holder.get("shares")), _number(holder.get("percent"))]
                    for holder in payload.get("data", [])
                    if isinstance(holder, dict) and holder.get("name")]
-        return [target["insCode"], target["symbol"], target["name"], holders]
+        return [target["insCode"], target["symbol"], target["name"], target.get("isin", ""), holders]
 
     def make_archive(final: bool) -> dict:
         ordered = sorted(instruments, key=lambda item: normalized_symbol(item[1]))
@@ -1534,8 +1603,8 @@ def _capture_shareholder_snapshot(scheduled_at: datetime, manual: bool = False) 
             "inProgress": not final, "archiveRevision": archive_revision,
             "universeCount": len(targets), "completedCount": len(ordered),
             "processedCount": processed,
-            "instrumentWithHoldersCount": sum(1 for item in ordered if item[3]),
-            "holderCount": sum(len(item[3]) for item in ordered),
+            "instrumentWithHoldersCount": sum(1 for item in ordered if len(item) > 4 and item[4]),
+            "holderCount": sum(len(item[4]) if len(item) > 4 else 0 for item in ordered),
             "failedCount": failures, "instruments": ordered,
         }
 
