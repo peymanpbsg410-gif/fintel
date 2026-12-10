@@ -1585,6 +1585,19 @@ def _shareholder_archive_path(day_key: str, time_key: str) -> Path:
     return SHAREHOLDER_HISTORY_DIR / f"{day_key}.{time_key}.json.gz"
 
 
+def _shareholder_archive_meta_path(path: Path) -> Path:
+    return path.with_name(path.name[:-8] + ".meta.json")
+
+
+def _load_shareholder_archive_meta(path: Path) -> dict:
+    try:
+        with _shareholder_archive_meta_path(path).open("r", encoding="utf-8") as meta_file:
+            meta = json.load(meta_file)
+        return meta if isinstance(meta, dict) else {}
+    except (OSError, ValueError):
+        return {}
+
+
 def _shareholder_time_key(value: str) -> str | None:
     normalized = str(value or "").strip().replace(":", "")
     return normalized if re.fullmatch(r"(?:[01]\d|2[0-3])[0-5]\d", normalized) else None
@@ -1597,6 +1610,14 @@ def _save_shareholder_archive(archive: dict) -> None:
     with gzip.open(temporary, "wt", encoding="utf-8", compresslevel=9) as archive_file:
         json.dump(archive, archive_file, ensure_ascii=False, separators=(",", ":"))
     os.replace(temporary, path)
+    meta_path = _shareholder_archive_meta_path(path)
+    meta_temporary = meta_path.with_name(meta_path.name + ".tmp")
+    meta = {key: archive.get(key) for key in (
+        "status", "inProgress", "archiveRevision", "completedCount", "processedCount",
+        "universeCount", "failedCount", "scheduledTime", "capturedAt", "completedAt",
+    )}
+    meta_temporary.write_text(json.dumps(meta, ensure_ascii=False, separators=(",", ":")), encoding="utf-8")
+    os.replace(meta_temporary, meta_path)
 
 
 def _normalize_shareholder_isin(value: object) -> str:
@@ -1818,9 +1839,14 @@ def _shareholder_archive_entries() -> list[dict]:
                 continue
             day_key, time_key = match.groups()
             label = f"{time_key[:2]}:{time_key[2:]}"
+            meta = _load_shareholder_archive_meta(path)
             found[(day_key, time_key)] = {
                 "date": day_key, "time": label, "timeKey": time_key,
                 "archive": None, "path": path, "legacy": False,
+                **{key: meta[key] for key in (
+                    "status", "inProgress", "archiveRevision", "completedCount", "processedCount",
+                    "universeCount", "failedCount",
+                ) if key in meta},
             }
     if MARKET_HISTORY_DIR.is_dir():
         for path in MARKET_HISTORY_DIR.glob("????-??-??.shareholders.json.gz"):
@@ -1836,6 +1862,9 @@ def _shareholder_archive_entries() -> list[dict]:
             found.setdefault((day_key, time_key), {
                 "date": day_key, "time": f"{time_key[:2]}:{time_key[2:]}",
                 "timeKey": time_key, "archive": archive, "path": path, "legacy": True,
+                "status": archive.get("status", "complete"),
+                "completedCount": archive.get("completedCount", len(archive.get("instruments", []))),
+                "universeCount": archive.get("universeCount", len(archive.get("instruments", []))),
             })
     entries = list(found.values())
     entries.sort(key=lambda item: _shareholder_archive_datetime(
@@ -1849,10 +1878,16 @@ def get_shareholder_history_days() -> list[dict]:
     for entry in _shareholder_archive_entries():
         archive = entry.get("archive") or {}
         slot = {"time": entry["time"]}
-        if archive:
-            slot["status"] = archive.get("status", "complete")
-            slot["completedCount"] = archive.get("completedCount", len(archive.get("instruments", [])))
-            slot["universeCount"] = archive.get("universeCount", len(archive.get("instruments", [])))
+        status = entry.get("status") or archive.get("status")
+        if status:
+            slot["status"] = status
+        completed_count = entry.get("completedCount", archive.get("completedCount"))
+        universe_count = entry.get("universeCount", archive.get("universeCount"))
+        if completed_count is not None:
+            slot["completedCount"] = completed_count
+        if universe_count is not None:
+            slot["universeCount"] = universe_count
+        if entry.get("legacy"):
             slot["legacy"] = True
         grouped.setdefault(entry["date"], []).append(slot)
     return [{"date": day, "slots": sorted(slots, key=lambda item: item["time"])}

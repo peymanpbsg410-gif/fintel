@@ -79,7 +79,8 @@ function shareholderAnalysisData(payload) {
       holdersByName.set(key, record);
     }
     for (const [key, holders] of holdersByName) {
-      const record = {key, row:nowBond || oldBond, now:holders.now || null, before:holders.before || null};
+      const record = {key, row:nowBond || oldBond, now:holders.now || null, before:holders.before || null,
+        name:(holders.now || holders.before).name};
       if (!portfolioByName.has(key)) portfolioByName.set(key, []);
       portfolioByName.get(key).push(record);
     }
@@ -157,7 +158,10 @@ function renderShareholderTimeOptions() {
   const day = shareholderDay();
   if (!select) return;
   const slots = day && Array.isArray(day.slots) ? day.slots : [];
-  const chosen = slots.find(slot => slot.time === shareholderSelectedTime) || slots[slots.length - 1];
+  const selectedSlot = slots.find(slot => slot.time === shareholderSelectedTime);
+  const latestCompleteSlot = [...slots].reverse().find(slot => slot.status !== "partial");
+  const chosen = (selectedSlot && selectedSlot.status !== "partial" ? selectedSlot : null) ||
+    latestCompleteSlot || selectedSlot || slots[slots.length - 1];
   select.innerHTML = slots.length
     ? slots.map(slot => '<option value="' + shareholderSafe(slot.time) + '">' + shareholderSafe(slot.time) +
       (slot.status === "partial" ? " · ناقص" : "") + "</option>").join("")
@@ -198,8 +202,10 @@ async function loadShareholderHistoryDays() {
     const payload = await response.json();
     if (!response.ok || !payload.success) throw new Error(payload.message || "فهرست تاریخ‌ها دریافت نشد.");
     shareholderDates = Array.isArray(payload.days) ? payload.days : [];
-    if (!shareholderDates.some(day => day.date === shareholderSelectedDate))
-      shareholderSelectedDate = shareholderDates.length ? shareholderDates[0].date : "";
+    if (!shareholderDates.some(day => day.date === shareholderSelectedDate)) {
+      const completeDay = shareholderDates.find(day => (day.slots || []).some(slot => slot.status !== "partial"));
+      shareholderSelectedDate = completeDay ? completeDay.date : (shareholderDates.length ? shareholderDates[0].date : "");
+    }
     if (dateSelect) {
       dateSelect.innerHTML = shareholderDates.length
         ? shareholderDates.map(day => '<option value="' + shareholderSafe(day.date) + '">' +
@@ -374,6 +380,7 @@ function renderShareholderAnalysis() {
     const label = delta == null ? "—" : (delta > 0 ? "+" : "") + formatMarketNumber(delta);
     return "<tr><td><b>" + shareholderSafe(item.row.symbol || item.row.name) + "</b><small>" +
       shareholderSafe(item.row.name) + "</small></td><td>" +
+      "<b>" + shareholderSafe(item.name) + "</b></td><td>" +
       (item.now ? formatMarketNumber(item.now.shares) : "—") + "</td><td>" +
       (item.now && item.now.percent != null ? marketHistoryPercent(item.now.percent) : "—") +
       "</td><td>" + (item.before ? formatMarketNumber(item.before.shares) : "—") + "</td><td>" +
@@ -390,10 +397,12 @@ function renderShareholderAnalysis() {
     ? '<div class="shareholder-table-caption"><b>نتایج «' + shareholderSafe(rawQuery) + '» · ' + faNum(currentCount) + " ورقه در سبد فعلی</b><span>" +
       portfolioSummary + " · بررسی " + faNum(currentMap.size) +
       ' ورقهٔ ثبت‌شده</span></div><div class="table-scroll shareholder-table-scroll">' +
-      '<table class="market-history-table shareholder-table"><thead><tr><th>ورقه</th><th>تعداد فعلی</th>' +
+      '<table class="market-history-table shareholder-table"><thead><tr><th>ورقه</th><th>نام سهامدار</th><th>تعداد فعلی</th>' +
       "<th>درصد فعلی</th><th>تعداد قبلی</th><th>درصد قبلی</th><th>تغییر تعداد</th><th>وضعیت</th></tr></thead><tbody>" +
       body + "</tbody></table></div>"
-    : '<div class="market-history-empty">سهامداری با این نام در تصویر انتخاب‌شده پیدا نشد.</div>';
+    : '<div class="market-history-empty">' + (current.status === "partial"
+      ? 'تصویر انتخاب‌شده ناقص است؛ این نام در داده‌های دریافت‌شده پیدا نشد. یک نوبت کامل‌تر را انتخاب کنید یا دریافت فوری را اجرا کنید.'
+      : 'سهامداری با این نام در تصویر انتخاب‌شده پیدا نشد.') + '</div>';
 }
 function setShareholderMode(mode) {
   shareholderMode = mode === "holder" ? "holder" : "bond";
