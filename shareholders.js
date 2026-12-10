@@ -4,6 +4,7 @@ let shareholderSelectedDate = "";
 let shareholderSelectedTime = "";
 let shareholderPayload = null;
 let shareholderPayloadCache = new Map();
+let shareholderAnalysisCache = null;
 let shareholderMode = "bond";
 let shareholderCapturePollTimer = 0;
 
@@ -55,6 +56,38 @@ function shareholderMap(snapshot) {
   }
   return result;
 }
+function shareholderAnalysisData(payload) {
+  if (shareholderAnalysisCache && shareholderAnalysisCache.payload === payload)
+    return shareholderAnalysisCache.data;
+  const currentMap = shareholderMap(payload && payload.current);
+  const previousMap = alignShareholderPreviousMap(currentMap, shareholderMap(payload && payload.previous));
+  const codes = new Set([...currentMap.keys(), ...previousMap.keys()]);
+  const portfolioByName = new Map();
+  for (const code of codes) {
+    const nowBond = currentMap.get(code) || null;
+    const oldBond = previousMap.get(code) || null;
+    const holdersByName = new Map();
+    for (const holder of (oldBond && oldBond.holders) || []) {
+      const key = shareholderNormalizeName(holder.name);
+      if (key && !holdersByName.has(key)) holdersByName.set(key, {before:holder});
+    }
+    for (const holder of (nowBond && nowBond.holders) || []) {
+      const key = shareholderNormalizeName(holder.name);
+      if (!key) continue;
+      const record = holdersByName.get(key) || {};
+      record.now = holder;
+      holdersByName.set(key, record);
+    }
+    for (const [key, holders] of holdersByName) {
+      const record = {key, row:nowBond || oldBond, now:holders.now || null, before:holders.before || null};
+      if (!portfolioByName.has(key)) portfolioByName.set(key, []);
+      portfolioByName.get(key).push(record);
+    }
+  }
+  const data = {currentMap, previousMap, portfolioByName};
+  shareholderAnalysisCache = {payload, data};
+  return data;
+}
 function alignShareholderPreviousMap(currentMap, previousMap) {
   const aligned = new Map();
   for (const previous of previousMap.values()) {
@@ -82,6 +115,13 @@ function shareholderNormalizeName(value) {
 }
 function shareholderEditDistanceAtMostOne(left, right) {
   if (left === right) return true;
+  if (left.length === right.length) {
+    for (let index = 0; index < left.length - 1; index++) {
+      if (left.slice(0, index) === right.slice(0, index) && left[index] !== right[index] &&
+          left[index] === right[index + 1] && left[index + 1] === right[index] &&
+          left.slice(index + 2) === right.slice(index + 2)) return true;
+    }
+  }
   if (Math.abs(left.length - right.length) > 1 || Math.min(left.length, right.length) < 3) return false;
   let i = 0, j = 0, edits = 0;
   while (i < left.length && j < right.length) {
@@ -199,6 +239,7 @@ async function loadShareholderSnapshot(dayKey, timeLabel) {
       while (shareholderPayloadCache.size > 12) shareholderPayloadCache.delete(shareholderPayloadCache.keys().next().value);
     }
     shareholderPayload = payload;
+    shareholderAnalysisCache = null;
     renderShareholderBondOptions();
     const current = payload.current || {};
     const note = current.status === "partial" ? " · دریافت بخشی از نمادها ناموفق بود" : "";
@@ -263,8 +304,9 @@ function renderShareholderAnalysis() {
   }
   const current = shareholderPayload.current;
   const previous = shareholderPayload.previous;
-  const currentMap = shareholderMap(current);
-  const previousMap = alignShareholderPreviousMap(currentMap, shareholderMap(previous));
+  const analysis = shareholderAnalysisData(shareholderPayload);
+  const currentMap = analysis.currentMap;
+  const previousMap = analysis.previousMap;
   const completeComparison = !!previous && current.status !== "partial" && previous.status !== "partial";
   const previousLabel = shareholderSnapshotLabel(previous);
   if (bondCompare) bondCompare.textContent = shareholderSnapshotLabel(current) + " در برابر " + previousLabel;
@@ -310,17 +352,20 @@ function renderShareholderAnalysis() {
     reverse.innerHTML = '<div class="market-history-empty">نام سهامدار را جست‌وجو کنید تا اوراق موجود در سبد او نمایش داده شود.</div>';
     return;
   }
-  const matches = [];
-  const codes = new Set([...currentMap.keys(), ...previousMap.keys()]);
-  for (const code of codes) {
-    const nowBond = currentMap.get(code);
-    const oldBond = previousMap.get(code);
-    const now = nowBond && nowBond.holders.find(item => shareholderNameMatches(item.name, query));
-    const before = (oldBond && oldBond.holders || []).find(item =>
-      now ? shareholderNormalizeName(item.name) === shareholderNormalizeName(now.name) : shareholderNameMatches(item.name, query));
-    if (!now && !before) continue;
-    matches.push({row:nowBond || oldBond, now:now || null, before:before || null});
+  const byInstrument = new Map();
+  for (const [name, records] of analysis.portfolioByName) {
+    if (!shareholderNameMatches(name, query)) continue;
+    for (const record of records) {
+      const key = shareholderInstrumentKey(record.row);
+      if (!key) continue;
+      const existing = byInstrument.get(key);
+      const percent = (record.now || record.before || {}).percent || 0;
+      const existingPercent = existing ? ((existing.now || existing.before || {}).percent || 0) : -1;
+      if (!existing || (!!record.now && !existing.now) || (!!record.now === !!existing.now && percent > existingPercent))
+        byInstrument.set(key, record);
+    }
   }
+  const matches = [...byInstrument.values()];
   matches.sort((a,b) => ((b.now || b.before).percent || 0) - ((a.now || a.before).percent || 0));
   const body = matches.map(item => {
     const delta = item.now && item.before && item.now.shares != null && item.before.shares != null
