@@ -71,6 +71,39 @@ function alignShareholderPreviousMap(currentMap, previousMap) {
 function shareholderSafe(value) {
   return escapeHtml(String(value == null ? "" : value));
 }
+function shareholderNormalizeName(value) {
+  return String(value || "").normalize("NFKC")
+    .replace(/[يى]/g, "ی").replace(/ك/g, "ک").replace(/[أإآ]/g, "ا")
+    .replace(/ة/g, "ه").replace(/[ؤ]/g, "و").replace(/[ئ]/g, "ی")
+    .replace(/[\u064B-\u065F\u0670ـ]/g, "")
+    .replace(/[\u200c\u200f\u202a-\u202e]/g, " ")
+    .toLocaleLowerCase("fa-IR").replace(/[^\p{L}\p{N}]+/gu, " ").trim()
+    .replace(/\s+/g, " ");
+}
+function shareholderEditDistanceAtMostOne(left, right) {
+  if (left === right) return true;
+  if (Math.abs(left.length - right.length) > 1 || Math.min(left.length, right.length) < 3) return false;
+  let i = 0, j = 0, edits = 0;
+  while (i < left.length && j < right.length) {
+    if (left[i] === right[j]) { i++; j++; continue; }
+    if (++edits > 1) return false;
+    if (left.length > right.length) i++;
+    else if (right.length > left.length) j++;
+    else { i++; j++; }
+  }
+  if (i < left.length || j < right.length) edits++;
+  return edits <= 1;
+}
+function shareholderNameMatches(name, query) {
+  const normalizedName = shareholderNormalizeName(name);
+  const normalizedQuery = shareholderNormalizeName(query);
+  if (!normalizedName || !normalizedQuery) return false;
+  if (normalizedName.replace(/\s/g, "").includes(normalizedQuery.replace(/\s/g, ""))) return true;
+  const queryTokens = normalizedQuery.split(" ").filter(Boolean);
+  const nameTokens = normalizedName.split(" ").filter(Boolean);
+  return queryTokens.every(queryToken => nameTokens.some(nameToken =>
+    nameToken.includes(queryToken) || shareholderEditDistanceAtMostOne(queryToken, nameToken)));
+}
 function shareholderDay() {
   return shareholderDates.find(day => day.date === shareholderSelectedDate) || null;
 }
@@ -243,8 +276,8 @@ function renderShareholderAnalysis() {
     target.innerHTML = '<div class="market-history-empty">برای جست‌وجوی فعلی ورقه‌ای پیدا نشد یا فهرست این نوبت خالی است.</div>';
   } else {
     const beforeBond = previousMap.get(shareholderInstrumentKey(bond));
-    const beforeMap = new Map((beforeBond ? beforeBond.holders : []).map(holder => [normalizedKey(holder.name), holder]));
-    const nowMap = new Map(bond.holders.map(holder => [normalizedKey(holder.name), holder]));
+    const beforeMap = new Map((beforeBond ? beforeBond.holders : []).map(holder => [shareholderNormalizeName(holder.name), holder]));
+    const nowMap = new Map(bond.holders.map(holder => [shareholderNormalizeName(holder.name), holder]));
     const names = new Set([...beforeMap.keys(), ...nowMap.keys()]);
     const rows = [...names].map(key => ({now:nowMap.get(key) || null, before:beforeMap.get(key) || null}))
       .sort((a,b) => ((b.now && b.now.percent) || 0) - ((a.now && a.now.percent) || 0));
@@ -271,7 +304,8 @@ function renderShareholderAnalysis() {
       '<p class="market-history-footnote">برای نمایش تغییرات، دست‌کم دو نوبت تصویر سهامداران لازم است.</p>');
   }
 
-  const query = normalizedKey((document.getElementById("shareholderSearch") || {}).value || "");
+  const rawQuery = String((document.getElementById("shareholderSearch") || {}).value || "").trim();
+  const query = shareholderNormalizeName(rawQuery);
   if (!query) {
     reverse.innerHTML = '<div class="market-history-empty">نام سهامدار را جست‌وجو کنید تا اوراق موجود در سبد او نمایش داده شود.</div>';
     return;
@@ -281,9 +315,9 @@ function renderShareholderAnalysis() {
   for (const code of codes) {
     const nowBond = currentMap.get(code);
     const oldBond = previousMap.get(code);
-    const now = nowBond && nowBond.holders.find(item => normalizedKey(item.name).includes(query));
+    const now = nowBond && nowBond.holders.find(item => shareholderNameMatches(item.name, query));
     const before = (oldBond && oldBond.holders || []).find(item =>
-      now ? normalizedKey(item.name) === normalizedKey(now.name) : normalizedKey(item.name).includes(query));
+      now ? shareholderNormalizeName(item.name) === shareholderNormalizeName(now.name) : shareholderNameMatches(item.name, query));
     if (!now && !before) continue;
     matches.push({row:nowBond || oldBond, now:now || null, before:before || null});
   }
@@ -308,8 +342,8 @@ function renderShareholderAnalysis() {
     ? faNum(exitedCount) + " خروج از تصویر قبلی"
     : "ورود و خروج با تصویر کامل قابل‌تأیید است";
   reverse.innerHTML = matches.length
-    ? '<div class="shareholder-table-caption"><b>' + faNum(currentCount) + " ورقه در سبد فعلی</b><span>" +
-      portfolioSummary + " · جست‌وجو در " + faNum(currentMap.size) +
+    ? '<div class="shareholder-table-caption"><b>نتایج «' + shareholderSafe(rawQuery) + '» · ' + faNum(currentCount) + " ورقه در سبد فعلی</b><span>" +
+      portfolioSummary + " · بررسی " + faNum(currentMap.size) +
       ' ورقهٔ ثبت‌شده</span></div><div class="table-scroll shareholder-table-scroll">' +
       '<table class="market-history-table shareholder-table"><thead><tr><th>ورقه</th><th>تعداد فعلی</th>' +
       "<th>درصد فعلی</th><th>تعداد قبلی</th><th>درصد قبلی</th><th>تغییر تعداد</th><th>وضعیت</th></tr></thead><tbody>" +
