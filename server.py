@@ -13,9 +13,11 @@ import hmac
 import os
 import re
 import secrets
+import sqlite3
 import threading
 import time
 import unicodedata
+from contextlib import contextmanager
 from concurrent.futures import ThreadPoolExecutor, as_completed
 from datetime import date, datetime, timedelta, timezone
 from http.cookies import SimpleCookie
@@ -58,7 +60,7 @@ REQUEST_TIMEOUT_SECONDS = 9
 INSTRUMENT_CACHE_SECONDS = 24 * 60 * 60
 QUOTE_CACHE_SECONDS = 8
 MAX_SYMBOLS = 20
-MARKET_CACHE_SECONDS = 30
+MARKET_CACHE_SECONDS = 60
 MARKET_QUOTE_CACHE_SECONDS = 180
 MARKET_ARAD_QUOTE_CACHE_SECONDS = 300
 MARKET_QUOTE_WORKERS = 4
@@ -88,6 +90,7 @@ _shareholder_cache: dict[str, tuple[float, dict]] = {}
 SHAREHOLDER_CACHE_SECONDS = 900
 _shareholder_isin_cache: dict[str, tuple[float, str]] = {}
 SHAREHOLDER_ISIN_CACHE_SECONDS = 24 * 60 * 60
+REFERENCE_DB_PATH = Path(os.environ.get("FINTELMP_REFERENCE_DB", str(_history_base_dir / "reference.sqlite3")))
 _market_refresh_lock = threading.Lock()
 _market_cache: tuple[float, dict] | None = None
 _market_latest_disk_load_lock = threading.Lock()
@@ -632,6 +635,133 @@ def _number(value: object) -> float | int | None:
         return None
 
 
+_reference_init_lock = threading.Lock()
+_reference_initialized = False
+
+
+@contextmanager
+def _reference_db():
+    global _reference_initialized
+    if not _reference_initialized:
+        with _reference_init_lock:
+            if not _reference_initialized:
+                REFERENCE_DB_PATH.parent.mkdir(parents=True, exist_ok=True)
+                initial = sqlite3.connect(str(REFERENCE_DB_PATH), timeout=15)
+                try:
+                    initial.execute("PRAGMA journal_mode=WAL")
+                    initial.execute("""CREATE TABLE IF NOT EXISTS instruments (
+                        ins_code TEXT PRIMARY KEY, isin TEXT, symbol TEXT NOT NULL, name TEXT,
+                        category TEXT, static_json TEXT NOT NULL DEFAULT '{}', active INTEGER NOT NULL DEFAULT 1,
+                        updated_at TEXT NOT NULL)""")
+                    initial.execute("CREATE UNIQUE INDEX IF NOT EXISTS instruments_isin_unique ON instruments(isin) WHERE isin IS NOT NULL AND isin <> ''")
+                    initial.commit()
+                finally:
+                    initial.close()
+                _reference_initialized = True
+    connection = sqlite3.connect(str(REFERENCE_DB_PATH), timeout=15)
+    connection.row_factory = sqlite3.Row
+    try:
+        yield connection
+        connection.commit()
+    except Exception:
+        connection.rollback()
+        raise
+    finally:
+        connection.close()
+
+
+def _get_reference_map(include_inactive: bool = False) -> dict[str, dict]:
+    with _reference_db() as connection:
+        query = "SELECT * FROM instruments" + ("" if include_inactive else " WHERE active=1")
+        rows = connection.execute(query).fetchall()
+    result = {}
+    for row in rows:
+        try:
+            static = json.loads(row["static_json"] or "{}")
+        except ValueError:
+            static = {}
+        result[row["ins_code"]] = {"insCode": row["ins_code"], "isin": row["isin"],
+            "symbol": row["symbol"], "name": row["name"], "category": row["category"], **static}
+    return result
+
+
+def get_reference_instrument(ins_code: str) -> dict | None:
+    with _reference_db() as connection:
+        row = connection.execute("SELECT * FROM instruments WHERE ins_code=? AND active=1", (str(ins_code),)).fetchone()
+    if not row:
+        return None
+    try:
+        static = json.loads(row["static_json"] or "{}")
+    except ValueError:
+        static = {}
+    return {"insCode": row["ins_code"], "isin": row["isin"], "symbol": row["symbol"],
+            "name": row["name"], "category": row["category"], **static}
+
+
+def _refresh_reference_data() -> dict:
+    targets = _fetch_shareholder_instrument_targets()
+    try:
+        catalog = get_ifb_catalog(force_refresh=True)
+    except Exception as exc:
+        print(f"Could not refresh IFB static details: {exc}")
+        with _ifb_cache_lock:
+            catalog = _ifb_catalog_cache[1] if _ifb_catalog_cache else {"data": []}
+    catalog_by_symbol = {normalized_symbol(row.get("symbol")): row for row in catalog.get("data", [])}
+    try:
+        makers = get_ifb_market_makers()
+    except Exception:
+        makers = {}
+    now = datetime.now(TEHRAN_TZ).isoformat(timespec="seconds")
+    records = []
+    def make_record(target):
+        symbol = target["symbol"]
+        detail = dict(catalog_by_symbol.get(normalized_symbol(symbol), {}))
+        detail["marketMaker"] = makers.get(normalized_symbol(symbol))
+        if detail.get("ifbId"):
+            try:
+                detail.update(get_ifb_instrument_details(symbol))
+            except Exception:
+                pass
+        return (target["insCode"], target.get("isin") or None, symbol, target.get("name"),
+                target.get("category") or "اوراق بدهی", json.dumps(detail, ensure_ascii=False, separators=(",", ":")), now)
+    with ThreadPoolExecutor(max_workers=6) as executor:
+        records = list(executor.map(make_record, targets))
+    with _reference_db() as connection:
+        connection.executemany("DELETE FROM instruments WHERE isin=? AND ins_code<>?",
+                               [(record[1], record[0]) for record in records if record[1]])
+        connection.execute("UPDATE instruments SET active=0")
+        connection.executemany("""INSERT INTO instruments
+            (ins_code,isin,symbol,name,category,static_json,active,updated_at) VALUES (?,?,?,?,?,?,1,?)
+            ON CONFLICT(ins_code) DO UPDATE SET isin=excluded.isin,symbol=excluded.symbol,
+            name=excluded.name,category=excluded.category,static_json=excluded.static_json,
+            active=1,updated_at=excluded.updated_at""", records)
+    return {"count": len(records), "updatedAt": now}
+
+
+def _reference_data_collector() -> None:
+    last_run_day = None
+    try:
+        with _reference_db() as connection:
+            saved_at = connection.execute("SELECT MAX(updated_at) FROM instruments").fetchone()[0]
+        if saved_at and datetime.fromisoformat(saved_at).date() == datetime.now(TEHRAN_TZ).date():
+            last_run_day = datetime.now(TEHRAN_TZ).date()
+    except Exception:
+        pass
+    while True:
+        now = datetime.now(TEHRAN_TZ)
+        should_run = (now.hour, now.minute) >= (6, 0)
+        if should_run and last_run_day != now.date():
+            try:
+                result = _refresh_reference_data()
+                last_run_day = now.date()
+                print(f"Daily reference data refreshed: {result['count']} instruments")
+            except Exception as exc:
+                print(f"Daily reference data refresh failed: {exc}")
+                time.sleep(300)
+                continue
+        time.sleep(20)
+
+
 def get_tsetmc_shareholders(ins_code: str, force_refresh: bool = False) -> dict:
     code = str(ins_code or "").translate(
         str.maketrans("۰۱۲۳۴۵۶۷۸۹٠١٢٣٤٥٦٧٨٩", "01234567890123456789")
@@ -780,6 +910,7 @@ def _fetch_debt_market_snapshot(force_refresh: bool = False) -> dict:
                         if quote_data:
                             fallback_quotes[ins_code] = quote_data
 
+            references = _get_reference_map()
             now_utc = datetime.now(timezone.utc).isoformat(timespec="seconds")
             data: list[dict] = []
             type_labels = {208: "صکوک", 306: "اوراق بدهی", 706: "اوراق دولتی"}
@@ -831,7 +962,7 @@ def _fetch_debt_market_snapshot(force_refresh: bool = False) -> dict:
                     trade_date = fallback.get("trade_date")
                     trade_time = fallback.get("trade_time")
                 y_value = _number(row.get("yVal")) or _number(watch_row.get("yVal")) or 0
-                data.append({
+                market_item = {
                     "insCode": ins_code,
                     "symbol": symbol,
                     "name": str(row.get("lVal30") or row.get("lvc") or watch_row.get("lvc") or "").strip(),
@@ -847,7 +978,15 @@ def _fetch_debt_market_snapshot(force_refresh: bool = False) -> dict:
                     "hasLiveTrade": has_marketwatch_trade,
                     "priceSource": "marketwatch" if has_marketwatch_trade and live_last and live_last > 0 else "closingPriceInfo",
                     "timestamp": now_utc,
-                })
+                }
+                reference = references.get(ins_code, {})
+                market_item["isin"] = reference.get("isin") or _normalize_shareholder_isin(row.get("cIsin") or watch_row.get("cIsin")) or None
+                for field in ("ytm", "ytmDate", "ifbPrice", "maturityDate", "firstCouponDate", "couponInterval",
+                              "couponIntervalMonths", "issuer", "couponRate", "faceValue", "couponPayments",
+                              "instrumentType", "marketMaker", "ifbId", "ifbUrl"):
+                    if reference.get(field) not in (None, ""):
+                        market_item[field] = reference[field]
+                data.append(market_item)
             body = {
                 "success": True,
                 "stale": False,
@@ -1031,14 +1170,14 @@ def _jalali_day_key(value: date) -> str:
 
 
 def _compact_market_rows(snapshot: dict, capture_date: date) -> list[dict]:
-    # Match the Full Market date and volume filter, then retain only its fields.
+    # Archive only mutable trading values; identity and instrument details live in SQLite.
     fields = (
-        "insCode", "symbol", "name", "category", "last", "close", "volume",
-        "tradeValue", "priceChangePercent", "tradeTime", "tradeDate",
-        "hasLiveTrade", "priceSource",
+        "insCode", "isin", "last", "close", "volume", "tradeValue",
+        "priceChangePercent", "tradeTime", "tradeDate", "hasLiveTrade",
     )
     target_date = _jalali_day_key(capture_date)
     compact_rows = []
+    references = _get_reference_map()
     for row in snapshot.get("data", []):
         if not isinstance(row, dict) or not _history_row_key(row):
             continue
@@ -1049,11 +1188,16 @@ def _compact_market_rows(snapshot: dict, capture_date: date) -> list[dict]:
         row_date = "".join(str(unicodedata.digit(char)) if char.isdigit() else "" for char in raw_date)
         if row_date != target_date:
             continue
-        compact_rows.append({
+        record = {
             field: row[field]
             for field in fields
             if field in row and row[field] is not None and row[field] != ""
-        })
+        }
+        if not record.get("isin"):
+            reference = references.get(str(record.get("insCode") or ""))
+            if reference:
+                record["isin"] = reference.get("isin")
+        compact_rows.append(record)
     return compact_rows
 
 def _compact_ifb_catalog(rows: list[dict], catalog_rows: list[dict]) -> list[dict]:
@@ -1286,14 +1430,6 @@ def _record_market_history_snapshot(snapshot: dict, captured_at: datetime | None
     rows = _compact_market_rows(snapshot, now.date())
     if not rows:
         return False
-    try:
-        ifb_catalog = get_ifb_catalog()
-        ifb_rows = ifb_catalog.get("data", []) if ifb_catalog.get("success") else []
-    except Exception as exc:
-        print(f"Could not capture IFB market catalog for history: {exc}")
-        with _ifb_cache_lock:
-            cached_ifb = _ifb_catalog_cache[1] if _ifb_catalog_cache else {}
-        ifb_rows = cached_ifb.get("data", []) if isinstance(cached_ifb, dict) else []
     day_key = now.date().isoformat()
     captured_at_text = now.isoformat(timespec="seconds")
     with _market_history_lock:
@@ -1313,7 +1449,7 @@ def _record_market_history_snapshot(snapshot: dict, captured_at: datetime | None
             "capturedAt": captured_at_text,
             "summary": _history_summary(rows),
             "rows": rows,
-            "ifbCatalog": _compact_ifb_catalog(rows, ifb_rows),
+            "ifbCatalog": [],
             "snapshot": {
                 "count": snapshot.get("count", len(rows)),
                 "lastUpdated": snapshot.get("lastUpdated"),
@@ -1512,7 +1648,10 @@ def _fetch_shareholder_instrument_targets() -> list[dict]:
             map_rows = []
     by_code: dict[str, dict] = {}
     for row in watch_rows:
-        if _number(row.get("yVal")) not in DEBT_MARKET_TYPES:
+        row_type = _number(row.get("yVal"))
+        section = str(row.get("lSecVal") or row.get("lSecVal18") or row.get("lSecVal30") or "").casefold()
+        is_fund = row_type == 18 or "صندوق" in section or "etf" in section
+        if row_type not in DEBT_MARKET_TYPES and not is_fund:
             continue
         code = str(row.get("insCode") or "").strip()
         if re.fullmatch(r"\d{5,32}", code):
@@ -1522,7 +1661,9 @@ def _fetch_shareholder_instrument_targets() -> list[dict]:
         if not re.fullmatch(r"\d{5,32}", code):
             continue
         row_type = _number(row.get("yVal"))
-        if row_type is not None and row_type not in DEBT_MARKET_TYPES:
+        section = str(row.get("lSecVal") or row.get("lSecVal18") or row.get("lSecVal30") or "").casefold()
+        is_fund = row_type == 18 or "صندوق" in section or "etf" in section
+        if row_type is not None and row_type not in DEBT_MARKET_TYPES and not is_fund:
             continue
         if code in by_code:
             by_code[code]["_watchRow"] = by_code[code].copy()
@@ -1542,6 +1683,7 @@ def _fetch_shareholder_instrument_targets() -> list[dict]:
             "insCode": code,
             "symbol": symbol,
             "name": str(name).strip(),
+            "category": "صندوق قابل معامله" if (_number(row.get("yVal")) == 18 or "صندوق" in str(row.get("lSecVal") or "")) else "اوراق بدهی",
             "isin": row.get("cIsin") or watch_row.get("cIsin") or "",
             "_volume": max(
                 _number(row.get("qTotTran5J")) or 0,
@@ -1961,7 +2103,25 @@ def get_market_history_day(day_key: str) -> dict | None:
             return None
         response = dict(archive)
         captures = archive.get("captures", [])
-        response["captures"] = [captures[-1]] if captures else []
+        if captures:
+            latest = dict(captures[-1])
+            hydrated, catalog = [], []
+            references = _get_reference_map(include_inactive=True)
+            references_by_isin = {item.get("isin"): item for item in references.values() if item.get("isin")}
+            for row in latest.get("rows", []):
+                reference = references.get(str(row.get("insCode") or "")) or references_by_isin.get(row.get("isin")) or {}
+                merged = {**reference, **row}
+                if not merged.get("symbol"):
+                    merged["symbol"] = reference.get("symbol") or merged.get("isin") or merged.get("insCode")
+                hydrated.append(merged)
+                static = {key: value for key, value in reference.items() if key not in {"insCode", "isin", "name", "category"} and value not in (None, "")}
+                if static:
+                    catalog.append({"symbol": merged["symbol"], **static})
+            latest["rows"] = hydrated
+            latest["ifbCatalog"] = catalog
+            response["captures"] = [latest]
+        else:
+            response["captures"] = []
         return response
 
 
@@ -2391,6 +2551,14 @@ button:disabled{{opacity:.68;cursor:wait;box-shadow:none}}
                 return self.send_json(502, {"success": False, "message": str(exc)})
             except Exception as exc:
                 return self.send_json(502, {"success": False, "message": str(exc) or "دریافت سهامداران از TSETMC ناموفق بود."})
+        if parsed.path == "/api/instrument/details":
+            ins_code = parse_qs(parsed.query).get("insCode", [""])[0].strip()
+            if not ins_code:
+                return self.send_json(400, {"success": False, "message": "شناسهٔ نماد ارسال نشده است."})
+            detail = get_reference_instrument(ins_code)
+            if not detail:
+                return self.send_json(404, {"success": False, "message": "اطلاعات ثابت نماد هنوز در پایگاه داده ثبت نشده است."})
+            return self.send_json(200, {"success": True, **detail})
         if parsed.path == "/api/ifb/market-data":
             try:
                 force_refresh = parse_qs(parsed.query).get("refresh", [""])[0] == "1"
@@ -2428,6 +2596,10 @@ button:disabled{{opacity:.68;cursor:wait;box-shadow:none}}
 
 
 if __name__ == "__main__":
+    with _reference_db():
+        pass
+    reference_collector = threading.Thread(target=_reference_data_collector, name="reference-data-collector", daemon=True)
+    reference_collector.start()
     history_collector = threading.Thread(target=_market_history_collector, name="market-history-collector", daemon=True)
     history_collector.start()
     shareholder_history_collector = threading.Thread(target=_shareholder_history_collector, name="shareholder-history-collector", daemon=True)

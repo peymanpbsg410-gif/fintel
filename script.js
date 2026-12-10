@@ -15,7 +15,7 @@ let currentBond=bonds[0].s, filterCat="all", charts={},liveUpdateTime=null,liveR
 let marketHistoryDays=[],selectedMarketHistoryDate="",marketHistoryLoadActive=false,marketArchiveViewData=null,marketArchiveIfbRows=[],marketArchiveIfbMap=new Map(),marketHistorySettings={backupTime:"21:00"},liveMarketStale=false,liveRetryTimer=0;
 const marketHistoryArchiveCache=new Map();
 let selectedBondDetailCache=new Map(),selectedBondHolderCache=new Map();
-const LIVE_REFRESH_MS=30000;
+const LIVE_REFRESH_MS=60000;
 const MARKET_TABLE_PAGE_SIZE = 100;
 let marketTablePage = 0, marketSearchTimer = 0;
 let relativeScoreRowsCache = null, relativeScoreScopeCache = null, relativeScoreIfbCache = null;
@@ -1203,7 +1203,7 @@ async function openDebtMarketDetails(insCode) {
   if(historical)return;
   const infoTask = (async () => {
     try {
-      const response = await fetch("/api/ifb/instrument?symbol=" + encodeURIComponent(symbol), { cache: "no-store" });
+      const response = await fetch("/api/instrument/details?insCode=" + encodeURIComponent(rowInsCode), { cache: "no-store" });
       const detail = await response.json();
       if (response.ok && detail && detail.success) currentInfo = { ...marketInfo, ...detail };
     } catch (error) {
