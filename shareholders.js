@@ -7,6 +7,8 @@ let shareholderPayloadCache = new Map();
 let shareholderAnalysisCache = null;
 let shareholderMode = "bond";
 let shareholderCapturePollTimer = 0;
+let visibleShareholderSuggestions = [];
+let shareholderSuggestionActiveIndex = -1;
 
 function shareholderNumber(value) {
   const number = Number(value);
@@ -85,7 +87,17 @@ function shareholderAnalysisData(payload) {
       portfolioByName.get(key).push(record);
     }
   }
-  const data = {currentMap, previousMap, portfolioByName};
+  const holderNames = [...portfolioByName].map(([key, records]) => {
+    const representative = records.find(record => record.now) || records[0] || {};
+    return {
+      key,
+      name:representative.name || key,
+      compact:key.replace(/\s/g, ""),
+      tokens:key.split(/\s+/).filter(Boolean),
+      bondCount:records.filter(record => record.now).length
+    };
+  });
+  const data = {currentMap, previousMap, portfolioByName, holderNames};
   shareholderAnalysisCache = {payload, data};
   return data;
 }
@@ -106,12 +118,8 @@ function shareholderSafe(value) {
   return escapeHtml(String(value == null ? "" : value));
 }
 function shareholderNormalizeName(value) {
-  return String(value || "").normalize("NFKC")
-    .replace(/[يى]/g, "ی").replace(/ك/g, "ک").replace(/[أإآ]/g, "ا")
-    .replace(/ة/g, "ه").replace(/[ؤ]/g, "و").replace(/[ئ]/g, "ی")
-    .replace(/[\u064B-\u065F\u0670ـ]/g, "")
-    .replace(/[\u200c\u200f\u202a-\u202e]/g, " ")
-    .toLocaleLowerCase("fa-IR").replace(/[^\p{L}\p{N}]+/gu, " ").trim()
+  return normalizeArabicPersianText(value)
+    .replace(/[^\p{L}\p{N}]+/gu, " ").trim()
     .replace(/\s+/g, " ");
 }
 function shareholderEditDistanceAtMostOne(left, right) {
@@ -144,6 +152,86 @@ function shareholderNameMatches(name, query) {
   const nameTokens = normalizedName.split(" ").filter(Boolean);
   return queryTokens.every(queryToken => nameTokens.some(nameToken =>
     nameToken.includes(queryToken) || shareholderEditDistanceAtMostOne(queryToken, nameToken)));
+}
+function hideShareholderSuggestions() {
+  const input = document.getElementById("shareholderSearch");
+  const list = document.getElementById("shareholderSearchSuggestions");
+  if (list) {
+    list.hidden = true;
+    list.replaceChildren();
+  }
+  if (input) {
+    input.setAttribute("aria-expanded", "false");
+    input.removeAttribute("aria-activedescendant");
+  }
+  visibleShareholderSuggestions = [];
+  shareholderSuggestionActiveIndex = -1;
+}
+function shareholderSuggestionRank(entry, query, compactQuery, queryTokens) {
+  if (entry.key === query) return 0;
+  if (entry.key.startsWith(query)) return 1;
+  if (compactQuery.length >= 2 && entry.compact.startsWith(compactQuery)) return 2;
+  if (queryTokens.length > 1 && queryTokens.every(token =>
+    entry.tokens.some(nameToken => nameToken.startsWith(token)))) return 3;
+  if (compactQuery.length >= 3 && entry.compact.includes(compactQuery)) return 4;
+  if (queryTokens.length > 1 && queryTokens.every(token =>
+    entry.tokens.some(nameToken => nameToken.includes(token) ||
+      (token.length >= 4 && shareholderEditDistanceAtMostOne(token, nameToken))))) return 5;
+  return -1;
+}
+function renderShareholderSuggestions(analysisData) {
+  const input = document.getElementById("shareholderSearch");
+  const list = document.getElementById("shareholderSearchSuggestions");
+  if (!input || !list || shareholderMode !== "holder") return hideShareholderSuggestions();
+  const query = shareholderNormalizeName(input.value);
+  const analysis = analysisData || (shareholderAnalysisCache && shareholderAnalysisCache.data);
+  if (query.length < 2 || !analysis || !analysis.holderNames.length) return hideShareholderSuggestions();
+  const compactQuery = query.replace(/\s/g, "");
+  const queryTokens = query.split(/\s+/).filter(Boolean);
+  const ranked = [];
+  for (const entry of analysis.holderNames) {
+    const rank = shareholderSuggestionRank(entry, query, compactQuery, queryTokens);
+    if (rank < 0) continue;
+    const candidate = {entry, rank};
+    const insertAt = ranked.findIndex(item => item.rank > rank);
+    if (insertAt < 0) {
+      if (ranked.length < 8) ranked.push(candidate);
+    } else {
+      ranked.splice(insertAt, 0, candidate);
+      if (ranked.length > 8) ranked.pop();
+    }
+  }
+  if (!ranked.length) return hideShareholderSuggestions();
+  visibleShareholderSuggestions = ranked.map(item => item.entry);
+  shareholderSuggestionActiveIndex = -1;
+  list.innerHTML = visibleShareholderSuggestions.map((entry, index) =>
+    '<button id="shareholderSuggestion-' + index + '" class="shareholder-suggestion" type="button" role="option" ' +
+    'aria-selected="false" data-suggestion-index="' + index + '"><span>' + shareholderSafe(entry.name) +
+    '</span><small>' + faNum(entry.bondCount) + ' ورقه</small></button>').join("");
+  list.hidden = false;
+  input.setAttribute("aria-expanded", "true");
+  input.removeAttribute("aria-activedescendant");
+}
+function setShareholderSuggestionActive(index) {
+  const input = document.getElementById("shareholderSearch");
+  const list = document.getElementById("shareholderSearchSuggestions");
+  if (!input || !list || list.hidden || !visibleShareholderSuggestions.length) return;
+  shareholderSuggestionActiveIndex = (index + visibleShareholderSuggestions.length) % visibleShareholderSuggestions.length;
+  list.querySelectorAll(".shareholder-suggestion").forEach((option, optionIndex) => {
+    const selected = optionIndex === shareholderSuggestionActiveIndex;
+    option.classList.toggle("active", selected);
+    option.setAttribute("aria-selected", selected ? "true" : "false");
+  });
+  input.setAttribute("aria-activedescendant", "shareholderSuggestion-" + shareholderSuggestionActiveIndex);
+}
+function chooseShareholderSuggestion(index) {
+  const input = document.getElementById("shareholderSearch");
+  const entry = visibleShareholderSuggestions[index];
+  if (!input || !entry) return;
+  input.value = entry.name;
+  renderShareholderAnalysis();
+  hideShareholderSuggestions();
+  input.focus();
 }
 function shareholderDay() {
   return shareholderDates.find(day => day.date === shareholderSelectedDate) || null;
@@ -302,6 +390,7 @@ function renderShareholderAnalysis() {
   const bondCompare = document.getElementById("shareholderBondCompareDates");
   const holderCompare = document.getElementById("shareholderHolderCompareDates");
   if (!shareholderPayload || !shareholderPayload.current) {
+    hideShareholderSuggestions();
     target.innerHTML = '<div class="market-history-empty">یک تاریخ و نوبت دریافت را انتخاب کنید.</div>';
     reverse.innerHTML = '<div class="market-history-empty">نام سهامدار را جست‌وجو کنید.</div>';
     if (bondCompare) bondCompare.textContent = "—";
@@ -311,6 +400,7 @@ function renderShareholderAnalysis() {
   const current = shareholderPayload.current;
   const previous = shareholderPayload.previous;
   const analysis = shareholderAnalysisData(shareholderPayload);
+  renderShareholderSuggestions(analysis);
   const currentMap = analysis.currentMap;
   const previousMap = analysis.previousMap;
   const completeComparison = !!previous && current.status !== "partial" && previous.status !== "partial";
@@ -490,5 +580,30 @@ let shareholderSearchTimer = 0;
 document.getElementById("shareholderSearch")?.addEventListener("input", () => {
   clearTimeout(shareholderSearchTimer);
   shareholderSearchTimer = setTimeout(renderShareholderAnalysis, 120);
+});
+document.getElementById("shareholderSearch")?.addEventListener("focus", () => renderShareholderSuggestions());
+document.getElementById("shareholderSearch")?.addEventListener("keydown", event => {
+  if (event.key === "ArrowDown" && visibleShareholderSuggestions.length) {
+    event.preventDefault();
+    setShareholderSuggestionActive(shareholderSuggestionActiveIndex + 1);
+  } else if (event.key === "ArrowUp" && visibleShareholderSuggestions.length) {
+    event.preventDefault();
+    setShareholderSuggestionActive(shareholderSuggestionActiveIndex < 0
+      ? visibleShareholderSuggestions.length - 1 : shareholderSuggestionActiveIndex - 1);
+  } else if (event.key === "Enter" && visibleShareholderSuggestions.length) {
+    event.preventDefault();
+    chooseShareholderSuggestion(shareholderSuggestionActiveIndex < 0 ? 0 : shareholderSuggestionActiveIndex);
+  } else if (event.key === "Escape") {
+    hideShareholderSuggestions();
+  }
+});
+document.getElementById("shareholderSearchSuggestions")?.addEventListener("pointerdown", event => {
+  const option = event.target.closest("[data-suggestion-index]");
+  if (!option) return;
+  event.preventDefault();
+  chooseShareholderSuggestion(Number(option.dataset.suggestionIndex));
+});
+document.getElementById("shareholderSearch")?.addEventListener("blur", () => {
+  setTimeout(() => hideShareholderSuggestions(), 120);
 });
 setShareholderMode("bond");
