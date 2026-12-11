@@ -2477,3 +2477,6 @@ html[data-theme="dark"] .market-history-market-controls select{background:rgba(2
   .shareholder-table{min-width:820px}
   #shareholderReverseResults .shareholder-table{min-width:980px}
 }
+
+/* Keep shareholder search popovers above following glass cards. */
+#shareholders .shareholder-analysis-view .shareholder-view-controls:focus-within{position:relative;z-index:40;overflow:visible}
