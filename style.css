@@ -2480,3 +2480,25 @@ html[data-theme="dark"] .market-history-market-controls select{background:rgba(2
 
 /* Keep shareholder search popovers above following glass cards. */
 #shareholders .shareholder-analysis-view .shareholder-view-controls:focus-within{position:relative;z-index:40;overflow:visible}
+
+/* Clear, accessible shareholder search with live fuzzy-name suggestions. */
+#shareholders .shareholder-analysis-view .shareholder-view-controls:focus-within{position:relative;z-index:80;overflow:visible}
+.shareholder-search-shell{position:relative;display:block;width:100%;min-width:0}
+.shareholder-view-controls input#shareholderSearch{width:100%;min-height:50px;padding-inline:43px 44px;border-radius:14px;background:var(--card);font-size:13px;box-shadow:0 4px 14px rgba(30,42,54,.045)}
+.shareholder-view-controls input#shareholderSearch::-webkit-search-cancel-button{-webkit-appearance:none;appearance:none}
+.shareholder-search-icon{position:absolute;inset-inline-start:14px;top:15px;width:20px;height:20px;fill:none;stroke:var(--muted);stroke-width:1.8;pointer-events:none}
+.shareholder-search-clear{position:absolute;inset-inline-end:9px;top:9px;display:grid;place-items:center;width:32px;height:32px;padding:0;border:1px solid var(--stroke);border-radius:10px;background:rgba(127,143,160,.08);color:var(--muted);cursor:pointer;transition:color .18s,border-color .18s,background .18s,transform .18s}
+.shareholder-search-clear:hover{transform:translateY(-1px);border-color:var(--accent);background:rgba(181,139,90,.12);color:var(--ink)}
+.shareholder-search-clear svg{width:15px;height:15px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round}
+.shareholder-search-clear[hidden]{display:none!important}
+.shareholder-search-hint,.shareholder-search-status{display:block;font-size:10px;line-height:1.8}
+.shareholder-search-hint{margin-top:2px;color:var(--muted)}
+.shareholder-search-status{min-height:18px;color:var(--accent);font-weight:650}
+.shareholder-suggestions{position:absolute;top:calc(100% + 8px);inset-inline:0;z-index:1000;display:grid;max-height:min(48dvh,380px);overflow:auto;padding:6px;border:1px solid var(--stroke);border-radius:15px;background:var(--card);box-shadow:0 18px 42px rgba(19,27,39,.22);-webkit-backdrop-filter:blur(18px) saturate(160%);backdrop-filter:blur(18px) saturate(160%);overscroll-behavior:contain;animation:shareholder-suggestion-in .14s ease-out}
+.shareholder-suggestions[hidden]{display:none!important}
+.shareholder-suggestions-empty{padding:13px 12px;border-radius:10px;color:var(--muted);font-size:11px;line-height:1.9}
+.shareholder-suggestion{min-height:46px;padding:10px 12px;border-radius:10px}
+.shareholder-suggestion>span{line-height:1.7}
+.shareholder-suggestion small{padding:4px 7px;border:1px solid var(--stroke);border-radius:8px;background:rgba(127,143,160,.07)}
+@keyframes shareholder-suggestion-in{from{opacity:0;transform:translateY(-4px)}to{opacity:1;transform:translateY(0)}}
+@media(prefers-reduced-motion:reduce){.shareholder-suggestions{animation:none}.shareholder-search-clear,.shareholder-suggestion{transition:none}}

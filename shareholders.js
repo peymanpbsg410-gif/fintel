@@ -118,40 +118,93 @@ function shareholderSafe(value) {
   return escapeHtml(String(value == null ? "" : value));
 }
 function shareholderNormalizeName(value) {
-  return normalizeArabicPersianText(value)
-    .replace(/[^\p{L}\p{N}]+/gu, " ").trim()
+  return String(value == null ? "" : value).normalize("NFKC")
+    .replace(/[يىئېۍے]/g, "ی")
+    .replace(/ك/g, "ک")
+    .replace(/[أإآٱٲٳ]/g, "ا")
+    .replace(/[ةۀەھ]/g, "ه")
+    .replace(/ؤ/g, "و")
+    .replace(/ء/g, "")
+    .replace(/[\u0610-\u061A\u064B-\u065F\u0670\u06D6-\u06ED\u08D3-\u08FFـ]/g, "")
+    .replace(/[\u200B-\u200F\u202A-\u202E\u2060\uFEFF]/g, " ")
+    .replace(/[۰-۹٠-٩]/g, digit => {
+      const code = digit.charCodeAt(0);
+      return String.fromCharCode(48 + code - (code >= 0x06F0 ? 0x06F0 : 0x0660));
+    })
+    .toLocaleLowerCase("fa-IR")
+    .replace(/[^\p{L}\p{N}]+/gu, " ")
+    .trim()
     .replace(/\s+/g, " ");
 }
-function shareholderEditDistanceAtMostOne(left, right) {
+function shareholderEditDistanceAtMost(left, right, maxEdits = 1) {
   if (left === right) return true;
-  if (left.length === right.length) {
+  if (Math.abs(left.length - right.length) > maxEdits ||
+      Math.min(left.length, right.length) < 3) return false;
+  if (maxEdits >= 1 && left.length === right.length) {
     for (let index = 0; index < left.length - 1; index++) {
-      if (left.slice(0, index) === right.slice(0, index) && left[index] !== right[index] &&
-          left[index] === right[index + 1] && left[index + 1] === right[index] &&
+      if (left[index] !== right[index] && left[index] === right[index + 1] &&
+          left[index + 1] === right[index] &&
           left.slice(index + 2) === right.slice(index + 2)) return true;
     }
   }
-  if (Math.abs(left.length - right.length) > 1 || Math.min(left.length, right.length) < 3) return false;
-  let i = 0, j = 0, edits = 0;
-  while (i < left.length && j < right.length) {
-    if (left[i] === right[j]) { i++; j++; continue; }
-    if (++edits > 1) return false;
-    if (left.length > right.length) i++;
-    else if (right.length > left.length) j++;
-    else { i++; j++; }
+  let previous = Array.from({length:right.length + 1}, (_, index) => index);
+  for (let i = 1; i <= left.length; i++) {
+    const current = [i];
+    let rowMinimum = i;
+    for (let j = 1; j <= right.length; j++) {
+      const cost = left[i - 1] === right[j - 1] ? 0 : 1;
+      current[j] = Math.min(current[j - 1] + 1, previous[j] + 1, previous[j - 1] + cost);
+      rowMinimum = Math.min(rowMinimum, current[j]);
+    }
+    if (rowMinimum > maxEdits) return false;
+    previous = current;
   }
-  if (i < left.length || j < right.length) edits++;
-  return edits <= 1;
+  return previous[right.length] <= maxEdits;
+}
+function shareholderTokenMatchScore(queryToken, nameToken) {
+  if (queryToken === nameToken) return 0;
+  if (nameToken.startsWith(queryToken)) return 1 + (nameToken.length - queryToken.length) / 100;
+  if (queryToken.length >= 2 && nameToken.includes(queryToken)) return 2 + (nameToken.length - queryToken.length) / 100;
+  const allowedEdits = queryToken.length >= 8 ? 2 : 1;
+  if (queryToken.length >= 4 && shareholderEditDistanceAtMost(queryToken, nameToken, allowedEdits))
+    return 4 + Math.abs(queryToken.length - nameToken.length);
+  return -1;
+}
+function shareholderSuggestionRank(entry, query, compactQuery, queryTokens) {
+  const key = entry.key || "";
+  const compact = entry.compact || key.replace(/\s/g, "");
+  const tokens = entry.tokens || key.split(/\s+/).filter(Boolean);
+  if (key === query || compact === compactQuery) return 0;
+  if (key.startsWith(query)) return 1;
+  if (compactQuery.length >= 2 && compact.startsWith(compactQuery)) return 2;
+  if (compactQuery.length >= 3 && compact.includes(compactQuery)) return 3;
+  const tokenScores = queryTokens.map(queryToken => {
+    let best = -1;
+    for (const nameToken of tokens) {
+      const score = shareholderTokenMatchScore(queryToken, nameToken);
+      if (score >= 0 && (best < 0 || score < best)) best = score;
+    }
+    return best;
+  });
+  if (tokenScores.length && tokenScores.every(score => score >= 0))
+    return 8 + tokenScores.reduce((sum, score) => sum + score, 0);
+  return -1;
 }
 function shareholderNameMatches(name, query) {
   const normalizedName = shareholderNormalizeName(name);
   const normalizedQuery = shareholderNormalizeName(query);
-  if (!normalizedName || !normalizedQuery) return false;
-  if (normalizedName.replace(/\s/g, "").includes(normalizedQuery.replace(/\s/g, ""))) return true;
-  const queryTokens = normalizedQuery.split(" ").filter(Boolean);
-  const nameTokens = normalizedName.split(" ").filter(Boolean);
-  return queryTokens.every(queryToken => nameTokens.some(nameToken =>
-    nameToken.includes(queryToken) || shareholderEditDistanceAtMostOne(queryToken, nameToken)));
+  if (normalizedQuery.length < 2 || !normalizedName) return false;
+  const entry = {
+    key:normalizedName,
+    compact:normalizedName.replace(/\s/g, ""),
+    tokens:normalizedName.split(/\s+/).filter(Boolean)
+  };
+  return shareholderSuggestionRank(entry, normalizedQuery, normalizedQuery.replace(/\s/g, ""),
+    normalizedQuery.split(/\s+/).filter(Boolean)) >= 0;
+}
+function shareholderSearchStatus(message) {
+  const status = document.getElementById("shareholderSearchStatus");
+  if (status) status.textContent = message;
 }
 function hideShareholderSuggestions() {
   const input = document.getElementById("shareholderSearch");
@@ -167,47 +220,50 @@ function hideShareholderSuggestions() {
   visibleShareholderSuggestions = [];
   shareholderSuggestionActiveIndex = -1;
 }
-function shareholderSuggestionRank(entry, query, compactQuery, queryTokens) {
-  if (entry.key === query) return 0;
-  if (entry.key.startsWith(query)) return 1;
-  if (compactQuery.length >= 2 && entry.compact.startsWith(compactQuery)) return 2;
-  if (queryTokens.length > 1 && queryTokens.every(token =>
-    entry.tokens.some(nameToken => nameToken.startsWith(token)))) return 3;
-  if (compactQuery.length >= 3 && entry.compact.includes(compactQuery)) return 4;
-  if (queryTokens.length > 1 && queryTokens.every(token =>
-    entry.tokens.some(nameToken => nameToken.includes(token) ||
-      (token.length >= 4 && shareholderEditDistanceAtMostOne(token, nameToken))))) return 5;
-  return -1;
-}
 function renderShareholderSuggestions(analysisData) {
   const input = document.getElementById("shareholderSearch");
   const list = document.getElementById("shareholderSearchSuggestions");
   if (!input || !list || shareholderMode !== "holder") return hideShareholderSuggestions();
   const query = shareholderNormalizeName(input.value);
-  const analysis = analysisData || (shareholderAnalysisCache && shareholderAnalysisCache.data);
-  if (query.length < 2 || !analysis || !analysis.holderNames.length) return hideShareholderSuggestions();
+  if (query.length < 2) {
+    hideShareholderSuggestions();
+    shareholderSearchStatus("برای دیدن نام‌های مشابه، دست‌کم دو حرف وارد کنید.");
+    return;
+  }
+  const analysis = analysisData ||
+    (shareholderPayload && shareholderPayload.current ? shareholderAnalysisData(shareholderPayload) : null);
+  if (!analysis || !analysis.holderNames.length) {
+    visibleShareholderSuggestions = [];
+    shareholderSuggestionActiveIndex = -1;
+    list.innerHTML = '<div class="shareholder-suggestions-empty" role="option" aria-disabled="true">برای پیشنهاد نام، ابتدا تاریخ و نوبت تصویر سهامداران را انتخاب کنید.</div>';
+    list.hidden = false;
+    input.setAttribute("aria-expanded", "true");
+    input.removeAttribute("aria-activedescendant");
+    shareholderSearchStatus("ابتدا یک تصویر سهامداران را انتخاب کنید.");
+    return;
+  }
   const compactQuery = query.replace(/\s/g, "");
   const queryTokens = query.split(/\s+/).filter(Boolean);
   const ranked = [];
   for (const entry of analysis.holderNames) {
     const rank = shareholderSuggestionRank(entry, query, compactQuery, queryTokens);
-    if (rank < 0) continue;
-    const candidate = {entry, rank};
-    const insertAt = ranked.findIndex(item => item.rank > rank);
-    if (insertAt < 0) {
-      if (ranked.length < 8) ranked.push(candidate);
-    } else {
-      ranked.splice(insertAt, 0, candidate);
-      if (ranked.length > 8) ranked.pop();
-    }
+    if (rank >= 0) ranked.push({entry, rank});
   }
-  if (!ranked.length) return hideShareholderSuggestions();
-  visibleShareholderSuggestions = ranked.map(item => item.entry);
+  ranked.sort((left, right) => left.rank - right.rank ||
+    right.entry.bondCount - left.entry.bondCount ||
+    left.entry.name.localeCompare(right.entry.name, "fa"));
+  visibleShareholderSuggestions = ranked.slice(0, 8).map(item => item.entry);
   shareholderSuggestionActiveIndex = -1;
-  list.innerHTML = visibleShareholderSuggestions.map((entry, index) =>
-    '<button id="shareholderSuggestion-' + index + '" class="shareholder-suggestion" type="button" role="option" ' +
-    'aria-selected="false" data-suggestion-index="' + index + '"><span>' + shareholderSafe(entry.name) +
-    '</span><small>' + faNum(entry.bondCount) + ' ورقه</small></button>').join("");
+  if (!visibleShareholderSuggestions.length) {
+    list.innerHTML = '<div class="shareholder-suggestions-empty" role="option" aria-disabled="true">نام مشابهی در تصویر انتخاب‌شده پیدا نشد. املای نام یا نوبت دریافت را بررسی کنید.</div>';
+    shareholderSearchStatus("نام مشابهی در تصویر انتخاب‌شده پیدا نشد.");
+  } else {
+    list.innerHTML = visibleShareholderSuggestions.map((entry, index) =>
+      '<button id="shareholderSuggestion-' + index + '" class="shareholder-suggestion" type="button" role="option" ' +
+      'aria-selected="false" data-suggestion-index="' + index + '"><span>' + shareholderSafe(entry.name) +
+      '</span><small>' + faNum(entry.bondCount) + ' ورقه</small></button>').join("");
+    shareholderSearchStatus(faNum(visibleShareholderSuggestions.length) + " نام مشابه پیدا شد؛ برای دیدن سبد، یک گزینه را انتخاب کنید.");
+  }
   list.hidden = false;
   input.setAttribute("aria-expanded", "true");
   input.removeAttribute("aria-activedescendant");
@@ -391,6 +447,7 @@ function renderShareholderAnalysis() {
   const holderCompare = document.getElementById("shareholderHolderCompareDates");
   if (!shareholderPayload || !shareholderPayload.current) {
     hideShareholderSuggestions();
+    shareholderSearchStatus("برای جست‌وجو، ابتدا تاریخ و نوبت تصویر سهامداران را انتخاب کنید.");
     target.innerHTML = '<div class="market-history-empty">یک تاریخ و نوبت دریافت را انتخاب کنید.</div>';
     reverse.innerHTML = '<div class="market-history-empty">نام سهامدار را جست‌وجو کنید.</div>';
     if (bondCompare) bondCompare.textContent = "—";
@@ -577,12 +634,22 @@ document.getElementById("shareholderBondSearch")?.addEventListener("input", () =
   renderShareholderAnalysis();
 });
 let shareholderSearchTimer = 0;
-document.getElementById("shareholderSearch")?.addEventListener("input", () => {
+const shareholderSearchInput = document.getElementById("shareholderSearch");
+const shareholderSearchClear = document.getElementById("shareholderSearchClear");
+function updateShareholderSearchClear() {
+  if (shareholderSearchClear && shareholderSearchInput)
+    shareholderSearchClear.hidden = !shareholderSearchInput.value;
+}
+shareholderSearchInput?.addEventListener("input", () => {
+  updateShareholderSearchClear();
+  const analysis = shareholderPayload && shareholderPayload.current
+    ? shareholderAnalysisData(shareholderPayload) : null;
+  renderShareholderSuggestions(analysis);
   clearTimeout(shareholderSearchTimer);
-  shareholderSearchTimer = setTimeout(renderShareholderAnalysis, 120);
+  shareholderSearchTimer = setTimeout(renderShareholderAnalysis, 180);
 });
-document.getElementById("shareholderSearch")?.addEventListener("focus", () => renderShareholderSuggestions());
-document.getElementById("shareholderSearch")?.addEventListener("keydown", event => {
+shareholderSearchInput?.addEventListener("focus", () => renderShareholderSuggestions());
+shareholderSearchInput?.addEventListener("keydown", event => {
   if (event.key === "ArrowDown" && visibleShareholderSuggestions.length) {
     event.preventDefault();
     setShareholderSuggestionActive(shareholderSuggestionActiveIndex + 1);
@@ -597,13 +664,19 @@ document.getElementById("shareholderSearch")?.addEventListener("keydown", event 
     hideShareholderSuggestions();
   }
 });
+shareholderSearchClear?.addEventListener("click", () => {
+  if (!shareholderSearchInput) return;
+  shareholderSearchInput.value = "";
+  shareholderSearchInput.focus();
+  shareholderSearchInput.dispatchEvent(new Event("input", {bubbles:true}));
+});
 document.getElementById("shareholderSearchSuggestions")?.addEventListener("pointerdown", event => {
   const option = event.target.closest("[data-suggestion-index]");
   if (!option) return;
   event.preventDefault();
   chooseShareholderSuggestion(Number(option.dataset.suggestionIndex));
 });
-document.getElementById("shareholderSearch")?.addEventListener("blur", () => {
+shareholderSearchInput?.addEventListener("blur", () => {
   setTimeout(() => hideShareholderSuggestions(), 120);
 });
 setShareholderMode("bond");
