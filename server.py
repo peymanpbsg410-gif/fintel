@@ -2276,12 +2276,12 @@ body::after{{width:min(30vw,340px);aspect-ratio:1;right:-10%;bottom:-22%;border-
 .brand-mark svg{{display:block;width:100%;height:100%}}
 .brand-name{{font-size:25px;font-weight:900;letter-spacing:.1px}}
 .login-eyebrow{{margin:0 0 10px;color:#684c2a;font-size:13px;font-weight:800;letter-spacing:.1px;text-align:center;line-height:1.9}}
-#loginForm{{display:grid;width:100%;gap:12px}}
-label{{margin:5px 0 -2px;color:#342f27;font-size:14px;font-weight:800;line-height:1.6;text-align:center}}
-input{{width:100%;min-width:0;min-height:58px;padding:14px 20px;border:1px solid rgba(116,91,50,.30);border-radius:999px;background:#fff;color:#24221d;direction:ltr;text-align:center;font-family:inherit;font-size:16px;box-shadow:inset 0 1px 3px rgba(62,49,27,.045);transition:border-color .18s ease,box-shadow .18s ease,background .18s ease}}
+#loginForm{{display:grid;width:min(100%,360px);margin-inline:auto;gap:10px}}
+label{{margin:3px 0 -1px;color:#342f27;font-size:14px;font-weight:800;line-height:1.6;text-align:right}}
+input{{width:100%;min-width:0;min-height:48px;padding:12px 16px;border:1px solid rgba(116,91,50,.30);border-radius:12px;background:#fff;color:#24221d;direction:ltr;text-align:center;font-family:inherit;font-size:15px;box-shadow:inset 0 1px 3px rgba(62,49,27,.045);transition:border-color .18s ease,box-shadow .18s ease,background .18s ease}}
 input:hover{{border-color:#977440;background:#fff}}
 input:focus{{outline:0;border-color:#8b6736;background:#fff;box-shadow:0 0 0 4px rgba(181,139,90,.22),0 8px 20px rgba(62,49,27,.09)}}
-button{{width:100%;min-height:58px;margin-top:12px;padding:14px 18px;border:1px solid rgba(255,255,255,.40);border-radius:999px;background:linear-gradient(125deg,#5d543f,#a47b4e);color:#fff;font:inherit;font-size:15px;font-weight:850;box-shadow:0 13px 27px rgba(86,68,40,.26),inset 0 1px rgba(255,255,255,.2);cursor:pointer;transition:transform .18s ease,box-shadow .18s ease,filter .18s ease}}
+button{{width:100%;min-height:48px;margin-top:8px;padding:12px 18px;border:1px solid rgba(255,255,255,.40);border-radius:12px;background:linear-gradient(125deg,#5d543f,#a47b4e);color:#fff;font:inherit;font-size:15px;font-weight:850;box-shadow:0 13px 27px rgba(86,68,40,.26),inset 0 1px rgba(255,255,255,.2);cursor:pointer;transition:transform .18s ease,box-shadow .18s ease,filter .18s ease}}
 button:hover:not(:disabled){{transform:translateY(-2px);filter:brightness(1.08);box-shadow:0 18px 34px rgba(86,68,40,.31),inset 0 1px rgba(255,255,255,.25)}}
 button:focus-visible{{outline:3px solid rgba(181,139,90,.48);outline-offset:4px}}
 button:disabled{{opacity:.68;cursor:wait;box-shadow:none}}
