@@ -77,7 +77,8 @@ function extractQuoteRows(payload,depth=0){
   if(["last","lastPrice","last_price","price","pDrCotVal","close","closePrice","pClosing","pc","قیمت","آخرین معامله"].some(k=>payload[k]!=null))return[payload];
   return Object.entries(payload).filter(([,value])=>value&&typeof value==="object").flatMap(([key,value])=>extractQuoteRows({...value,_key:key},depth+1));
 }
-function normalizedKey(value){return faToEn(String(value||"")).normalize("NFKC").replace(/\s+/g,"").trim().toLocaleLowerCase("fa-IR");}
+function normalizeArabicPersianText(value){return String(value==null?"":value).normalize("NFKC").replace(/[يى]/g,"ی").replace(/ك/g,"ک").replace(/[أإآٱ]/g,"ا").replace(/ة/g,"ه").replace(/[ؤ]/g,"و").replace(/[ئ]/g,"ی").replace(/[\u064B-\u065F\u0670\u06D6-\u06EDـ]/g,"").replace(/[\u200c\u200f\u202a-\u202e]/g," ").toLocaleLowerCase("fa-IR");}
+function normalizedKey(value){return faToEn(normalizeArabicPersianText(value)).replace(/\s+/g,"").trim();}
 function quoteForBond(row){
   const last=apiNumber(apiField(row,["last","lastPrice","last_price","price","pDrCotVal","pl","قیمت آخرین","آخرین معامله"]));
   const close=apiNumber(apiField(row,["close","closePrice","close_price","pClosing","pc","closingPrice","قیمت پایانی"]));

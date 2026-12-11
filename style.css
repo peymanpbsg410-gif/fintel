@@ -2422,3 +2422,58 @@ html[data-theme="dark"] .market-history-market-controls select{background:rgba(2
 .shareholder-table td:first-child{max-width:250px;white-space:normal}
 .shareholder-table td:first-child small{display:block;margin-top:3px;color:var(--muted);font-size:10px}
 @media(max-width:760px){.shareholder-filter-card{padding:14px}.shareholder-controls,.shareholder-view-controls{grid-template-columns:1fr}.shareholder-controls p{grid-column:auto}.shareholder-result-card{padding:12px}.shareholder-mode-switch{display:grid;grid-template-columns:1fr;width:100%}.shareholder-mode-button{width:100%;text-align:center}.shareholder-view-controls{max-width:none}.shareholder-analysis-view[data-shareholder-panel="holder"] .shareholder-view-controls label{grid-column:auto}}
+
+/* Compact shareholder navigation, search suggestions, and bounded result tables. */
+#shareholders .market-history-heading{margin:2px 0 14px}
+#shareholders .market-history-heading h2{margin:0;font-size:clamp(21px,1.8vw,28px)}
+.shareholder-filter-card{gap:16px;padding:clamp(14px,1.5vw,22px)}
+.shareholder-filter-heading h3{margin:0;font-size:15px;font-weight:850}
+.shareholder-mode-switch{width:100%;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;padding:4px;border-radius:14px}
+.shareholder-mode-button{min-width:0;min-height:44px;padding:9px 12px;border-radius:11px;line-height:1.55}
+.shareholder-mode-button[aria-selected="true"]{border-color:var(--stroke);background:var(--card);color:var(--ink);box-shadow:0 5px 18px rgba(20,35,48,.08)}
+.shareholder-controls{grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
+.shareholder-controls label{min-width:0}
+.shareholder-controls select{min-width:0;cursor:pointer}
+.shareholder-status-row{padding-top:9px;border-top:1px solid var(--stroke)}
+.shareholder-status-row p{overflow-wrap:anywhere}
+.shareholder-view-controls{width:100%;max-width:none;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;margin-bottom:12px}
+.shareholder-analysis-view[data-shareholder-panel="holder"] .shareholder-view-controls label{grid-column:1/-1;max-width:none}
+.shareholder-search-shell{position:relative;display:block;width:100%;min-width:0}
+.shareholder-view-controls input#shareholderSearch{padding-inline-start:42px}
+.shareholder-suggestions{position:absolute;top:calc(100% + 7px);inset-inline:0;z-index:35;display:grid;max-height:min(44dvh,340px);overflow:auto;padding:5px;border:1px solid var(--stroke);border-radius:13px;background:var(--card);box-shadow:0 16px 36px rgba(19,27,39,.2);-webkit-backdrop-filter:blur(18px) saturate(160%);backdrop-filter:blur(18px) saturate(160%);overscroll-behavior:contain}
+.shareholder-suggestions[hidden]{display:none!important}
+.shareholder-suggestion{display:flex;align-items:center;justify-content:space-between;gap:12px;min-width:0;padding:10px 11px;border:1px solid transparent;border-radius:9px;background:transparent;color:var(--ink);font:inherit;text-align:right;cursor:pointer;transition:background .16s ease,border-color .16s ease}
+.shareholder-suggestion:hover,.shareholder-suggestion.active,.shareholder-suggestion[aria-selected="true"]{border-color:var(--stroke);background:rgba(181,139,90,.12)}
+.shareholder-suggestion>span{min-width:0;overflow-wrap:anywhere;font-size:12px;font-weight:750}
+.shareholder-suggestion small{flex:none;color:var(--muted);font-size:10px;white-space:nowrap}
+.shareholder-search-hint{display:block;margin-top:2px;font-size:10px}
+.shareholder-result-card{min-width:0;overflow:visible}
+.shareholder-result-card .market-history-section-heading{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:7px 14px;margin-bottom:10px}
+.shareholder-result-card .market-history-section-heading>span{max-width:100%;color:var(--muted);font-size:10px;overflow-wrap:anywhere}
+.shareholder-table-caption{align-items:center;flex-wrap:wrap;gap:5px 14px;margin:8px 2px 10px}
+.shareholder-table-caption>b{min-width:0;overflow-wrap:anywhere}
+.shareholder-table-scroll{width:100%;max-width:100%;max-height:58vh;max-height:min(58dvh,620px);overflow:auto;overscroll-behavior:contain;scrollbar-width:thin;scrollbar-color:rgba(119,91,26,.35) transparent}
+.shareholder-table{width:100%;min-width:860px}
+#shareholderReverseResults .shareholder-table{min-width:1040px}
+.shareholder-table th{z-index:3;padding:10px 9px;background:var(--card);box-shadow:0 1px 0 var(--stroke);font-size:10px}
+.shareholder-table td{padding:9px;font-size:10.5px;font-variant-numeric:tabular-nums}
+.shareholder-table tbody tr:nth-child(even) td{background:rgba(127,143,160,.035)}
+.shareholder-table tbody tr:hover td{background:rgba(181,139,90,.08)}
+.shareholder-table td:first-child,.shareholder-table td:nth-child(2){overflow-wrap:anywhere}
+.shareholder-table td:first-child{min-width:120px;max-width:240px}
+.shareholder-table td:first-child small{max-width:230px;white-space:normal;overflow-wrap:anywhere}
+.shareholder-table td:nth-child(2){min-width:135px;max-width:240px}
+[data-theme="dark"] .shareholder-suggestions{box-shadow:0 18px 40px rgba(0,0,0,.34)}
+[data-theme="dark"] .shareholder-suggestion:hover,[data-theme="dark"] .shareholder-suggestion.active,[data-theme="dark"] .shareholder-suggestion[aria-selected="true"]{background:rgba(221,190,116,.12)}
+@media(max-width:760px){
+  .shareholder-controls,.shareholder-view-controls{grid-template-columns:minmax(0,1fr)}
+  .shareholder-mode-switch{grid-template-columns:minmax(0,1fr)}
+  .shareholder-mode-button{width:100%;text-align:center}
+  .shareholder-analysis-view[data-shareholder-panel="holder"] .shareholder-view-controls label{grid-column:auto}
+  .shareholder-status-row{align-items:stretch;flex-direction:column}
+  .shareholder-status-row p{flex:1 1 auto}
+  .shareholder-status-row button{width:100%}
+  .shareholder-table-scroll{max-height:min(62dvh,520px)}
+  .shareholder-table{min-width:820px}
+  #shareholderReverseResults .shareholder-table{min-width:980px}
+}
