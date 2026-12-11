@@ -2502,3 +2502,6 @@ html[data-theme="dark"] .market-history-market-controls select{background:rgba(2
 .shareholder-suggestion small{padding:4px 7px;border:1px solid var(--stroke);border-radius:8px;background:rgba(127,143,160,.07)}
 @keyframes shareholder-suggestion-in{from{opacity:0;transform:translateY(-4px)}to{opacity:1;transform:translateY(0)}}
 @media(prefers-reduced-motion:reduce){.shareholder-suggestions{animation:none}.shareholder-search-clear,.shareholder-suggestion{transition:none}}
+
+/* Keep suggestions in the page flow so they cannot cover reverse-search results. */
+#shareholders .shareholder-analysis-view[data-shareholder-panel="holder"] .shareholder-suggestions{position:relative;top:auto;inset-inline:auto;z-index:1;max-height:min(32dvh,260px);margin-top:8px;animation:none}
