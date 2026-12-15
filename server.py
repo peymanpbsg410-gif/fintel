@@ -2265,25 +2265,25 @@ class FintelmpHandler(SimpleHTTPRequestHandler):
         html = f'''<!doctype html><html lang="fa" dir="rtl"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Fintelmp</title>
 <style>*{{box-sizing:border-box}}
 :root{{color-scheme:light}}
-body{{position:relative;isolation:isolate;display:grid;place-items:center;min-width:320px;min-height:100vh;min-height:100svh;margin:0;padding:clamp(18px,4vw,48px);overflow-x:hidden;background:radial-gradient(ellipse at 14% 12%,rgba(181,139,90,.22),transparent 36%),radial-gradient(ellipse at 88% 82%,rgba(111,101,84,.17),transparent 34%),linear-gradient(135deg,#f8f6f1,#ebe4d6);font-family:"Vazirmatn",Tahoma,Arial,sans-serif;color:#302c26}}
-body::before,body::after{{position:fixed;z-index:-1;content:"";pointer-events:none;border:1px solid rgba(181,139,90,.17);border-radius:50%}}
-body::before{{width:min(44vw,510px);aspect-ratio:1;top:-20%;left:-12%;box-shadow:0 0 0 34px rgba(181,139,90,.035),0 0 0 72px rgba(181,139,90,.025)}}
-body::after{{width:min(30vw,340px);aspect-ratio:1;right:-10%;bottom:-22%;border-color:rgba(134,126,107,.18);box-shadow:0 0 0 30px rgba(134,126,107,.035)}}
-.box{{position:relative;display:flex;flex-direction:column;justify-content:center;width:min(100%,540px);min-height:540px;aspect-ratio:1;padding:54px;overflow:hidden;border:1px solid rgba(255,255,255,.96);border-radius:50%;background:linear-gradient(145deg,rgba(255,255,255,.97),rgba(248,244,235,.94));box-shadow:0 34px 88px rgba(62,49,27,.16),0 5px 20px rgba(181,139,90,.09),inset 0 1px rgba(255,255,255,.98);-webkit-backdrop-filter:blur(20px) saturate(125%);backdrop-filter:blur(20px) saturate(125%);animation:login-enter .42s cubic-bezier(.2,.7,.2,1) both}}
-.box::before{{position:absolute;inset:12px;content:"";pointer-events:none;border:1px solid rgba(181,139,90,.20);border-radius:50%;box-shadow:inset 0 0 28px rgba(181,139,90,.035)}}
-.box>*{{position:relative;z-index:1}}.brand{{display:flex;align-items:center;justify-content:center;gap:12px;margin:0 0 20px;color:#302c26}}
-.brand-mark{{display:block;flex:0 0 58px;width:58px;height:58px;overflow:hidden;border:1px solid rgba(181,139,90,.32);border-radius:18px;box-shadow:0 11px 25px rgba(75,59,34,.22),inset 0 1px rgba(255,255,255,.8)}}
+body{{position:relative;isolation:isolate;display:grid;place-items:center;min-width:320px;min-height:100vh;min-height:100svh;margin:0;padding:clamp(18px,4vw,48px);overflow-x:hidden;background:radial-gradient(ellipse at 14% 12%,rgba(105,167,149,.22),transparent 36%),radial-gradient(ellipse at 88% 82%,rgba(59,136,121,.17),transparent 34%),linear-gradient(135deg,#f3f7f5,#dae9e2);font-family:"Vazirmatn",Tahoma,Arial,sans-serif;color:#15413b}}
+body::before,body::after{{position:fixed;z-index:-1;content:"";pointer-events:none;border:1px solid rgba(105,167,149,.17);border-radius:50%}}
+body::before{{width:min(44vw,510px);aspect-ratio:1;top:-20%;left:-12%;box-shadow:0 0 0 34px rgba(105,167,149,.035),0 0 0 72px rgba(105,167,149,.025)}}
+body::after{{width:min(30vw,340px);aspect-ratio:1;right:-10%;bottom:-22%;border-color:rgba(86,156,139,.18);box-shadow:0 0 0 30px rgba(86,156,139,.035)}}
+.box{{position:relative;display:flex;flex-direction:column;justify-content:center;width:min(100%,540px);min-height:540px;aspect-ratio:1;padding:54px;overflow:hidden;border:1px solid rgba(255,255,255,.96);border-radius:50%;background:linear-gradient(145deg,rgba(255,255,255,.97),rgba(239,245,243,.94));box-shadow:0 34px 88px rgba(22,67,61,.16),0 5px 20px rgba(105,167,149,.09),inset 0 1px rgba(255,255,255,.98);-webkit-backdrop-filter:blur(20px) saturate(125%);backdrop-filter:blur(20px) saturate(125%);animation:login-enter .42s cubic-bezier(.2,.7,.2,1) both}}
+.box::before{{position:absolute;inset:12px;content:"";pointer-events:none;border:1px solid rgba(105,167,149,.20);border-radius:50%;box-shadow:inset 0 0 28px rgba(105,167,149,.035)}}
+.box>*{{position:relative;z-index:1}}.brand{{display:flex;align-items:center;justify-content:center;gap:12px;margin:0 0 20px;color:#15413b}}
+.brand-mark{{display:block;flex:0 0 58px;width:58px;height:58px;overflow:hidden;border:1px solid rgba(105,167,149,.32);border-radius:18px;box-shadow:0 11px 25px rgba(29,80,72,.22),inset 0 1px rgba(255,255,255,.8)}}
 .brand-mark svg{{display:block;width:100%;height:100%}}
 .brand-name{{font-size:25px;font-weight:900;letter-spacing:.1px}}
-.login-eyebrow{{margin:0 0 10px;color:#684c2a;font-size:13px;font-weight:800;letter-spacing:.1px;text-align:center;line-height:1.9}}
+.login-eyebrow{{margin:0 0 10px;color:#2a685d;font-size:13px;font-weight:800;letter-spacing:.1px;text-align:center;line-height:1.9}}
 #loginForm{{display:grid;width:min(100%,360px);margin-inline:auto;gap:10px}}
-label{{margin:3px 0 -1px;color:#342f27;font-size:14px;font-weight:800;line-height:1.6;text-align:right}}
-input{{width:100%;min-width:0;min-height:48px;padding:12px 16px;border:1px solid rgba(116,91,50,.30);border-radius:12px;background:#fff;color:#24221d;direction:ltr;text-align:center;font-family:inherit;font-size:15px;box-shadow:inset 0 1px 3px rgba(62,49,27,.045);transition:border-color .18s ease,box-shadow .18s ease,background .18s ease}}
-input:hover{{border-color:#977440;background:#fff}}
-input:focus{{outline:0;border-color:#8b6736;background:#fff;box-shadow:0 0 0 4px rgba(181,139,90,.22),0 8px 20px rgba(62,49,27,.09)}}
-button{{width:100%;min-height:48px;margin-top:8px;padding:12px 18px;border:1px solid rgba(255,255,255,.40);border-radius:12px;background:linear-gradient(125deg,#5d543f,#a47b4e);color:#fff;font:inherit;font-size:15px;font-weight:850;box-shadow:0 13px 27px rgba(86,68,40,.26),inset 0 1px rgba(255,255,255,.2);cursor:pointer;transition:transform .18s ease,box-shadow .18s ease,filter .18s ease}}
-button:hover:not(:disabled){{transform:translateY(-2px);filter:brightness(1.08);box-shadow:0 18px 34px rgba(86,68,40,.31),inset 0 1px rgba(255,255,255,.25)}}
-button:focus-visible{{outline:3px solid rgba(181,139,90,.48);outline-offset:4px}}
+label{{margin:3px 0 -1px;color:#17443e;font-size:14px;font-weight:800;line-height:1.6;text-align:right}}
+input{{width:100%;min-width:0;min-height:48px;padding:12px 16px;border:1px solid rgba(49,117,105,.30);border-radius:12px;background:#fff;color:#0f322e;direction:ltr;text-align:center;font-family:inherit;font-size:15px;box-shadow:inset 0 1px 3px rgba(22,67,61,.045);transition:border-color .18s ease,box-shadow .18s ease,background .18s ease}}
+input:hover{{border-color:#459282;background:#fff}}
+input:focus{{outline:0;border-color:#3a8778;background:#fff;box-shadow:0 0 0 4px rgba(105,167,149,.22),0 8px 20px rgba(22,67,61,.09)}}
+button{{width:100%;min-height:48px;margin-top:8px;padding:12px 18px;border:1px solid rgba(255,255,255,.40);border-radius:12px;background:linear-gradient(125deg,#2d6f63,#569c8b);color:#fff;font:inherit;font-size:15px;font-weight:850;box-shadow:0 13px 27px rgba(35,91,82,.26),inset 0 1px rgba(255,255,255,.2);cursor:pointer;transition:transform .18s ease,box-shadow .18s ease,filter .18s ease}}
+button:hover:not(:disabled){{transform:translateY(-2px);filter:brightness(1.08);box-shadow:0 18px 34px rgba(35,91,82,.31),inset 0 1px rgba(255,255,255,.25)}}
+button:focus-visible{{outline:3px solid rgba(105,167,149,.48);outline-offset:4px}}
 button:disabled{{opacity:.68;cursor:wait;box-shadow:none}}
 #message{{min-height:24px;margin-top:6px;color:#874333;font-size:13px;font-weight:700;line-height:1.7;text-align:center}}
 @keyframes login-enter{{from{{opacity:0;transform:translateY(8px) scale(.99)}}to{{opacity:1;transform:translateY(0) scale(1)}}}}
