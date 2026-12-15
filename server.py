@@ -388,6 +388,7 @@ def get_ifb_instrument_details(symbol: str) -> dict:
         "https://www.ifb.ir/Instrumentsmfi.aspx?id=" + quote(instrument_id)
     )
     labels = {
+        normalized_symbol("تاریخ انتشار"): "issueDate",
         normalized_symbol("تاریخ سررسید"): "maturityDate",
         normalized_symbol("تاریخ پرداخت اولین سود"): "firstCouponDate",
         normalized_symbol("مواعد پرداخت سود"): "couponInterval",
@@ -416,12 +417,13 @@ def get_ifb_instrument_details(symbol: str) -> dict:
         "ytm": market_record.get("ytm"),
         "ytmDate": market_record.get("ytmDate"),
         "ifbPrice": market_record.get("ifbPrice"),
+        "issueDate": fields.get("issueDate"),
         "maturityDate": fields.get("maturityDate") or market_record.get("maturityDate"),
         "firstCouponDate": fields.get("firstCouponDate"),
         "couponInterval": fields.get("couponInterval"),
         "couponIntervalMonths": _ifb_interval_months(fields.get("couponInterval")),
         "issuer": fields.get("issuer"),
-        "couponRate": _ifb_number(fields.get("couponRate")),
+        "couponRate": _ifb_number(fields.get("couponRate"), percent=True),
         "faceValue": face_value,
         "couponPayments": coupon_payments,
         "instrumentType": fields.get("instrumentType"),
@@ -981,7 +983,7 @@ def _fetch_debt_market_snapshot(force_refresh: bool = False) -> dict:
                 }
                 reference = references.get(ins_code, {})
                 market_item["isin"] = reference.get("isin") or _normalize_shareholder_isin(row.get("cIsin") or watch_row.get("cIsin")) or None
-                for field in ("ytm", "ytmDate", "ifbPrice", "maturityDate", "firstCouponDate", "couponInterval",
+                for field in ("ytm", "ytmDate", "ifbPrice", "issueDate", "maturityDate", "firstCouponDate", "couponInterval",
                               "couponIntervalMonths", "issuer", "couponRate", "faceValue", "couponPayments",
                               "instrumentType", "marketMaker", "ifbId", "ifbUrl"):
                     if reference.get(field) not in (None, ""):
