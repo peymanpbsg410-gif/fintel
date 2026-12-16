@@ -664,6 +664,9 @@ def _reference_db():
                     if "manual_lock" not in bond_columns:
                         initial.execute("ALTER TABLE bond_database ADD COLUMN manual_lock INTEGER NOT NULL DEFAULT 0")
                         initial.execute("UPDATE bond_database SET manual_lock=1 WHERE manual_json NOT IN ('{}', '') OR official_json IN ('{}', '')")
+                    initial.execute("""CREATE TABLE IF NOT EXISTS shared_fee_settings (
+                        id INTEGER PRIMARY KEY CHECK(id=1), rows_json TEXT NOT NULL,
+                        revision INTEGER NOT NULL, updated_at TEXT NOT NULL)""")
                     initial.execute("""CREATE TABLE IF NOT EXISTS calculator_message_settings (username TEXT PRIMARY KEY, channel TEXT NOT NULL, chat_id TEXT NOT NULL, sms_phone TEXT NOT NULL, bot_token TEXT NOT NULL)""")
                     initial.commit()
                 finally:
@@ -883,6 +886,59 @@ def save_bond_database(payload):
             VALUES(?,?,'{}',?,?,1) ON CONFLICT(symbol_key) DO UPDATE SET symbol=excluded.symbol,
             manual_json=excluded.manual_json,updated_at=excluded.updated_at,manual_lock=1""",
             (key, symbol, json.dumps(manual, ensure_ascii=False), now))
+
+
+def get_shared_fee_settings():
+    with _reference_db() as connection:
+        row = connection.execute("SELECT rows_json,revision,updated_at FROM shared_fee_settings WHERE id=1").fetchone()
+    if not row:
+        return {"rows": None, "revision": 0, "updatedAt": None}
+    return {"rows": json.loads(row["rows_json"]), "revision": row["revision"], "updatedAt": row["updated_at"]}
+
+
+def save_shared_fee_settings(payload):
+    import math
+    rows, revision = payload.get("rows"), payload.get("revision")
+    if not isinstance(rows, list) or len(rows) != 6 or isinstance(revision, bool) or not isinstance(revision, int) or revision < 0:
+        raise ValueError("اطلاعات ضرایب معتبر نیست؛ صفحه را تازه کنید.")
+    clean = []
+    for row in rows:
+        if not isinstance(row, dict) or not isinstance(row.get("name"), str):
+            raise ValueError("عنوان ردیف کارمزد معتبر نیست.")
+        name = row["name"].strip()
+        if not name or len(name) > 100:
+            raise ValueError("عنوان هر ردیف باید بین ۱ تا ۱۰۰ نویسه باشد.")
+        item = {"name": name}
+        for key in ("buyRate", "buyCap", "sellRate", "sellCap"):
+            raw = row.get(key, "")
+            if not isinstance(raw, (str, int, float)) or isinstance(raw, bool):
+                raise ValueError("ضریب یا سقف واردشده معتبر نیست.")
+            text = str(raw).strip()
+            if len(text) > 80:
+                raise ValueError("مقدار ضریب یا سقف بیش از اندازه طولانی است.")
+            if text:
+                normalized = _ifb_digits(text).replace(",", "").replace("٬", "").replace("،", "").replace("٫", ".")
+                normalized = re.sub(r"\s+", "", normalized)
+                try:
+                    number = float(normalized)
+                except ValueError:
+                    raise ValueError("ضریب‌ها و سقف‌ها باید عدد معتبر باشند.")
+                if not math.isfinite(number) or number < 0 or (key.endswith("Rate") and number > 100):
+                    raise ValueError("ضریب‌ها باید بین صفر تا ۱۰۰ و سقف‌ها نامنفی باشند.")
+            item[key] = text
+        clean.append(item)
+    now = datetime.now(TEHRAN_TZ).isoformat(timespec="seconds")
+    with _reference_db() as connection:
+        connection.execute("BEGIN IMMEDIATE")
+        old = connection.execute("SELECT revision FROM shared_fee_settings WHERE id=1").fetchone()
+        current_revision = old["revision"] if old else 0
+        if revision != current_revision:
+            raise RuntimeError("ضرایب توسط کاربر دیگری تغییر کرده‌اند؛ ابتدا دریافت مجدد را بزنید.")
+        next_revision = current_revision + 1
+        connection.execute("""INSERT INTO shared_fee_settings(id,rows_json,revision,updated_at) VALUES(1,?,?,?)
+            ON CONFLICT(id) DO UPDATE SET rows_json=excluded.rows_json,revision=excluded.revision,updated_at=excluded.updated_at""",
+            (json.dumps(clean, ensure_ascii=False), next_revision, now))
+    return {"rows": clean, "revision": next_revision, "updatedAt": now}
 
 
 def get_calculator_message_settings(username):
@@ -2559,7 +2615,7 @@ input{{text-align:left}}
 
     def do_POST(self):
         parsed = urlsplit(self.path)
-        if parsed.path not in ("/api/auth/setup", "/api/auth/login", "/api/auth/logout", "/api/auth/users", "/api/auth/users/update", "/api/auth/account", "/api/market-history/settings", "/api/shareholders/settings", "/api/shareholders/history/capture", "/api/bond-database", "/api/bond-database/sync", "/api/calculator-message/settings", "/api/calculator-message/send"):
+        if parsed.path not in ("/api/auth/setup", "/api/auth/login", "/api/auth/logout", "/api/auth/users", "/api/auth/users/update", "/api/auth/account", "/api/market-history/settings", "/api/shareholders/settings", "/api/shareholders/history/capture", "/api/bond-database", "/api/bond-database/sync", "/api/calculator-message/settings", "/api/calculator-message/send", "/api/shared-fee-settings"):
             return self.send_json(404, {"success": False, "message": "مسیر پیدا نشد."})
         if parsed.path == "/api/auth/setup" and os.environ.get("FINTELMP_ALLOW_WEB_SETUP", "1") != "1":
             return self.send_json(404, {"success": False, "message": "راه‌اندازی حساب از طریق مرورگر غیرفعال است."})
@@ -2641,6 +2697,15 @@ input{{text-align:left}}
         current_user = self.authenticated_user()
         if not current_user:
             return self.send_json(401, {"success": False, "message": "برای ادامه وارد سایت شوید."})
+        if parsed.path == "/api/shared-fee-settings":
+            try:
+                return self.send_json(200, {"success": True, **save_shared_fee_settings(payload)})
+            except ValueError as exc:
+                return self.send_json(400, {"success": False, "message": str(exc)})
+            except RuntimeError as exc:
+                return self.send_json(409, {"success": False, "message": str(exc)})
+            except sqlite3.Error:
+                return self.send_json(500, {"success": False, "message": "ذخیره ضرایب در سرور انجام نشد."})
         if parsed.path == "/api/calculator-message/settings":
             try:
                 save_calculator_message_settings(current_user["username"], payload)
@@ -2824,6 +2889,11 @@ input{{text-align:left}}
             return self.send_login_page()
         if not current_user:
             return self.send_json(401, {"success": False, "message": "برای مشاهده سایت وارد شوید."})
+        if parsed.path == "/api/shared-fee-settings":
+            try:
+                return self.send_json(200, {"success": True, **get_shared_fee_settings()})
+            except (sqlite3.Error, ValueError):
+                return self.send_json(500, {"success": False, "message": "دریافت ضرایب از سرور انجام نشد."})
         if parsed.path == "/api/shareholders/settings":
             return self.send_json(200, {"success": True, "settings": get_shareholder_history_settings()})
         if parsed.path == "/api/calculator-message/settings":
