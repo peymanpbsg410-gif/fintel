@@ -5,7 +5,7 @@ const search=document.getElementById('bondRepoSearch');
 const editor=document.getElementById('bondRepoEditor');
 const form=document.getElementById('bondRepoForm');
 const formStatus=document.getElementById('bondRepoFormStatus');
-let items=[],pollTimer=0;
+let items=[],pollTimer=0,editingStorageKey='';
 const fields=['name','issueDate','maturityDate','couponRate','couponIntervalMonths','faceValue','description'];
 const show=value=>value===undefined||value===null||value===''?'—':String(value);
 function render(){
@@ -21,7 +21,7 @@ function render(){
   if(!filtered.length){const tr=document.createElement('tr'),td=document.createElement('td');td.colSpan=9;td.textContent=items.length?'نتیجه‌ای یافت نشد.':'هنوز اطلاعاتی ثبت نشده است.';tr.appendChild(td);rows.appendChild(tr);}
 }
 function edit(item){
-  form.reset();formStatus.textContent='';editor.hidden=false;form.elements.symbol.readOnly=!!item;
+  form.reset();formStatus.textContent='';editor.hidden=false;form.elements.symbol.readOnly=!!item;editingStorageKey=item?.storageKey||'';
   form.elements.symbol.value=item?.symbol||'';
   document.getElementById('bondRepoFormTitle').textContent=item?'ویرایش اطلاعات دستی '+item.symbol:'ثبت مشخصات اوراق';
   for(const field of fields){
@@ -47,7 +47,7 @@ document.getElementById('bondRepoSync').addEventListener('click',async()=>{
 });
 form.addEventListener('submit',async event=>{
   event.preventDefault();formStatus.textContent='در حال ذخیره…';
-  try{const payload=Object.fromEntries(new FormData(form));const response=await fetch('/api/bond-database',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(payload)});const data=await response.json();if(!response.ok)throw Error(data.message);editor.hidden=true;await load();status.textContent='مشخصات اوراق ذخیره شد.';}catch(error){formStatus.textContent=error.message||'ذخیره انجام نشد.';}
+  try{const payload=Object.fromEntries(new FormData(form));if(editingStorageKey)payload.storageKey=editingStorageKey;const response=await fetch('/api/bond-database',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(payload)});const data=await response.json();if(!response.ok)throw Error(data.message);editor.hidden=true;await load();status.textContent='مشخصات اوراق ذخیره شد.';}catch(error){formStatus.textContent=error.message||'ذخیره انجام نشد.';}
 });
 load().catch(report);
 })();

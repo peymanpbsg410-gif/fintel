@@ -655,7 +655,8 @@ def _reference_db():
                         ins_code TEXT PRIMARY KEY, isin TEXT, symbol TEXT NOT NULL, name TEXT,
                         category TEXT, static_json TEXT NOT NULL DEFAULT '{}', active INTEGER NOT NULL DEFAULT 1,
                         updated_at TEXT NOT NULL)""")
-                    initial.execute("CREATE UNIQUE INDEX IF NOT EXISTS instruments_isin_unique ON instruments(isin) WHERE isin IS NOT NULL AND isin <> ''")
+                    initial.execute("DROP INDEX IF EXISTS instruments_isin_unique")
+                    initial.execute("CREATE INDEX IF NOT EXISTS instruments_isin_idx ON instruments(isin)")
                     initial.execute("""CREATE TABLE IF NOT EXISTS bond_database (
                         symbol_key TEXT PRIMARY KEY, symbol TEXT NOT NULL, official_json TEXT NOT NULL DEFAULT '{}',
                         manual_json TEXT NOT NULL DEFAULT '{}', updated_at TEXT NOT NULL)""")
@@ -714,12 +715,14 @@ def _bond_database_upsert_official(catalog, records):
     for row in catalog.get("data", []):
         symbol = str(row.get("symbol") or "").strip()
         if symbol:
-            by_symbol[normalized_symbol(symbol)] = {"symbol": symbol, **{key: row[key] for key in _bond_fields if row.get(key) not in (None, "")}}
+            by_symbol[normalized_symbol(symbol)] = {"symbol": symbol, **{key: row[key] for key in (*_bond_fields, "ifbId", "ifbUrl") if row.get(key) not in (None, "")}}
     for record in records:
         symbol = record[2]
         key = normalized_symbol(symbol)
         detail = json.loads(record[5] or "{}")
         item = by_symbol.setdefault(key, {"symbol": symbol})
+        if record[1]:
+            item["isin"] = _normalize_shareholder_isin(record[1])
         if record[3]:
             item["name"] = record[3]
         item.update({field: detail[field] for field in _bond_fields if detail.get(field) not in (None, "")})
@@ -743,12 +746,31 @@ def get_bond_database():
         _bond_database_upsert_official({"data": []}, references)
         with _reference_db() as connection:
             rows = connection.execute("SELECT * FROM bond_database ORDER BY symbol").fetchall()
-    result = []
+    references_by_symbol = {}
+    for reference in _get_reference_map(include_inactive=True).values():
+        key = normalized_symbol(reference.get("symbol"))
+        isin = _normalize_shareholder_isin(reference.get("isin"))
+        if key and isin:
+            references_by_symbol.setdefault(key, set()).add(isin)
+    grouped = {}
     for row in rows:
         official = json.loads(row["official_json"] or "{}")
         manual = json.loads(row["manual_json"] or "{}")
-        result.append({**official, **manual, "symbol": row["symbol"], "manual": manual, "updatedAt": row["updated_at"]})
-    return result
+        candidates = references_by_symbol.get(row["symbol_key"], set())
+        isin = _normalize_shareholder_isin(official.get("isin"))
+        if not isin and len(candidates) == 1:
+            isin = next(iter(candidates))
+        identity = "isin:" + isin if isin else "symbol:" + row["symbol_key"]
+        item = {**official, **manual, "symbol": row["symbol"], "isin": isin,
+                "manual": manual, "updatedAt": row["updated_at"], "storageKey": row["symbol_key"]}
+        grouped.setdefault(identity, []).append(item)
+    result = []
+    for entries in grouped.values():
+        entries.sort(key=lambda item: (not bool(item.get("ifbId") or item.get("ifbUrl")), len(normalized_symbol(item["symbol"]))))
+        chosen = entries[0].copy()
+        chosen["aliases"] = list(dict.fromkeys(item["symbol"] for item in entries))
+        result.append(chosen)
+    return sorted(result, key=lambda item: normalized_symbol(item["symbol"]))
 
 
 def save_bond_database(payload):
@@ -756,6 +778,13 @@ def save_bond_database(payload):
     key = normalized_symbol(symbol)
     if not key or len(symbol) > 60:
         raise ValueError("نماد معتبر وارد کنید.")
+    storage_key = str(payload.get("storageKey") or "").strip()
+    if storage_key:
+        with _reference_db() as connection:
+            existing = connection.execute("SELECT symbol FROM bond_database WHERE symbol_key=?", (storage_key,)).fetchone()
+        if not existing or normalized_symbol(existing["symbol"]) != key:
+            raise ValueError("نماد انتخاب‌شده در پایگاه داده پیدا نشد.")
+        key = storage_key
     manual = {}
     for field in _bond_fields:
         value = payload.get(field)
@@ -857,7 +886,7 @@ def start_bond_database_sync():
 
 
 def _refresh_reference_data(require_ifb: bool = False) -> dict:
-    targets = _fetch_shareholder_instrument_targets()
+    targets = _fetch_shareholder_instrument_targets(deduplicate=False)
     try:
         catalog = get_ifb_catalog(force_refresh=True)
     except Exception as exc:
@@ -887,8 +916,6 @@ def _refresh_reference_data(require_ifb: bool = False) -> dict:
     with ThreadPoolExecutor(max_workers=6) as executor:
         records = list(executor.map(make_record, targets))
     with _reference_db() as connection:
-        connection.executemany("DELETE FROM instruments WHERE isin=? AND ins_code<>?",
-                               [(record[1], record[0]) for record in records if record[1]])
         connection.execute("UPDATE instruments SET active=0")
         connection.executemany("""INSERT INTO instruments
             (ins_code,isin,symbol,name,category,static_json,active,updated_at) VALUES (?,?,?,?,?,?,1,?)
@@ -1815,7 +1842,7 @@ def _get_instrument_isin(ins_code: str, known_isin: str = "") -> str:
     return isin
 
 
-def _fetch_shareholder_instrument_targets() -> list[dict]:
+def _fetch_shareholder_instrument_targets(deduplicate: bool = True) -> list[dict]:
     """Fetch the active debt universe and deduplicate instruments by exact ISIN."""
     query = urlencode(DEBT_MARKET_PARAMS, doseq=True)
     watch_url = f"{TSETMC_API}/ClosingPrice/GetMarketWatch?{query}"
@@ -1893,7 +1920,8 @@ def _fetch_shareholder_instrument_targets() -> list[dict]:
         if existing is None or display_priority(target) > display_priority(existing):
             unique_targets[identity] = target
 
-    targets = list(unique_targets.values())
+    if deduplicate:
+        targets = list(unique_targets.values())
     for target in targets:
         target.pop("_volume", None)
     targets.sort(key=lambda item: normalized_symbol(item["symbol"]))

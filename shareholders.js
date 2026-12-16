@@ -27,7 +27,7 @@ function shareholderInstrument(item) {
     const holders = item[hasIsin ? 4 : 3];
     return {
       insCode:String(item[0] || ""),
-      symbol:String(item[1] || ""),
+      symbol:canonicalBondSymbol({symbol:item[1],isin:hasIsin?item[3]:""}),
       name:String(item[2] || ""),
       isin:hasIsin ? String(item[3] || "") : "",
       holders:(Array.isArray(holders) ? holders : []).map(shareholderHolder)
@@ -37,7 +37,7 @@ function shareholderInstrument(item) {
   return {
     ...row,
     insCode:String(row.insCode || ""),
-    symbol:String(row.symbol || ""),
+    symbol:canonicalBondSymbol(row),
     name:String(row.name || ""),
     isin:String(row.isin || row.cIsin || ""),
     holders:(Array.isArray(row.holders) ? row.holders : []).map(shareholderHolder)
