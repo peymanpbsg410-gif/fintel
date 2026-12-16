@@ -9,10 +9,10 @@
 <link rel="preconnect" href="https://cdn.jsdelivr.net" crossorigin>
 <link href="https://cdn.jsdelivr.net/gh/rastikerdar/vazirmatn@v33.003/Vazirmatn-font-face.css" rel="stylesheet">
 <link rel="icon" type="image/svg+xml" href="fintelmp-logo.svg?v=palette-green-v1">
-<link rel="stylesheet" href="style.css?v=layout-v3">
-<script src="script.js?v=isin-search-v1" defer></script>
-<script src="ytm-calculator.js?v=layout-v3" defer></script>
-<script src="bond-database.js?v=isin-search-v1" defer></script>
+<link rel="stylesheet" href="style.css?v=repository-v2">
+<script src="script.js?v=repository-v2" defer></script>
+<script src="ytm-calculator.js?v=repository-v2" defer></script>
+<script src="bond-database.js?v=repository-v2" defer></script>
 <script src="calculator-messages.js?v=1" defer></script>
 <script src="shareholders.js?v=isin-search-v1" defer></script>
 </head>
@@ -103,9 +103,9 @@
 <section id="bond-repository" class="page">
 <div class="dashboard-heading"><div class="dashboard-heading-copy"><h2>پایگاه داده اوراق</h2><p>مشخصات دریافتی از فرابورس و اطلاعات ثبت‌شده توسط شما</p></div></div>
 <section class="glass card bond-repository-card">
-<div class="bond-repository-toolbar"><label>جست‌وجوی اوراق<input id="bondRepoSearch" type="search" placeholder="نماد یا نام اوراق"></label><div class="bond-repository-actions"><button class="btn-primary" id="bondRepoSync" type="button" title="دریافت آخرین اطلاعات اوراق از فرابورس">به‌روزرسانی اطلاعات از فرابورس</button><button class="btn-soft" id="bondRepoNew" type="button">ثبت اوراق جدید</button></div></div>
+<div class="bond-repository-toolbar"><label>جست‌وجوی اوراق<input id="bondRepoSearch" type="search" placeholder="نماد یا نام اوراق"></label><div class="bond-repository-actions"><button class="btn-primary" id="bondRepoSync" type="button" title="دریافت آخرین اطلاعات اوراق از فرابورس">به‌روزرسانی اطلاعات از فرابورس</button><button class="btn-soft" id="bondRepoExport" type="button">خروجی اکسل</button><button class="btn-soft" id="bondRepoNew" type="button">ثبت اوراق جدید</button></div></div>
 <p class="bond-repository-status" id="bondRepoStatus" role="status" aria-live="polite">در حال دریافت اطلاعات…</p>
-<div class="table-scroll bond-repository-table"><table><thead><tr><th>نماد</th><th>نام اوراق</th><th>تاریخ انتشار</th><th>تاریخ سررسید</th><th>نرخ سود</th><th>دوره پرداخت</th><th>ارزش اسمی (ریال)</th><th>توضیحات</th><th>عملیات</th></tr></thead><tbody id="bondRepoRows"></tbody></table></div>
+<div class="table-scroll bond-repository-table"><table><thead><tr><th>نماد</th><th>نام اوراق</th><th>تاریخ انتشار</th><th>تاریخ سررسید</th><th>نرخ سود</th><th>دوره پرداخت</th><th>ارزش اسمی (ریال)</th><th>توضیحات</th><th>منبع اطلاعات</th><th>عملیات</th></tr></thead><tbody id="bondRepoRows"></tbody></table></div>
 </section>
 <section class="glass card bond-repository-card" id="bondRepoEditor" hidden><h3 id="bondRepoFormTitle">ثبت مشخصات اوراق</h3><p>برای ویرایش اطلاعات فرابورس، فقط مقادیر دلخواه خود را وارد کنید. فیلد خالی از اطلاعات فرابورس استفاده می‌کند.</p>
 <form id="bondRepoForm"><div class="bond-repository-grid">
@@ -276,6 +276,7 @@
 </div></section>
 </section>
 </main>
+<div id="bondSyncOverlay" class="bond-sync-overlay" role="dialog" aria-modal="true" aria-labelledby="bondSyncTitle" tabindex="-1" hidden><div class="bond-sync-dialog"><span class="bond-sync-spinner" aria-hidden="true"></span><h2 id="bondSyncTitle">در حال به‌روزرسانی اطلاعات</h2><p id="bondSyncMessage" aria-live="polite">لطفاً تا پایان دریافت اطلاعات فرابورس منتظر بمانید.</p></div></div>
 <div id="modal" class="modal" aria-hidden="true"><div class="glass modal-box" role="dialog" aria-modal="true" aria-label="جزئیات اوراق"><button id="modalCloseButton" class="close" type="button" aria-label="بستن جزئیات">×</button><div id="modalBody"></div></div></div>
 <footer class="site-footer"><img src="fintelmp-logo.svg?v=palette-green-v1" alt="" width="34" height="34"><div class="footer-copy"><b class="footer-brand">Fintelmp</b><span>سامانه پایش و تحلیل بازار اوراق بدهی</span></div></footer>
 

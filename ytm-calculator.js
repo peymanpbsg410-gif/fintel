@@ -278,7 +278,13 @@ const symbolStatus=field('symbolStatus');
 let symbolRequest=0,symbolTimer=0;
 let symbolEntries=[],symbolActive=-1;
 function calculatorSymbols(){
-  return (window.bondDatabaseItems||[]).map(row=>({symbol:canonicalBondSymbol(row)||row.symbol,row}));
+  const unique=new Map();
+  for(const row of (window.bondDatabaseItems||[])){
+    const symbol=canonicalBondSymbol(row)||row.symbol, key=normalizedKey(symbol);
+    const existing=unique.get(key);
+    if(!existing||(!existing.row.isManual&&row.isManual))unique.set(key,{symbol,row});
+  }
+  return [...unique.values()];
 }
 function closeCalculatorSuggestions(){symbolOptions.hidden=true;symbolSearch.setAttribute('aria-expanded','false');symbolSearch.removeAttribute('aria-activedescendant');symbolActive=-1;}
 function refreshCalculatorSymbols(){

@@ -660,6 +660,10 @@ def _reference_db():
                     initial.execute("""CREATE TABLE IF NOT EXISTS bond_database (
                         symbol_key TEXT PRIMARY KEY, symbol TEXT NOT NULL, official_json TEXT NOT NULL DEFAULT '{}',
                         manual_json TEXT NOT NULL DEFAULT '{}', updated_at TEXT NOT NULL)""")
+                    bond_columns = {row[1] for row in initial.execute("PRAGMA table_info(bond_database)")}
+                    if "manual_lock" not in bond_columns:
+                        initial.execute("ALTER TABLE bond_database ADD COLUMN manual_lock INTEGER NOT NULL DEFAULT 0")
+                        initial.execute("UPDATE bond_database SET manual_lock=1 WHERE manual_json NOT IN ('{}', '') OR official_json IN ('{}', '')")
                     initial.execute("""CREATE TABLE IF NOT EXISTS calculator_message_settings (username TEXT PRIMARY KEY, channel TEXT NOT NULL, chat_id TEXT NOT NULL, sms_phone TEXT NOT NULL, bot_token TEXT NOT NULL)""")
                     initial.commit()
                 finally:
@@ -710,6 +714,12 @@ _bond_sync_status = {"running": False, "message": ""}
 _bond_fields = ("name", "issueDate", "maturityDate", "couponRate", "couponIntervalMonths", "faceValue", "description", "firstCouponDate")
 
 
+def _bond_board_alias_pair(first, second):
+    first, second = normalized_symbol(first), normalized_symbol(second)
+    short, long = sorted((first, second), key=len)
+    return bool(re.fullmatch(r"اراد\d{3}", short) and len(long) == len(short) + 1 and long.startswith(short) and long[-1] in "1234")
+
+
 def _bond_database_upsert_official(catalog, records):
     by_symbol = {}
     for row in catalog.get("data", []):
@@ -728,7 +738,37 @@ def _bond_database_upsert_official(catalog, records):
         item.update({field: detail[field] for field in _bond_fields if detail.get(field) not in (None, "")})
     updated = datetime.now(TEHRAN_TZ).isoformat(timespec="seconds")
     with _reference_db() as connection:
+        locked = connection.execute("SELECT symbol_key,official_json FROM bond_database WHERE manual_lock=1").fetchall()
+        isins = {}
+        for record in records:
+            key = normalized_symbol(record[2])
+            isin = _normalize_shareholder_isin(record[1])
+            if key and isin:
+                isins.setdefault(key, set()).add(isin)
         for key, item in by_symbol.items():
+            isin = _normalize_shareholder_isin(item.get("isin"))
+            if isin:
+                isins.setdefault(key, set()).add(isin)
+        protected = set()
+        protected_isins = set()
+        for row in locked:
+            protected.add(row["symbol_key"])
+            protected_isins.update(isins.get(row["symbol_key"], set()))
+            saved_isin = _normalize_shareholder_isin(json.loads(row["official_json"] or "{}").get("isin"))
+            if saved_isin:
+                protected_isins.add(saved_isin)
+        for key, known in isins.items():
+            if known & protected_isins:
+                protected.add(key)
+        for key in list(protected):
+            for candidate in by_symbol:
+                if _bond_board_alias_pair(key, candidate):
+                    left, right = isins.get(key, set()), isins.get(candidate, set())
+                    if not left or not right or left & right:
+                        protected.add(candidate)
+        for key, item in by_symbol.items():
+            if key in protected or _normalize_shareholder_isin(item.get("isin")) in protected_isins:
+                continue
             previous = connection.execute("SELECT official_json FROM bond_database WHERE symbol_key=?", (key,)).fetchone()
             official = json.loads(previous[0]) if previous else {}
             official.update(item)
@@ -762,12 +802,36 @@ def get_bond_database():
             isin = next(iter(candidates))
         identity = "isin:" + isin if isin else "symbol:" + row["symbol_key"]
         item = {**official, **manual, "symbol": row["symbol"], "isin": isin,
-                "manual": manual, "updatedAt": row["updated_at"], "storageKey": row["symbol_key"]}
+                "manual": manual, "isManual": bool(row["manual_lock"]), "updatedAt": row["updated_at"],
+                "storageKey": row["symbol_key"], "storageSymbol": row["symbol"]}
         grouped.setdefault(identity, []).append(item)
+    symbols = {normalized_symbol(item["symbol"]): identity for identity, entries in grouped.items() for item in entries}
+    for identity in list(grouped):
+        if identity not in grouped:
+            continue
+        for item in list(grouped[identity]):
+            key = normalized_symbol(item["symbol"])
+            if not re.fullmatch(r"اراد\d{3}[1-4]", key):
+                continue
+            base_identity = symbols.get(key[:-1])
+            if not base_identity or base_identity == identity or base_identity not in grouped:
+                continue
+            base = grouped[base_identity]
+            base_isins = {entry["isin"] for entry in base if entry["isin"]}
+            own_isins = {entry["isin"] for entry in grouped[identity] if entry["isin"]}
+            if base_isins and own_isins and base_isins.isdisjoint(own_isins):
+                continue
+            base.extend(grouped.pop(identity))
+            break
     result = []
     for entries in grouped.values():
-        entries.sort(key=lambda item: (not bool(item.get("ifbId") or item.get("ifbUrl")), len(normalized_symbol(item["symbol"]))))
+        display = min(entries, key=lambda item: (len(normalized_symbol(item["symbol"])), not bool(item.get("ifbId") or item.get("ifbUrl"))))
+        entries.sort(key=lambda item: (not item["isManual"], normalized_symbol(item["symbol"]) != normalized_symbol(display["symbol"])))
         chosen = entries[0].copy()
+        chosen["symbol"] = display["symbol"]
+        if normalized_symbol(chosen["symbol"]) == "اراد2544":
+            chosen["symbol"] = "اراد254"
+        chosen["isin"] = chosen["isin"] or next((item["isin"] for item in entries if item["isin"]), "")
         chosen["aliases"] = list(dict.fromkeys(item["symbol"] for item in entries))
         result.append(chosen)
     return sorted(result, key=lambda item: normalized_symbol(item["symbol"]))
@@ -782,8 +846,9 @@ def save_bond_database(payload):
     if storage_key:
         with _reference_db() as connection:
             existing = connection.execute("SELECT symbol FROM bond_database WHERE symbol_key=?", (storage_key,)).fetchone()
-        if not existing or normalized_symbol(existing["symbol"]) != key:
+        if not existing or normalized_symbol(existing["symbol"]) != normalized_symbol(payload.get("storageSymbol") or symbol):
             raise ValueError("نماد انتخاب‌شده در پایگاه داده پیدا نشد.")
+        symbol = existing["symbol"]
         key = storage_key
     manual = {}
     for field in _bond_fields:
@@ -814,9 +879,9 @@ def save_bond_database(payload):
             manual[field] = text
     now = datetime.now(TEHRAN_TZ).isoformat(timespec="seconds")
     with _reference_db() as connection:
-        connection.execute("""INSERT INTO bond_database(symbol_key,symbol,official_json,manual_json,updated_at)
-            VALUES(?,?,'{}',?,?) ON CONFLICT(symbol_key) DO UPDATE SET symbol=excluded.symbol,
-            manual_json=excluded.manual_json,updated_at=excluded.updated_at""",
+        connection.execute("""INSERT INTO bond_database(symbol_key,symbol,official_json,manual_json,updated_at,manual_lock)
+            VALUES(?,?,'{}',?,?,1) ON CONFLICT(symbol_key) DO UPDATE SET symbol=excluded.symbol,
+            manual_json=excluded.manual_json,updated_at=excluded.updated_at,manual_lock=1""",
             (key, symbol, json.dumps(manual, ensure_ascii=False), now))
 
 

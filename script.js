@@ -510,7 +510,15 @@ function symbolIdentityMap(){
 function canonicalBondSymbol(row){
   const raw=String(apiField(row,['symbol','lVal18AFC','lva'])||'').trim();
   const isin=String(apiField(row,['isin','ISIN','ISINCode','cIsin'])||'').trim().toUpperCase();
-  return (isin&&symbolIdentityMap().get(isin))||raw;
+  const known=(isin&&symbolIdentityMap().get(isin))||raw;
+  const key=normalizedKey(known);
+  if(key==='اراد2544')return 'اراد254';
+  if(/^اراد\d{3}[1-4]$/.test(key)){
+    const base=key.slice(0,-1), database=window.bondDatabaseItems||[];
+    const match=database.find(item=>normalizedKey(item.symbol)===base);
+    if(match&&(!isin||!match.isin||String(match.isin).toUpperCase()===isin))return match.symbol;
+  }
+  return known;
 }
 function marketSymbolAndBoard(row){
   const raw=String(apiField(row,["symbol","lVal18AFC","lva"])||"").trim();
