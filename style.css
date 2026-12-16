@@ -2607,3 +2607,35 @@ html[data-theme="dark"] body :is(.bond-repository-table th,.market-history-table
 }
 @media(max-width:480px){.header-left .clock-box{display:none}.stats-row{grid-template-columns:1fr 1fr;gap:10px}.stats-row>.stat{padding:13px}.stats-row>.market-status-stat{grid-column:1/-1}.bond-repository-actions{grid-template-columns:1fr}.market-universe{padding:12px}.market-universe-head{align-items:flex-start}.report-channel-card{padding:14px}}
 @media(prefers-reduced-motion:reduce){.header,.tabs.sidebar,.card,.tab,button{scroll-behavior:auto;transition:none!important}}
+
+
+.header{border-radius:22px;align-items:center;gap:20px}
+.logo-wrap{display:flex;align-items:center;gap:13px}
+.brand-copy h1{font-size:clamp(20px,1.6vw,24px);font-weight:800;letter-spacing:.01em}
+.brand-copy p{font-size:12px}
+.header-left{gap:10px;align-items:center}
+.tabs.sidebar{padding:12px;gap:5px}
+.sidebar-topbar{padding:8px 7px 14px;margin-bottom:7px}
+.tabs.sidebar .tab{min-height:50px;padding:8px 10px;gap:12px;border-radius:13px;font-size:14px;font-weight:700;line-height:1.4}
+.tabs.sidebar .nav-icon{width:34px;height:34px;flex:0 0 34px;padding:7px;border-radius:10px;background:rgba(62,142,126,.11);stroke-width:1.75}
+.tabs.sidebar .tab.active .nav-icon{background:rgba(255,255,255,.17)}
+html[data-theme="dark"] .tabs.sidebar .nav-icon{background:rgba(169,205,184,.12)}
+html[data-theme="dark"] .tabs.sidebar .tab.active .nav-icon{background:rgba(18,59,54,.12)}
+.tabs.sidebar .tab:hover{transform:translateX(-2px)}
+:is(.dashboard-heading,.daily-profit-heading,.market-history-heading,.settings-page-heading) h2{font-size:clamp(22px,2vw,28px);font-weight:800}
+.stats-row>.stat{border-radius:18px;gap:5px}
+.stats-row>.stat>span{font-size:13px;font-weight:700;opacity:1}
+.stats-row>.stat>b{font-size:clamp(19px,1.8vw,25px)}
+.stat-note{line-height:1.65}
+.market-universe{border-radius:22px}
+.market-universe-head h3,.market-charts-head h3{font-size:19px;line-height:1.5}
+.market-category-bar{gap:8px}
+.market-category{min-height:40px}
+.market-universe-tools{gap:12px}
+.market-universe-table th,.market-universe-table td{padding-block:13px}
+:is(.bond-repository-card,.daily-profit-import-card,.daily-profit-history-card,.market-history-days-card,.market-history-detail-card,.shareholder-filter-card,.shareholder-view-controls,.shareholder-result-card,.reports-settings-card){box-shadow:0 12px 32px rgba(18,59,54,.06)}
+:is(.btn-primary,.btn-soft,.market-detail-button,.settings-section-button){min-height:42px;border-radius:11px}
+.site-footer{padding-block:20px}
+@media(max-width:1100px){.tabs.sidebar{gap:6px}.tabs.sidebar .tab{flex:0 0 auto}.tabs.sidebar .nav-icon{width:30px;height:30px;flex-basis:30px;padding:6px}}
+@media(max-width:600px){.header{gap:10px}.logo-wrap{gap:8px}.brand-copy h1{font-size:19px}.tabs.sidebar .tab{min-height:44px;gap:7px;font-size:13px}.tabs.sidebar .nav-icon{width:28px;height:28px;flex-basis:28px;padding:5px}.market-universe-table th,.market-universe-table td{padding-block:11px}}
+@media(prefers-reduced-motion:reduce){.tabs.sidebar .tab:hover{transform:none}}
