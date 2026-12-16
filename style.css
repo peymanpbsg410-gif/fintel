@@ -2532,3 +2532,78 @@ html[data-theme="light"] :is(.market-category.active,.tabs .tab.active){backgrou
 html[data-theme="light"] :is(.market-category.active,.tabs .tab.active) *{color:#fff!important}
 html[data-theme="dark"] :is(.market-category.active,.tabs .tab.active){background:#A9CDB8!important;color:#123B36!important}
 html[data-theme="dark"] :is(.market-category.active,.tabs .tab.active) *{color:#123B36!important}
+
+.bond-repository-card{padding:24px;margin-bottom:20px}.bond-repository-toolbar,.bond-repository-actions{display:flex;align-items:end;gap:12px;flex-wrap:wrap}.bond-repository-toolbar{justify-content:space-between}.bond-repository-toolbar label{flex:1;min-width:220px;max-width:440px}.bond-repository-card label{display:grid;gap:8px;font-weight:700}.bond-repository-card input,.bond-repository-card select,.bond-repository-card textarea{width:100%;padding:11px 12px;border:1px solid var(--line);border-radius:10px;background:var(--card);color:var(--ink);font:inherit}.bond-repository-status{min-height:24px;line-height:1.8}.bond-repository-table{overflow:auto}.bond-repository-table table{width:100%;min-width:1050px;border-collapse:collapse}.bond-repository-table th,.bond-repository-table td{padding:13px 10px;text-align:right;border-bottom:1px solid var(--line);font-size:13px}.bond-repository-table th{background:rgba(169,205,184,.25);white-space:nowrap}.bond-repository-table td{font-weight:650;font-variant-numeric:tabular-nums}.bond-repository-table td:nth-child(8){min-width:180px;white-space:normal;overflow-wrap:anywhere}.bond-repository-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:16px;margin:20px 0}.bond-repository-notes{grid-column:1/-1}.bond-repository-card[hidden]{display:none}@media(max-width:700px){.bond-repository-grid{grid-template-columns:1fr}.bond-repository-notes{grid-column:auto}.bond-repository-card{padding:16px}}
+
+:root{--layout-gap:clamp(14px,1.5vw,22px);--layout-radius:20px}
+body{line-height:1.7}
+.header{min-height:76px;gap:18px}
+.header-left{min-width:0;flex-wrap:wrap;justify-content:flex-end}
+.logo-wrap,.brand-copy{min-width:0}
+.brand-copy h1{line-height:1.2}
+.brand-copy p{margin-top:4px;line-height:1.5}
+.tabs.sidebar .tab{min-height:48px;gap:12px;text-align:right}
+.tabs.sidebar .nav-icon{flex:none}
+main{min-height:55vh}
+.page.active{min-width:0}
+:is(.dashboard-heading,.daily-profit-heading,.market-history-heading,.settings-page-heading){margin-bottom:var(--layout-gap)}
+:is(.dashboard-heading,.daily-profit-heading,.market-history-heading,.settings-page-heading) h2{margin-block:0 5px;line-height:1.4}
+:is(.dashboard-heading,.daily-profit-heading,.market-history-heading,.settings-page-heading) p{max-width:75ch;line-height:1.8}
+.stats-row{gap:var(--layout-gap);margin-bottom:var(--layout-gap)}
+.stats-row>.stat{min-width:0;padding:18px;display:flex;flex-direction:column;align-items:stretch;justify-content:flex-start}
+.stats-row>.stat>span{line-height:1.5}
+.stats-row>.stat>b{margin-top:auto;padding-top:8px;font-variant-numeric:tabular-nums}
+.stats-row .market-status-stat>b{margin-top:4px;padding-top:0}
+.market-universe{display:flex;flex-direction:column;gap:0;padding:clamp(16px,1.5vw,24px);overflow:hidden}
+.market-universe-head{order:1;padding:0 0 15px}
+.market-category-bar{order:2;margin-bottom:16px}
+.market-universe-tools{order:3;padding:0 0 16px}
+.market-universe-table{order:4;width:100%;max-height:min(68dvh,760px);border-radius:14px}
+.market-pagination{order:5}
+.market-pagination[hidden]{display:none!important}
+.market-charts-section{order:6;margin-top:24px;padding-top:22px}
+.market-search{flex:1 1 260px;min-width:0}
+.market-sort{flex:0 1 250px}
+.market-universe-table th,.market-universe-table td{vertical-align:middle;font-variant-numeric:tabular-nums}
+.market-universe-table thead th{position:sticky;top:0;z-index:3}
+:is(.table-scroll,.market-universe-table,.daily-profit-table-wrap,.bond-repository-table){max-width:100%;overscroll-behavior-inline:contain;scrollbar-width:thin}
+:is(.bond-repository-table,.daily-profit-table-wrap,.market-history-table-wrap){border-radius:14px}
+:is(.market-history-heading,.daily-profit-heading,.market-universe-head,.market-charts-head,.daily-profit-card-heading,.bond-repository-toolbar){min-width:0;gap:14px}
+:is(.market-history-heading,.daily-profit-heading,.market-universe-head,.market-charts-head,.daily-profit-card-heading,.bond-repository-toolbar)>*{min-width:0}
+:is(.bond-repository-card,.daily-profit-import-card,.daily-profit-history-card,.market-history-days-card,.market-history-detail-card,.shareholder-filter-card,.shareholder-view-controls,.shareholder-result-card,.reports-settings-card){padding:clamp(16px,1.5vw,24px);border-radius:var(--layout-radius)}
+:is(.bond-repository-card,.daily-profit-import-card,.daily-profit-history-card,.shareholder-filter-card,.shareholder-view-controls,.shareholder-result-card){margin-bottom:var(--layout-gap)}
+:is(.market-history-layout,.shareholder-controls,.shareholder-view-controls,.report-channel-grid,.bond-repository-grid){gap:var(--layout-gap)}
+:is(.market-history-layout,.shareholder-controls,.shareholder-view-controls,.report-channel-grid,.bond-repository-grid)>*{min-width:0}
+.bond-repository-toolbar{align-items:end;gap:16px}
+.bond-repository-toolbar label{max-width:520px}
+.bond-repository-actions{align-items:center;gap:10px}
+.bond-repository-status{margin:14px 0;line-height:1.8}
+.bond-repository-table th{position:sticky;top:0;z-index:2}
+.bond-repository-table th,.bond-repository-table td{padding:14px 12px;vertical-align:middle}
+.bond-repository-table td{font-variant-numeric:tabular-nums}
+.settings-sections{gap:8px;padding:8px;margin-bottom:var(--layout-gap)}
+.settings-section-button{min-height:44px;padding-inline:16px}
+.settings-panel .grid-2{grid-template-columns:minmax(0,1fr)}
+.settings-panel .reports-settings-card{max-width:none}
+.report-channel-grid{grid-template-columns:repeat(auto-fit,minmax(min(100%,290px),1fr))}
+.report-channel-card{min-width:0;padding:18px}
+.report-channel-card label+label{margin-top:12px}
+:is(.bond-repository-card,.settings-panel,.shareholder-filter-card,.shareholder-view-controls) :is(input:not([type="checkbox"]),select,textarea){min-height:44px;max-width:100%;line-height:1.5}
+button:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-visible{outline:3px solid #3e8e7e;outline-offset:3px}
+.site-footer{gap:12px}
+.site-footer .footer-copy{min-width:0}
+html[data-theme="light"] body :is(.bond-repository-table th,.market-history-table th,.daily-profit-table th){background:#c9dfd2!important;color:#123b36!important;opacity:1}
+html[data-theme="dark"] body :is(.bond-repository-table th,.market-history-table th,.daily-profit-table th){background:#123b36!important;color:#e4eeea!important;opacity:1}
+@media(max-width:1100px){.header{gap:12px}.stats-row{grid-template-columns:repeat(2,minmax(0,1fr))}.market-universe{padding:16px}}
+@media(max-width:760px){
+  .header{align-items:center}.header-left{gap:6px}.brand-copy p{font-size:12px}
+  .market-history-heading,.daily-profit-heading,.daily-profit-card-heading{align-items:stretch;flex-direction:column}
+  .bond-repository-toolbar{align-items:stretch;flex-direction:column}.bond-repository-toolbar label{max-width:none;width:100%}
+  .bond-repository-actions{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));width:100%}
+  .bond-repository-actions>*{min-width:0}
+  .settings-sections{flex-wrap:nowrap;overflow-x:auto;overscroll-behavior-inline:contain;scrollbar-width:thin}
+  .settings-section-button{flex:0 0 auto;white-space:nowrap}
+  .market-universe-tools{align-items:stretch;flex-direction:column}.market-universe-tools>*{width:100%;flex:auto}
+}
+@media(max-width:480px){.header-left .clock-box{display:none}.stats-row{grid-template-columns:1fr 1fr;gap:10px}.stats-row>.stat{padding:13px}.stats-row>.market-status-stat{grid-column:1/-1}.bond-repository-actions{grid-template-columns:1fr}.market-universe{padding:12px}.market-universe-head{align-items:flex-start}.report-channel-card{padding:14px}}
+@media(prefers-reduced-motion:reduce){.header,.tabs.sidebar,.card,.tab,button{scroll-behavior:auto;transition:none!important}}

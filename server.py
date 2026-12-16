@@ -46,7 +46,7 @@ AUTH_PBKDF2_ROUNDS = 310_000
 MIN_PASSWORD_LENGTH = 12
 AUTH_LOGIN_WINDOW_SECONDS = 15 * 60
 AUTH_LOGIN_MAX_ATTEMPTS = 10
-STATIC_ASSET_PATHS = frozenset({"/", "/index.html", "/script.js", "/shareholders.js", "/ytm-calculator.js", "/style.css", "/fintelmp-logo.svg", "/market-symbols.svg"})
+STATIC_ASSET_PATHS = frozenset({"/", "/index.html", "/script.js", "/shareholders.js", "/ytm-calculator.js", "/bond-database.js", "/calculator-messages.js", "/style.css", "/fintelmp-logo.svg", "/market-symbols.svg"})
 _auth_lock = threading.Lock()
 _auth_sessions: dict[str, tuple[str, str, float]] = {}
 _auth_login_failures: dict[str, list[float]] = {}
@@ -656,6 +656,10 @@ def _reference_db():
                         category TEXT, static_json TEXT NOT NULL DEFAULT '{}', active INTEGER NOT NULL DEFAULT 1,
                         updated_at TEXT NOT NULL)""")
                     initial.execute("CREATE UNIQUE INDEX IF NOT EXISTS instruments_isin_unique ON instruments(isin) WHERE isin IS NOT NULL AND isin <> ''")
+                    initial.execute("""CREATE TABLE IF NOT EXISTS bond_database (
+                        symbol_key TEXT PRIMARY KEY, symbol TEXT NOT NULL, official_json TEXT NOT NULL DEFAULT '{}',
+                        manual_json TEXT NOT NULL DEFAULT '{}', updated_at TEXT NOT NULL)""")
+                    initial.execute("""CREATE TABLE IF NOT EXISTS calculator_message_settings (username TEXT PRIMARY KEY, channel TEXT NOT NULL, chat_id TEXT NOT NULL, sms_phone TEXT NOT NULL, bot_token TEXT NOT NULL)""")
                     initial.commit()
                 finally:
                     initial.close()
@@ -700,11 +704,165 @@ def get_reference_instrument(ins_code: str) -> dict | None:
             "name": row["name"], "category": row["category"], **static}
 
 
-def _refresh_reference_data() -> dict:
+_bond_sync_lock = threading.Lock()
+_bond_sync_status = {"running": False, "message": ""}
+_bond_fields = ("name", "issueDate", "maturityDate", "couponRate", "couponIntervalMonths", "faceValue", "description", "firstCouponDate")
+
+
+def _bond_database_upsert_official(catalog, records):
+    by_symbol = {}
+    for row in catalog.get("data", []):
+        symbol = str(row.get("symbol") or "").strip()
+        if symbol:
+            by_symbol[normalized_symbol(symbol)] = {"symbol": symbol, **{key: row[key] for key in _bond_fields if row.get(key) not in (None, "")}}
+    for record in records:
+        symbol = record[2]
+        key = normalized_symbol(symbol)
+        detail = json.loads(record[5] or "{}")
+        item = by_symbol.setdefault(key, {"symbol": symbol})
+        if record[3]:
+            item["name"] = record[3]
+        item.update({field: detail[field] for field in _bond_fields if detail.get(field) not in (None, "")})
+    updated = datetime.now(TEHRAN_TZ).isoformat(timespec="seconds")
+    with _reference_db() as connection:
+        for key, item in by_symbol.items():
+            previous = connection.execute("SELECT official_json FROM bond_database WHERE symbol_key=?", (key,)).fetchone()
+            official = json.loads(previous[0]) if previous else {}
+            official.update(item)
+            connection.execute("""INSERT INTO bond_database(symbol_key,symbol,official_json,manual_json,updated_at)
+                VALUES(?,?,?,'{}',?) ON CONFLICT(symbol_key) DO UPDATE SET
+                official_json=excluded.official_json,updated_at=excluded.updated_at""",
+                (key, item["symbol"], json.dumps(official, ensure_ascii=False), updated))
+
+
+def get_bond_database():
+    with _reference_db() as connection:
+        rows = connection.execute("SELECT * FROM bond_database ORDER BY symbol").fetchall()
+        references = connection.execute("SELECT ins_code,isin,symbol,name,category,static_json FROM instruments WHERE active=1").fetchall() if not rows else []
+    if references:
+        _bond_database_upsert_official({"data": []}, references)
+        with _reference_db() as connection:
+            rows = connection.execute("SELECT * FROM bond_database ORDER BY symbol").fetchall()
+    result = []
+    for row in rows:
+        official = json.loads(row["official_json"] or "{}")
+        manual = json.loads(row["manual_json"] or "{}")
+        result.append({**official, **manual, "symbol": row["symbol"], "manual": manual, "updatedAt": row["updated_at"]})
+    return result
+
+
+def save_bond_database(payload):
+    symbol = str(payload.get("symbol") or "").strip()
+    key = normalized_symbol(symbol)
+    if not key or len(symbol) > 60:
+        raise ValueError("نماد معتبر وارد کنید.")
+    manual = {}
+    for field in _bond_fields:
+        value = payload.get(field)
+        if value is None or not str(value).strip():
+            continue
+        text = str(value).strip()
+        if len(text) > (1500 if field == "description" else 160):
+            raise ValueError("مقدار واردشده بیش از اندازه طولانی است.")
+        if field in ("couponRate", "faceValue", "couponIntervalMonths"):
+            import math
+            try:
+                number = float(_ifb_digits(text).replace(",", "").replace("٬", "").replace("٫", "."))
+            except ValueError:
+                raise ValueError("نرخ، ارزش اسمی و دوره پرداخت باید عدد باشند.")
+            if not math.isfinite(number) or number < 0 or (field == "faceValue" and number <= 0):
+                raise ValueError("مقادیر عددی واردشده معتبر نیستند.")
+            if field == "couponIntervalMonths" and number not in (1, 2, 3, 4, 6, 12):
+                raise ValueError("دوره پرداخت انتخاب‌شده پشتیبانی نمی‌شود.")
+            manual[field] = number
+        elif field in ("issueDate", "maturityDate", "firstCouponDate"):
+            normalized = _ifb_date(text)
+            match = re.fullmatch(r"(1[2-5]\d\d)/(0[1-9]|1[0-2])/(0[1-9]|[12]\d|3[01])", normalized)
+            if not match or (int(match[2]) > 6 and int(match[3]) > 30):
+                raise ValueError("تاریخ را با قالب شمسی معتبر مانند ۱۴۰۵/۰۱/۰۱ وارد کنید.")
+            manual[field] = normalized
+        else:
+            manual[field] = text
+    now = datetime.now(TEHRAN_TZ).isoformat(timespec="seconds")
+    with _reference_db() as connection:
+        connection.execute("""INSERT INTO bond_database(symbol_key,symbol,official_json,manual_json,updated_at)
+            VALUES(?,?,'{}',?,?) ON CONFLICT(symbol_key) DO UPDATE SET symbol=excluded.symbol,
+            manual_json=excluded.manual_json,updated_at=excluded.updated_at""",
+            (key, symbol, json.dumps(manual, ensure_ascii=False), now))
+
+
+def get_calculator_message_settings(username):
+    with _reference_db() as connection:
+        row = connection.execute("SELECT channel,chat_id,sms_phone,bot_token FROM calculator_message_settings WHERE username=?", (username.casefold(),)).fetchone()
+    if not row:
+        return {"channel": "bale", "chatId": "", "smsPhone": "", "hasToken": False}
+    return {"channel": row["channel"], "chatId": row["chat_id"], "smsPhone": row["sms_phone"], "hasToken": bool(row["bot_token"])}
+
+
+def save_calculator_message_settings(username, payload):
+    channel = str(payload.get("channel") or "bale")
+    chat_id = _ifb_digits(payload.get("chatId") or "").strip()
+    sms_phone = _ifb_digits(payload.get("smsPhone") or "").strip()
+    token = str(payload.get("botToken") or "").strip()
+    if channel not in ("bale", "sms") or (chat_id and not re.fullmatch(r"-?\d{1,30}", chat_id)):
+        raise ValueError("کانال یا شناسه مقصد معتبر نیست.")
+    if sms_phone and not re.fullmatch(r"\+?\d{8,16}", sms_phone):
+        raise ValueError("شماره پیامک معتبر نیست.")
+    if token and (len(token) > 200 or not re.fullmatch(r"[A-Za-z0-9:_-]+", token)):
+        raise ValueError("توکن ربات معتبر نیست.")
+    with _reference_db() as connection:
+        old = connection.execute("SELECT bot_token FROM calculator_message_settings WHERE username=?", (username.casefold(),)).fetchone()
+        token = token or (old[0] if old else "")
+        connection.execute("""INSERT INTO calculator_message_settings(username,channel,chat_id,sms_phone,bot_token)
+            VALUES(?,?,?,?,?) ON CONFLICT(username) DO UPDATE SET channel=excluded.channel,
+            chat_id=excluded.chat_id,sms_phone=excluded.sms_phone,bot_token=excluded.bot_token""",
+            (username.casefold(),channel,chat_id,sms_phone,token))
+
+
+def send_calculator_bale(username, text):
+    if not isinstance(text, str) or not text.strip() or len(text) > 3500:
+        raise ValueError("متن ارسالی معتبر نیست.")
+    with _reference_db() as connection:
+        row = connection.execute("SELECT channel,chat_id,bot_token FROM calculator_message_settings WHERE username=?", (username.casefold(),)).fetchone()
+    if not row or row["channel"] != "bale" or not row["chat_id"] or not row["bot_token"]:
+        raise ValueError("ابتدا توکن ربات و شناسه مقصد بله را در تنظیمات ذخیره کنید.")
+    data = json.dumps({"chat_id": row["chat_id"], "text": text}, ensure_ascii=False).encode("utf-8")
+    request = Request("https://tapi.bale.ai/bot" + row["bot_token"] + "/sendMessage", data=data, headers={"Content-Type": "application/json"}, method="POST")
+    try:
+        with urlopen(request, timeout=15) as response:
+            result = json.loads(response.read(16384).decode("utf-8"))
+        if result.get("ok") is not True:
+            raise ValueError("ارسال بله انجام نشد؛ تنظیمات و دسترسی ربات را بررسی کنید.")
+    except ValueError:
+        raise
+    except Exception:
+        raise ValueError("ارسال بله انجام نشد؛ اتصال و تنظیمات ربات را بررسی کنید.")
+
+
+def start_bond_database_sync():
+    with _bond_sync_lock:
+        if _bond_sync_status["running"]:
+            return False
+        _bond_sync_status.update(running=True, message="در حال دریافت اطلاعات فرابورس…")
+    def worker():
+        try:
+            result = _refresh_reference_data(require_ifb=True)
+            message = f"دریافت فرابورس پایان یافت؛ {result['count']} نماد بررسی شد."
+        except Exception as exc:
+            message = "دریافت فرابورس ناموفق بود: " + str(exc)
+        with _bond_sync_lock:
+            _bond_sync_status.update(running=False, message=message)
+    threading.Thread(target=worker, name="bond-database-sync", daemon=True).start()
+    return True
+
+
+def _refresh_reference_data(require_ifb: bool = False) -> dict:
     targets = _fetch_shareholder_instrument_targets()
     try:
         catalog = get_ifb_catalog(force_refresh=True)
     except Exception as exc:
+        if require_ifb:
+            raise
         print(f"Could not refresh IFB static details: {exc}")
         with _ifb_cache_lock:
             catalog = _ifb_catalog_cache[1] if _ifb_catalog_cache else {"data": []}
@@ -737,6 +895,7 @@ def _refresh_reference_data() -> dict:
             ON CONFLICT(ins_code) DO UPDATE SET isin=excluded.isin,symbol=excluded.symbol,
             name=excluded.name,category=excluded.category,static_json=excluded.static_json,
             active=1,updated_at=excluded.updated_at""", records)
+    _bond_database_upsert_official(catalog, records)
     return {"count": len(records), "updatedAt": now}
 
 
@@ -2290,7 +2449,12 @@ button:disabled{{opacity:.68;cursor:wait;box-shadow:none}}
 #message{{min-height:24px;margin-top:6px;color:#874333;font-size:13px;font-weight:700;line-height:1.7;text-align:center}}
 @keyframes login-enter{{from{{opacity:0;transform:translateY(8px) scale(.99)}}to{{opacity:1;transform:translateY(0) scale(1)}}}}
 @media(max-width:560px){{body{{padding:14px}}.box{{width:min(100%,420px);min-height:0;aspect-ratio:auto;padding:28px 22px;border-radius:34px}}.box::before{{inset:8px;border-radius:26px}}.brand{{margin-bottom:18px}}.brand-mark{{flex-basis:48px;width:48px;height:48px;border-radius:15px}}.brand-name{{font-size:21px}}}}
-@media(prefers-reduced-motion:reduce){{.box,button,input{{animation:none;transition:none}}}}</style>
+@media(prefers-reduced-motion:reduce){{.box,button,input{{animation:none;transition:none}}}}.box{{width:min(100%,460px);min-height:0;aspect-ratio:auto;padding:clamp(26px,5vw,44px);border-radius:26px}}
+.box::before{{inset:9px;border-radius:19px}}
+.brand{{margin-bottom:16px}}
+#loginForm{{width:100%;gap:12px}}
+input{{text-align:left}}
+</style>
 <main class="box"><div class="brand"><span class="brand-mark" aria-hidden="true">{logo_svg}</span><span class="brand-name">Fintelmp</span></div><div class="login-eyebrow">سامانه پایش و تحلیل بازار اوراق بدهی</div><form id="loginForm"><label for="username">نام کاربری</label><input id="username" name="username" autocomplete="username" required minlength="3" maxlength="40"><label for="password">رمز عبور</label><input id="password" name="password" type="password" autocomplete="current-password" required minlength="{password_minlength}"><button id="submitButton" type="submit">{'ساخت حساب و ورود' if setup_required else 'ورود به سایت'}</button><div id="message" role="alert"></div></form></main>
 <script>document.getElementById('loginForm').addEventListener('submit',async function(e){{e.preventDefault();const button=document.getElementById('submitButton'),message=document.getElementById('message');button.disabled=true;message.textContent='';try{{const response=await fetch('{endpoint}',{{method:'POST',headers:{{'Content-Type':'application/json'}},body:JSON.stringify({{username:document.getElementById('username').value,password:document.getElementById('password').value}})}});const result=await response.json();if(!response.ok)throw new Error(result.message||'ورود انجام نشد.');location.replace('/');}}catch(error){{message.textContent=error.message||'ارتباط با سرور برقرار نشد.';button.disabled=false;}}}});</script></html>'''
         data = html.encode("utf-8")
@@ -2302,7 +2466,7 @@ button:disabled{{opacity:.68;cursor:wait;box-shadow:none}}
 
     def do_POST(self):
         parsed = urlsplit(self.path)
-        if parsed.path not in ("/api/auth/setup", "/api/auth/login", "/api/auth/logout", "/api/auth/users", "/api/auth/users/update", "/api/auth/account", "/api/market-history/settings", "/api/shareholders/settings", "/api/shareholders/history/capture"):
+        if parsed.path not in ("/api/auth/setup", "/api/auth/login", "/api/auth/logout", "/api/auth/users", "/api/auth/users/update", "/api/auth/account", "/api/market-history/settings", "/api/shareholders/settings", "/api/shareholders/history/capture", "/api/bond-database", "/api/bond-database/sync", "/api/calculator-message/settings", "/api/calculator-message/send"):
             return self.send_json(404, {"success": False, "message": "مسیر پیدا نشد."})
         if parsed.path == "/api/auth/setup" and os.environ.get("FINTELMP_ALLOW_WEB_SETUP", "1") != "1":
             return self.send_json(404, {"success": False, "message": "راه‌اندازی حساب از طریق مرورگر غیرفعال است."})
@@ -2384,6 +2548,30 @@ button:disabled{{opacity:.68;cursor:wait;box-shadow:none}}
         current_user = self.authenticated_user()
         if not current_user:
             return self.send_json(401, {"success": False, "message": "برای ادامه وارد سایت شوید."})
+        if parsed.path == "/api/calculator-message/settings":
+            try:
+                save_calculator_message_settings(current_user["username"], payload)
+                return self.send_json(200, {"success": True})
+            except ValueError as exc:
+                return self.send_json(400, {"success": False, "message": str(exc)})
+        if parsed.path == "/api/calculator-message/send":
+            try:
+                send_calculator_bale(current_user["username"], payload.get("text"))
+                return self.send_json(200, {"success": True})
+            except ValueError as exc:
+                return self.send_json(400, {"success": False, "message": str(exc)})
+        if parsed.path == "/api/bond-database":
+            try:
+                save_bond_database(payload)
+                return self.send_json(200, {"success": True})
+            except ValueError as exc:
+                return self.send_json(400, {"success": False, "message": str(exc)})
+            except sqlite3.Error:
+                return self.send_json(500, {"success": False, "message": "ذخیره در پایگاه داده انجام نشد."})
+        if parsed.path == "/api/bond-database/sync":
+            if not start_bond_database_sync():
+                return self.send_json(409, {"success": False, "message": "دریافت دیگری در حال انجام است."})
+            return self.send_json(202, {"success": True})
         if parsed.path == "/api/shareholders/settings":
             if current_user["role"] != "admin":
                 return self.send_json(403, {"success": False, "message": "فقط مدیر می‌تواند زمان‌بندی دریافت سهامداران را تغییر دهد."})
@@ -2545,6 +2733,12 @@ button:disabled{{opacity:.68;cursor:wait;box-shadow:none}}
             return self.send_json(401, {"success": False, "message": "برای مشاهده سایت وارد شوید."})
         if parsed.path == "/api/shareholders/settings":
             return self.send_json(200, {"success": True, "settings": get_shareholder_history_settings()})
+        if parsed.path == "/api/calculator-message/settings":
+            return self.send_json(200, {"success": True, **get_calculator_message_settings(current_user["username"])})
+        if parsed.path == "/api/bond-database":
+            with _bond_sync_lock:
+                sync = dict(_bond_sync_status)
+            return self.send_json(200, {"success": True, "data": get_bond_database(), "sync": sync})
         if parsed.path == "/api/shareholders/status":
             return self.send_json(200, {"success": True, **get_shareholder_history_status()})
         if parsed.path == "/api/market-history/settings":
