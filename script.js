@@ -171,9 +171,8 @@ function bondCatalog(){
     const isin=String(apiField(row,["isin","ISIN","ISINCode","cIsin"])||"").trim().toUpperCase();
     let key=normalizedKey(symbol);if(!key)return;
     const prior=records.get(key);
-    if(prior&&isin&&prior.isin&&prior.isin!=="—"&&String(prior.isin).toUpperCase()!==isin)key+="|"+isin;
     const old=records.get(key)||{};
-    if(old.marketRow&&isin&&String(old.isin||"").toUpperCase()===isin&&marketBoardNumber(old.marketRow)!==4&&marketBoardNumber(row)===4)return;const quote=quoteForBond(row);const category=debtMarketCategory(row);const info=ifbMarketInfo(row);
+    if(old.marketRow&&latestMarketRow(old.marketRow,row)===old.marketRow)return;const quote=quoteForBond(row);const category=debtMarketCategory(row);const info=ifbMarketInfo(row);
     const record={...old,s:old.s||symbol,cat:old.cat||category,categoryLabel:old.categoryLabel||debtMarketCategoryName(category),name:apiField(row,["name","lVal30","lvc"])||old.name||"",marketRow:row,marketBoard:board,insCode:String(apiField(row,["insCode","inscode"])||old.insCode||""),code:String(apiField(row,["insCode","inscode","code"])||old.code||"—"),isin:apiField(row,["isin","ISIN","ISINCode"])||old.isin||"—",quoteSource:String(apiField(row,["priceSource","price_source"])||""),tradeDate:apiField(row,["tradeDate","dEven"]),tradeTime:apiField(row,["tradeTime","hEvenShow","hEven"]),live:Boolean(quote)};
     if(quote){record.last=quote.last;record.close=quote.close;record.vol=quote.volume;record.val=quote.value;}
     const marketMaturity=bondDate(apiField(row,["maturityDate","maturity_date","mat","maturity"])||(info&&info.maturityDate));
@@ -182,7 +181,7 @@ function bondCatalog(){
     records.set(key,record);
   });
   ifbMarketRows.forEach(info=>{
-    const symbol=String(info.symbol||"").trim(),key=normalizedKey(symbol);if(!key)return;
+    const symbol=canonicalBondSymbol(info),key=normalizedKey(symbol);if(!key)return;
     const old=records.get(key)||{s:symbol,cat:"other",categoryLabel:"اوراق بدهی",code:"—",isin:"—",last:null,close:null,vol:null,val:null,coupon:null,face:null,issue:null,pub:null,period:null,live:false,isSample:false};
     if(apiNumber(info.ytm)!=null)old.ytmIfb=apiNumber(info.ytm);
     if(info.maturityDate)old.mat=bondDate(info.maturityDate)||old.mat;
@@ -493,7 +492,7 @@ function marketBoardNumber(row){
 }
 function activeMarketIfbRows(){return marketArchiveViewData?marketArchiveIfbRows:ifbMarketRows;}
 function activeMarketIfbMap(){return marketArchiveViewData?marketArchiveIfbMap:ifbMarketMap;}
-let symbolIdentityCache={rows:null,archive:null,database:null,catalog:null,map:new Map()};
+let symbolIdentityCache={rows:null,archive:null,database:null,catalog:null,map:new Map(),aliases:new Map()};
 function symbolIdentityMap(){
   const rows=marketArchiveViewData&&Array.isArray(marketArchiveViewData.captures)?marketArchiveViewData.captures.flatMap(capture=>capture.rows||[]):debtMarketRows;
   const database=window.bondDatabaseItems||null;
@@ -501,16 +500,22 @@ function symbolIdentityMap(){
   const groups=new Map(),catalog=activeMarketIfbMap();
   const add=(isin,symbol)=>{isin=String(isin||'').trim().toUpperCase();symbol=String(symbol||'').trim();if(!isin||!symbol||symbol==='—')return;const list=groups.get(isin)||[];list.push(symbol);groups.set(isin,list);};
   rows.forEach(item=>add(apiField(item,['isin','ISIN','ISINCode','cIsin']),apiField(item,['symbol','lVal18AFC','lva'])));
-  (database||[]).forEach(item=>{add(item.isin,item.symbol);(item.aliases||[]).forEach(alias=>add(item.isin,alias));});
+  const aliases=new Map();
+  (database||[]).forEach(item=>{
+    const canonical=String(item.symbol||'').trim();if(!canonical)return;
+    [canonical,...(item.aliases||[])].forEach(alias=>aliases.set(normalizedKey(alias),canonical));
+    [item.isin,...(item.isins||[])].forEach(isin=>{add(isin,canonical);(item.aliases||[]).forEach(alias=>add(isin,alias));});
+  });
   const map=new Map();
   groups.forEach((symbols,isin)=>{const unique=[...new Set(symbols)];unique.sort((left,right)=>Number(catalog.has(normalizedKey(right)))-Number(catalog.has(normalizedKey(left)))||normalizedKey(left).length-normalizedKey(right).length);map.set(isin,unique[0]);});
-  symbolIdentityCache={rows:debtMarketRows,archive:marketArchiveViewData,database,catalog,map};
+  symbolIdentityCache={rows:debtMarketRows,archive:marketArchiveViewData,database,catalog,map,aliases};
   return map;
 }
 function canonicalBondSymbol(row){
   const raw=String(apiField(row,['symbol','lVal18AFC','lva'])||'').trim();
   const isin=String(apiField(row,['isin','ISIN','ISINCode','cIsin'])||'').trim().toUpperCase();
-  const known=(isin&&symbolIdentityMap().get(isin))||raw;
+  const identityMap=symbolIdentityMap();
+  const known=symbolIdentityCache.aliases.get(normalizedKey(raw))||(isin&&identityMap.get(isin))||raw;
   const key=normalizedKey(known);
   if(key==='اراد2544')return 'اراد254';
   if(/^اراد\d{3}[1-4]$/.test(key)){
@@ -573,9 +578,9 @@ function renderMarketHistoryDay(archive){
   const target=document.getElementById("marketHistoryDetail");if(!target)return;
   const captures=Array.isArray(archive.captures)?archive.captures:[],latest=captures[captures.length-1];
   if(!latest){target.innerHTML=`<div class="market-history-day-head"><div><span class="eyebrow">${archive.status==="no_data"?"بدون ثبت":"گزارش روزانه"}</span><h3>${escapeHtml(formatJalali(archive.date))}</h3></div></div><div class="market-history-empty">برای این تاریخ تصویر کامل بازار ذخیره نشده است. اگر سرویس در ساعت تنظیم‌شده در دسترس نباشد، آن روز بدون تصویر ثبت می‌شود.</div>`;return;}
-  const allRows=Array.isArray(latest.rows)?latest.rows:[],tradedRows=marketRowsForArchiveDate(allRows,archive.date).slice().sort((a,b)=>(Number(b.tradeValue)||0)-(Number(a.tradeValue)||0));
+  const allRows=Array.isArray(latest.rows)?latest.rows:[],allTradedRows=marketRowsForArchiveDate(allRows,archive.date),tradedRows=uniqueMarketRows(allTradedRows).sort((a,b)=>(Number(b.tradeValue)||0)-(Number(a.tradeValue)||0));
   const time=marketHistoryTime(latest.capturedAt),backupTime=archive.backupTime||marketHistorySettings.backupTime||"21:00",isScheduled=Boolean(latest.snapshot&&latest.snapshot.finalCapture),state=isScheduled?"تصویر ثبت‌شده در ساعت "+faNum(backupTime):"آخرین تصویر سابقهٔ قدیمی";
-  const totalVolume=tradedRows.reduce((sum,row)=>sum+(marketNumeric(row,["volume","qTotTran5J","vol"])||0),0),totalValue=tradedRows.reduce((sum,row)=>sum+(marketNumeric(row,["tradeValue","value"])||0),0);
+  const totalVolume=allTradedRows.reduce((sum,row)=>sum+(marketNumeric(row,["volume","qTotTran5J","vol"])||0),0),totalValue=allTradedRows.reduce((sum,row)=>sum+(marketNumeric(row,["tradeValue","value"])||0),0);
   const tableRows=tradedRows.map(row=>{
     const {symbol,board}=marketSymbolAndBoard(row),category=debtMarketCategoryName(debtMarketCategory(row)),last=marketNumeric(row,["last","pDrCotVal","lastPrice"]),close=marketNumeric(row,["close","pClosing"]),change=marketNumeric(row,["priceChangePercent","percent"]),changeClass=change==null?"market-change-flat":change>0?"market-change-up":change<0?"market-change-down":"market-change-flat",info=ifbMarketInfo(row),maturity=formatMarketDate(apiField(row,["maturityDate","maturity_date","mat"])||(info&&info.maturityDate))||"—",ytm=marketYtm(row),score=marketScore(row),tradeDate=formatMarketDate(apiField(row,["tradeDate","dEven","trade_date"]))||"—",tradeTime=formatMarketTime(apiField(row,["tradeTime","hEvenShow","hEven"])),detailKey=marketDetailsKey(row);
     return`<tr><td><b>${escapeHtml(symbol||"—")}</b></td><td>${detailKey?`<button type="button" class="market-detail-button" data-market-details="${escapeHtml(detailKey)}">جزئیات</button>`:"—"}</td><td>${escapeHtml(board||"—")}</td><td>${escapeHtml(category)}</td><td>${formatMarketNumber(last)}</td><td>${formatMarketNumber(close)}</td><td class="${changeClass}">${change==null?"—":marketHistoryPercent(change)}</td><td>${formatMarketNumber(marketNumeric(row,["volume","qTotTran5J","vol"]))}</td><td>${escapeHtml(tradeDate)}${tradeTime!=="—"?`<small>${escapeHtml(tradeTime)}</small>`:""}</td><td>${escapeHtml(maturity)}</td><td>${ytm==null?"—":formatMarketNumber(ytm,1)+"٪"}</td><td>${score==null?"—":formatMarketNumber(score)}</td></tr>`;
@@ -804,14 +809,36 @@ function marketRowsForArchiveDate(rows,dateValue){
     return volume!=null&&volume>0;
   });
 }
+function latestMarketRow(first,second){
+  const rank=row=>{
+    const date=marketTradeDateKey(row)||'';
+    const raw=String(apiField(row,['tradeTime','hEvenShow','hEven'])||'');
+    const digits=faToEn(raw).replace(/\D/g,'').padStart(6,'0');
+    const volume=marketNumeric(row,['volume','qTotTran5J','vol'])||0;
+    return [date,digits,volume>0?1:0,volume];
+  };
+  const left=rank(first),right=rank(second);
+  for(let index=0;index<left.length;index++){if(right[index]>left[index])return second;if(right[index]<left[index])return first;}
+  return first;
+}
+function uniqueMarketRows(rows){
+  const unique=new Map();
+  for(const row of rows){
+    const display=marketSymbolAndBoard(row).symbol;
+    const key=normalizedKey(display)||String(apiField(row,['isin','ISIN','cIsin','insCode'])||'');
+    if(!key){unique.set(Symbol(),row);continue;}
+    unique.set(key,unique.has(key)?latestMarketRow(unique.get(key),row):row);
+  }
+  return [...unique.values()];
+}
 function marketRowsForDisplay() {
   const activeRows=marketArchiveViewData
     ? (Array.isArray(marketArchiveViewData.captures)&&marketArchiveViewData.captures.length?marketArchiveViewData.captures[marketArchiveViewData.captures.length-1].rows||[]:[])
     : debtMarketRows;
   const todayKey=marketArchiveViewData?marketArchiveViewData.date:iranTodayJalaliKey();
   const todaysRows=marketRowsForArchiveDate(activeRows,todayKey);
-  if(!marketArchiveViewData&&!todaysRows.length&&liveMarketStale)return activeRows.filter(row=>{const volume=marketNumeric(row,["volume","qTotTran5J","vol"]);return volume!=null&&volume>0;});
-  return todaysRows;
+  if(!marketArchiveViewData&&!todaysRows.length&&liveMarketStale)return uniqueMarketRows(activeRows.filter(row=>{const volume=marketNumeric(row,["volume","qTotTran5J","vol"]);return volume!=null&&volume>0;}));
+  return uniqueMarketRows(todaysRows);
 }
 async function loadIfbMarketData(forceRefresh = false) {
   try {
@@ -1253,7 +1280,11 @@ function dailyProfitHeaderKey(value){
   if(header==="profit"||header==="dailyprofit"||header.includes("dailyprofit")||header.includes("سودروزانه"))return "profit";
   return "";
 }
-function normalizeDailyProfitIsin(value){return faToEn(String(value==null?"":value)).trim().replace(/\s+/g,"").toUpperCase();}
+function normalizeDailyProfitIsin(value){
+  const isin=faToEn(String(value==null?"":value)).trim().replace(/\s+/g,"").toUpperCase();
+  const match=(window.bondDatabaseItems||[]).find(item=>[item.isin,...(item.isins||[])].some(code=>String(code||'').trim().toUpperCase()===isin));
+  return match&&match.isin?String(match.isin).trim().toUpperCase():isin;
+}
 function parseDailyProfitDate(value){
   const date=normDate(value);
   if(!/^\d{4}-\d{2}-\d{2}$/.test(date))return "";
@@ -1449,6 +1480,7 @@ async function uploadDailyProfitExcel(input){
 }
 const dailyProfitTableBody=document.getElementById("dailyProfitTable");
 if(dailyProfitTableBody)dailyProfitTableBody.addEventListener("click",event=>{const deleteButton=event.target.closest("[data-delete-daily-profit-symbol]");if(deleteButton){removeDailyProfitSymbol(deleteButton.dataset.deleteDailyProfitSymbol);return;}const button=event.target.closest("[data-daily-profit-symbol]");if(button)selectDailyProfitSymbol(button.dataset.dailyProfitSymbol);});
+window.addEventListener('bond-database-updated',()=>{invalidateMarketViewCaches();renderBondDropIfOpen();renderBondInfo();renderTable();renderDebtMarketTable();renderDailyProfitTable();});
 loadAuthSettings();initBondSelect();renderBondInfo();renderTable();renderDebtMarketTable();renderDailyProfitTable();
 loadMarketHistoryDays();
 setMarketStatus("idle","قیمت‌های اولیه نمونه هستند");

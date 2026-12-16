@@ -766,9 +766,7 @@ def _bond_database_upsert_official(catalog, records):
         for key in list(protected):
             for candidate in by_symbol:
                 if _bond_board_alias_pair(key, candidate):
-                    left, right = isins.get(key, set()), isins.get(candidate, set())
-                    if not left or not right or left & right:
-                        protected.add(candidate)
+                    protected.add(candidate)
         for key, item in by_symbol.items():
             if key in protected or _normalize_shareholder_isin(item.get("isin")) in protected_isins:
                 continue
@@ -820,10 +818,6 @@ def get_bond_database():
             if not base_identity or base_identity == identity or base_identity not in grouped:
                 continue
             base = grouped[base_identity]
-            base_isins = {entry["isin"] for entry in base if entry["isin"]}
-            own_isins = {entry["isin"] for entry in grouped[identity] if entry["isin"]}
-            if base_isins and own_isins and base_isins.isdisjoint(own_isins):
-                continue
             base.extend(grouped.pop(identity))
             break
     result = []
@@ -835,6 +829,10 @@ def get_bond_database():
         if normalized_symbol(chosen["symbol"]) == "اراد2544":
             chosen["symbol"] = "اراد254"
         chosen["isin"] = chosen["isin"] or next((item["isin"] for item in entries if item["isin"]), "")
+        chosen["isins"] = list(dict.fromkeys(item["isin"] for item in entries if item["isin"]))
+        for field in _bond_fields:
+            if chosen.get(field) in (None, ""):
+                chosen[field] = next((item[field] for item in entries if item.get(field) not in (None, "")), None)
         chosen["aliases"] = list(dict.fromkeys(item["symbol"] for item in entries))
         result.append(chosen)
     return sorted(result, key=lambda item: normalized_symbol(item["symbol"]))

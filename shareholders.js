@@ -44,7 +44,11 @@ function shareholderInstrument(item) {
   };
 }
 function shareholderInstrumentKey(instrument) {
-  return shareholderNormalizeIsin(instrument && instrument.isin) || String(instrument && instrument.insCode || "");
+  if(!instrument)return "";
+  const isin=shareholderNormalizeIsin(instrument.isin),symbol=normalizedKey(instrument.symbol);
+  const identityMap=symbolIdentityMap();
+  if(symbolIdentityCache.aliases.has(symbol)||(isin&&identityMap.has(isin)))return "bond:"+normalizedKey(canonicalBondSymbol(instrument));
+  return isin || String(instrument.insCode || "");
 }
 function shareholderMap(snapshot) {
   const rows = snapshot && Array.isArray(snapshot.instruments) ? snapshot.instruments : [];
