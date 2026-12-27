@@ -212,6 +212,34 @@ body.locked>:not(#loginBox),#loginBox[hidden],body:not(.manager) #headerSettings
 #loginBox{width:min(400px,92vw);margin:clamp(16px,6vh,72px) auto;padding:28px;background:white;border-radius:18px;border-top:5px solid #08766d;box-shadow:0 12px 40px #132c4920}
 .auth label{display:block;margin:8px 0}.auth input,.auth select{width:100%;border:1px solid #adc3d0;border-radius:8px;padding:9px;font-size:16px}.auth summary{cursor:pointer;font-weight:bold;color:#164660}.auth p{font-size:14px}.auth output{display:block;color:#963526;margin:8px 0}details.auth{background:#edf6f7;padding:14px;border-radius:12px;margin-bottom:14px}#logout{border:1px solid #bed3db;background:white;color:#173750;padding:7px 12px;border-radius:10px;cursor:pointer}
 #settingsNav{display:flex;gap:6px;background:#eaf0f5;border-radius:12px;padding:5px;margin-bottom:14px}#settingsNav button{flex:1;background:transparent;border:0;color:#183653;padding:10px;border-radius:9px;font:bold 15px VazirLocal;cursor:pointer}#settingsNav button[aria-pressed=true]{background:#153952;color:white}.modal-body [hidden],.modal-footer [hidden]{display:none!important}#accountPanel .button{width:auto;padding:0 24px}#editMsg{color:#086555}.modal-footer small{flex:1;min-width:160px;color:#385367}.modal-footer{align-items:center}
+@media screen {
+  :root{--surface:#f5f9f7;--card-surface:#fff;--card-alt:#edf6f1;--ink:#123b36;--muted:#42665b;--border:#c7ddd1;--accent:#256056;--accent-strong:#123b36;--table-head:#c9dfd2;--table-stripe:#f1f7f3;--selected:#d4eadb}
+  :root[data-theme="dark"]{--surface:#0c2724;--card-surface:#123b36;--card-alt:#17443e;--ink:#e4eeea;--muted:#b8d2c5;--border:#3e786b;--accent:#a9cdb8;--accent-strong:#d2e8dc;--table-head:#245e52;--table-stripe:#163f38;--selected:#365f4e;color-scheme:dark}
+  body{background:var(--surface);color:var(--ink)}
+  .card,.settings-modal{background:var(--card-surface);border-color:var(--border);color:var(--ink)}
+  .brand-name b,.section-title,.schedule h2,.field label,.row strong,.metric strong,.shell .schedule table td,.shell .row strong{color:var(--ink)}
+  .brand-name small,.section-desc,.schedule p,.panel .section-desc,.row,.metric span,.shell .row,.shell .panel .section-desc{color:var(--muted)}
+  .field input,.field select,.fee-grid input{background:var(--card-surface);border-color:var(--border);color:var(--ink)!important}
+  .field input:focus,.field select:focus,.fee-grid input:focus{border-color:var(--accent);outline-color:var(--accent)}
+  .button,.settings-fab{background:#256056;color:#fff}
+  .button:hover,.settings-fab:hover{background:#174b42}
+  .result-head,.capacity>#inverse,.metric,.metric:first-child,.metric:last-child,#repoResult{background:var(--card-alt);border-color:var(--border);color:var(--ink)}
+  .metric:last-child strong,#cashflows td:last-child,#daily td:nth-child(2){color:var(--accent-strong);background:var(--card-alt)}
+  #overview,.modal-header{background:linear-gradient(115deg,#123b36,#256056);color:#fff}
+  #overview span{color:#d5e9de}#overview div:last-child strong{color:#d5f0de}
+  #views{background:var(--card-alt)}#views button{color:var(--muted)}#views button[aria-pressed=true]{background:var(--card-surface);color:var(--accent-strong)}
+  .schedule{border-top-color:var(--accent)}.scroll,.fee-grid{border-color:var(--border)}
+  .schedule table th,.fee-grid th,.schedule table th:last-child,.fee-grid th:nth-child(n){background:var(--table-head)!important;color:var(--ink)!important}
+  .schedule tbody tr:nth-child(even):not(.selected) td,.fee-grid tr:nth-child(even){background:var(--table-stripe)}
+  .schedule tbody tr:not(.selected):hover td,.schedule .selected td,#daily .selected td{background:var(--selected);color:var(--ink)}
+  .schedule table td,.fee-grid td,.row{border-color:var(--border)}
+  .jump,.modal-footer .btn-secondary{background:var(--card-alt)!important;border-color:var(--border);color:var(--accent-strong)!important}
+  .jump:hover,.modal-footer .btn-secondary:hover{background:var(--selected)!important}
+  .modal-body label,.modal-body p,#targetInfo,.status{color:var(--muted)}
+  #preferredFlowsSection label{background:var(--card-alt)!important;border-color:var(--border)!important;color:var(--ink)}
+  .error,.result-head p{color:#b33d3d}
+  :root[data-theme="dark"] .error,:root[data-theme="dark"] .result-head p{color:#ffb4ad}
+}
 </style>
 </head>
 <body class="manager">

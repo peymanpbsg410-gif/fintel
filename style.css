@@ -2652,3 +2652,33 @@ html[data-theme="dark"] .bond-source.manual{background:#65572b;color:#fff4cb}
 @keyframes bond-sync-spin{to{transform:rotate(360deg)}}
 html[data-theme="dark"] .bond-sync-dialog{background:#173c36;color:#eef8f2;border-color:#5d897b}
 @media(prefers-reduced-motion:reduce){.bond-sync-spinner{animation-duration:2s}}
+
+:root{
+  --palette-surface:#f1f7f3;
+  --palette-raised:#fff;
+  --palette-subtle:#e8f3ed;
+  --palette-border:#c7ddd1;
+  --palette-text:#123b36;
+  --palette-muted:#42665b;
+  --palette-accent:#256056;
+  --palette-table:#c9dfd2;
+}
+html[data-theme="dark"]{
+  --palette-surface:#0c2724;
+  --palette-raised:#123b36;
+  --palette-subtle:#17443e;
+  --palette-border:#3e786b;
+  --palette-text:#e4eeea;
+  --palette-muted:#b8d2c5;
+  --palette-accent:#a9cdb8;
+  --palette-table:#245e52;
+  color-scheme:dark;
+}
+body{background:var(--palette-surface);color:var(--palette-text)}
+:is(.glass,.glass-soft,.market-chart-card,.report-channel-card){border-color:var(--palette-border)}
+:is(.btn-soft,.market-detail-button,.badge,.market-universe-count,.market-chart-scope){background:var(--palette-subtle);border-color:var(--palette-border);color:var(--palette-text)}
+:is(.market-universe-table,.bond-repository-table,.market-history-table-wrap,.daily-profit-table-wrap){border-color:var(--palette-border)}
+html body :is(.market-universe-table th,.bond-repository-table th,.market-history-table th,.daily-profit-table th){background:var(--palette-table)!important;color:var(--palette-text)!important;opacity:1}
+:is(.market-universe-table,.bond-repository-table,.market-history-table,.daily-profit-table) td{border-color:var(--palette-border)}
+:is(.market-search input,.market-sort select,.search-select input,.card input:not([type="checkbox"]),.card select,.card textarea){background:var(--palette-raised);border-color:var(--palette-border);color:var(--palette-text)}
+:is(input,textarea)::placeholder{color:var(--palette-muted);opacity:.8}
