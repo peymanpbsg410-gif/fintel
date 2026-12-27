@@ -1,0 +1,95 @@
+:root {
+  --fj-background: #EFF5F5;
+  --fj-surface: #FBFEFE;
+  --fj-text: #112F3A;
+  --fj-secondary: #49646C;
+  --fj-accent: #006960;
+  --fj-button-text: #FFFFFF;
+  --fj-border: #D5E3E3;
+  --fj-hover: #00574F;
+  --fj-shadow: 0 8px 24px rgba(17, 47, 58, .07);
+  color-scheme: light;
+}
+
+:root[data-theme="dark"] {
+  --fj-background: #0D1C24;
+  --fj-surface: #162B34;
+  --fj-text: #DEEDF0;
+  --fj-secondary: #9EB9C1;
+  --fj-accent: #70D4BF;
+  --fj-button-text: #0D1C24;
+  --fj-border: #29434C;
+  --fj-hover: #8DE1CF;
+  --fj-shadow: 0 8px 24px rgba(0, 0, 0, .16);
+  color-scheme: dark;
+}
+
+:root, html[data-theme="light"], html[data-theme="dark"] {
+  --cream: var(--fj-background); --ink: var(--fj-text); --muted: var(--fj-secondary);
+  --card: var(--fj-surface); --stroke: var(--fj-border); --line: var(--fj-border);
+  --teal: var(--fj-accent); --accent: var(--fj-accent); --surface: var(--fj-background);
+  --palette-surface: var(--fj-background); --palette-raised: var(--fj-surface);
+  --palette-subtle: var(--fj-background); --palette-border: var(--fj-border);
+  --palette-text: var(--fj-text); --palette-muted: var(--fj-secondary);
+  --palette-accent: var(--fj-accent); --palette-table: var(--fj-background);
+  --card-surface: var(--fj-surface); --card-alt: var(--fj-background);
+  --border: var(--fj-border); --accent-strong: var(--fj-accent);
+  --table-head: var(--fj-background); --table-stripe: var(--fj-background);
+  --selected: var(--fj-border); --alt: var(--fj-background); --head: var(--fj-background);
+  --glass-edge: var(--fj-border); --glass-shadow: var(--fj-shadow);
+}
+
+@media screen {
+  html body, html[data-theme] body { background: var(--fj-background) !important; color: var(--fj-text) !important; }
+  .bg-blob { display: none; }
+  html body :is(.glass,.glass-soft,.tabs.sidebar,.market-universe,.market-live-panel,.market-stat,.modal-box,.market-chart-card,.report-channel-card,.bond-sync-dialog) {
+    background: var(--fj-surface) !important; border-color: var(--fj-border) !important;
+    box-shadow: var(--fj-shadow) !important; backdrop-filter: none !important; -webkit-backdrop-filter: none !important;
+  }
+  .glass::before { display: none; }
+  html body :is(.brand-copy h1,.brand-copy p,.sidebar-topbar,.market-universe h3,.market-symbol-wrap b,.bond-sync-dialog) { color: var(--fj-text) !important; }
+  html body :is(.market-universe-table td,.market-history-table td,.daily-profit-table td,.shareholder-table td,.market-detail-section td,.market-detail-item b,.stat b) { color: var(--fj-text) !important; }
+  html body :is(.market-universe-table th,.bond-repository-table th,.market-history-table th,.daily-profit-table th,.shareholder-table th,.market-detail-section th) { background: var(--fj-background) !important; color: var(--fj-text) !important; border-color: var(--fj-border) !important; }
+  html body :is(.market-universe-table th button,.market-history-table th button,.daily-profit-table th button,.shareholder-table th button) { color: var(--fj-text) !important; }
+  html body :is(.btn-primary,.market-detail-button,.sidebar-toggle,.daily-profit-file-label,.market-category.active,.tabs .tab.active) { background: var(--fj-accent) !important; color: var(--fj-button-text) !important; border-color: var(--fj-accent) !important; }
+  html body :is(.btn-primary,.market-detail-button,.sidebar-toggle,.daily-profit-file-label,.market-category.active,.tabs .tab.active) * { color: var(--fj-button-text) !important; }
+  html body :is(.btn-primary,.market-detail-button,.sidebar-toggle,.daily-profit-file-label):hover { background: var(--fj-hover) !important; }
+  html body :is(.market-category-bar,.market-category,.market-search,.market-sort,.market-auto,.clock-box,.icon-btn,.market-universe-table,.market-detail-section,.market-detail-item,footer) { background: var(--fj-surface) !important; border-color: var(--fj-border) !important; color: var(--fj-text); }
+  html body :is(.market-category-bar,.market-universe,.market-stat,.market-live-panel,.modal-box) { background-image: none !important; }
+  html body :is(input:not([type="checkbox"]):not([type="radio"]),select,textarea) { background: var(--fj-surface) !important; border-color: var(--fj-border) !important; color: var(--fj-text) !important; }
+  html body :is(input,textarea)::placeholder { color: var(--fj-secondary); opacity: 1; }
+  html body :is(button,a,input,select,textarea,[tabindex]):focus-visible { outline: 3px solid var(--fj-accent); outline-offset: 3px; }
+  html body :is(.stat-note,.market-metric-empty,.sample-tag,.deck-sub,.hint,.muted,.deck-note,.count,.small,.sym-meta) { color: var(--fj-secondary) !important; opacity: 1; }
+  html body :is(.btn-soft,.badge,.market-universe-count,.market-chart-scope) { background: var(--fj-background); border-color: var(--fj-border); color: var(--fj-text); }
+  html[data-theme] body :is(.market-category-bar,.site-footer,.market-universe-table,.market-search,.market-sort,.market-auto) { background: var(--fj-surface) !important; background-image: none !important; border-color: var(--fj-border) !important; }
+  html[data-theme] body .market-category:not(.active) { background: var(--fj-background) !important; color: var(--fj-text) !important; border-color: var(--fj-border) !important; }
+  html[data-theme] body :is(#database .db-toolbar,#database .db-hero,#database .spec-group,#database .db-coupon,#database .db-panel,#database .db-shareholders,#calc .trade-box,#calc .calc-yield-card) { background: var(--fj-surface) !important; background-image: none !important; border-color: var(--fj-border) !important; box-shadow: var(--fj-shadow) !important; backdrop-filter: none !important; }
+  html[data-theme] body :is(#database .field-label,#database .hero-pill span,#database .db-section-title p,#database .spec-head p,#database .fullname,#calc .trade-grid label,#calc .calc-yield-heading p,#calc .calc-yield-inputs label) { color: var(--fj-secondary) !important; }
+  html[data-theme] body :is(#database #infoTitle,#database .spec-head h3,#database .info-grid div b,#database .db-section-title h2,#database .db-section-head h2,#database .table-scroll td,#calc .trade-calc-heading h2,#calc .calc-yield-heading h2) { color: var(--fj-text) !important; }
+
+  .calculator-page body :is(.card,.settings-modal,.fee-card,#loginBox) { background: var(--fj-surface); border-color: var(--fj-border); color: var(--fj-text); box-shadow: var(--fj-shadow); }
+  .calculator-page body :is(.button,.settings-fab,#settingsNav button[aria-pressed=true]) { background: var(--fj-accent) !important; color: var(--fj-button-text) !important; }
+  .calculator-page body :is(.button,.settings-fab):hover { background: var(--fj-hover) !important; }
+  .calculator-page body :is(#overview,.modal-header,.result-head,.metric,#repoResult) { background: var(--fj-background); color: var(--fj-text); border-color: var(--fj-border); }
+  .calculator-page body :is(h1,h2,h3,.section-title,.field label,.row strong,.metric strong,.fee-title,.brand-name b) { color: var(--fj-text); }
+  .calculator-page body :is(.intro p,.section-desc,.field small,.metric span,.row,.schedule p,.brand-name small) { color: var(--fj-secondary); }
+  .calculator-page body :is(.schedule table th,.fee-grid th) { background: var(--fj-background) !important; color: var(--fj-text) !important; }
+
+  .tablo-page body :is(.panel,.card,.deck-col,.tbl-wrap,.book,.card-head,.deck-head,.deck-note,.page-head) { background: var(--fj-surface) !important; border-color: var(--fj-border) !important; color: var(--fj-text) !important; box-shadow: var(--fj-shadow); }
+  .tablo-page body :is(.page-head h1,.page-head .sub,.deck-title,.sec-head,label,.symbol,.sym-name) { color: var(--fj-text) !important; }
+  .tablo-page body .page-head .sub { color: var(--fj-secondary) !important; }
+  .tablo-page body button { background: var(--fj-accent) !important; color: var(--fj-button-text) !important; border-color: var(--fj-accent) !important; }
+  .tablo-page body button:hover { background: var(--fj-hover) !important; }
+  .tablo-page body button:is(.secondary,.ghost,.mini-btn,.chip-btn) { background: var(--fj-background) !important; color: var(--fj-text) !important; border-color: var(--fj-border) !important; }
+  .tablo-page body :is(.tbl th,.book th,.band th,.labels th,.tbl tr:nth-child(even) td,.grp-row td,.badge,.pill) { background: var(--fj-background) !important; color: var(--fj-text) !important; border-color: var(--fj-border) !important; }
+  .tablo-page body :is(.check-card,.chip) { background: var(--fj-surface) !important; border-color: var(--fj-border) !important; color: var(--fj-text) !important; }
+  html body :is(.tbl .buy,.book .buy,td.market-change-up,.diff-up) { color: #176D50 !important; }
+  html body :is(.tbl .sell,.book .sell,td.market-change-down,.diff-down) { color: #A32E3B !important; }
+  html[data-theme="dark"] body :is(.tbl .buy,.book .buy,td.market-change-up,.diff-up) { color: #92DDBB !important; }
+  html[data-theme="dark"] body :is(.tbl .sell,.book .sell,td.market-change-down,.diff-down) { color: #FFB4BA !important; }
+  body, .glass, .card, button, input, select, textarea { transition: background-color .18s ease, color .18s ease, border-color .18s ease; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  body, .glass, .card, button, input, select, textarea { transition: none !important; }
+}

@@ -48,7 +48,7 @@ AUTH_PBKDF2_ROUNDS = 310_000
 MIN_PASSWORD_LENGTH = 12
 AUTH_LOGIN_WINDOW_SECONDS = 15 * 60
 AUTH_LOGIN_MAX_ATTEMPTS = 10
-STATIC_ASSET_PATHS = frozenset({"/", "/index.html", "/script.js", "/shareholders.js", "/ytm-calculator.js", "/bond-calculator.html", "/tablo-watch.html", "/tablo-watch.js", "/bond-database.js", "/calculator-messages.js", "/style.css", "/fintelmp-logo.svg", "/market-symbols.svg"})
+STATIC_ASSET_PATHS = frozenset({"/", "/index.html", "/script.js", "/shareholders.js", "/ytm-calculator.js", "/bond-calculator.html", "/tablo-watch.html", "/tablo-watch.js", "/bond-database.js", "/calculator-messages.js", "/style.css", "/fjord-jade.css", "/fintelmp-logo.svg", "/market-symbols.svg"})
 _auth_lock = threading.Lock()
 _auth_sessions: dict[str, tuple[str, str, float]] = {}
 _auth_login_failures: dict[str, list[float]] = {}
@@ -2572,7 +2572,7 @@ class FintelmpHandler(SimpleHTTPRequestHandler):
         password_minlength = MIN_PASSWORD_LENGTH if setup_required else 8
         logo_svg = (Path(__file__).resolve().parent / "fintelmp-logo.svg").read_text(encoding="utf-8")
         endpoint = "/api/auth/setup" if setup_required else "/api/auth/login"
-        html = f'''<!doctype html><html lang="fa" dir="rtl"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Fintelmp</title>
+        html = f'''<!doctype html><html lang="fa" dir="rtl"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Fintelmp</title><script>try{{document.documentElement.dataset.theme=localStorage.getItem("theme")||"light"}}catch(e){{}}</script>
 <style>*{{box-sizing:border-box}}
 :root{{color-scheme:light}}
 body{{position:relative;isolation:isolate;display:grid;place-items:center;min-width:320px;min-height:100vh;min-height:100svh;margin:0;padding:clamp(18px,4vw,48px);overflow-x:hidden;background:radial-gradient(ellipse at 14% 12%,rgba(105,167,149,.22),transparent 36%),radial-gradient(ellipse at 88% 82%,rgba(59,136,121,.17),transparent 34%),linear-gradient(135deg,#f3f7f5,#dae9e2);font-family:"Vazirmatn",Tahoma,Arial,sans-serif;color:#15413b}}
@@ -2603,6 +2603,13 @@ button:disabled{{opacity:.68;cursor:wait;box-shadow:none}}
 .brand{{margin-bottom:16px}}
 #loginForm{{width:100%;gap:12px}}
 input{{text-align:left}}
+:root{{--background:#EFF5F5;--surface:#FBFEFE;--text:#112F3A;--secondary:#49646C;--accent:#006960;--border:#D5E3E3;--hover:#00574F}}
+:root[data-theme="dark"]{{--background:#0D1C24;--surface:#162B34;--text:#DEEDF0;--secondary:#9EB9C1;--accent:#70D4BF;--border:#29434C;--hover:#8DE1CF;--button-text:#0D1C24;color-scheme:dark}}
+body{{background:var(--background);color:var(--text)}}body::before,body::after,.box::before{{display:none}}
+.box{{background:var(--surface);border-color:var(--border);box-shadow:0 14px 40px rgba(17,47,58,.09);backdrop-filter:none}}
+.brand,label{{color:var(--text)}}.login-eyebrow{{color:var(--secondary)}}
+input,input:hover,input:focus{{background:var(--surface);color:var(--text);border-color:var(--border)}}input:focus{{outline:2px solid var(--accent);outline-offset:2px}}
+button{{background:var(--accent);border-color:var(--accent);color:var(--button-text,#FFFFFF);box-shadow:none}}button:hover:not(:disabled){{background:var(--hover);filter:none;box-shadow:none}}
 </style>
 <main class="box"><div class="brand"><span class="brand-mark" aria-hidden="true">{logo_svg}</span><span class="brand-name">Fintelmp</span></div><div class="login-eyebrow">سامانه پایش و تحلیل بازار اوراق بدهی</div><form id="loginForm"><label for="username">نام کاربری</label><input id="username" name="username" autocomplete="username" required minlength="3" maxlength="40"><label for="password">رمز عبور</label><input id="password" name="password" type="password" autocomplete="current-password" required minlength="{password_minlength}"><button id="submitButton" type="submit">{'ساخت حساب و ورود' if setup_required else 'ورود به سایت'}</button><div id="message" role="alert"></div></form></main>
 <script>document.getElementById('loginForm').addEventListener('submit',async function(e){{e.preventDefault();const button=document.getElementById('submitButton'),message=document.getElementById('message');button.disabled=true;message.textContent='';try{{const response=await fetch('{endpoint}',{{method:'POST',headers:{{'Content-Type':'application/json'}},body:JSON.stringify({{username:document.getElementById('username').value,password:document.getElementById('password').value}})}});const result=await response.json();if(!response.ok)throw new Error(result.message||'ورود انجام نشد.');location.replace('/');}}catch(error){{message.textContent=error.message||'ارتباط با سرور برقرار نشد.';button.disabled=false;}}}});</script></html>'''
