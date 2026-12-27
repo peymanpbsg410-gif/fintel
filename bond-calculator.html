@@ -239,6 +239,10 @@ body.locked>:not(#loginBox),#loginBox[hidden],body:not(.manager) #headerSettings
   #preferredFlowsSection label{background:var(--card-alt)!important;border-color:var(--border)!important;color:var(--ink)}
   .error,.result-head p{color:#b33d3d}
   :root[data-theme="dark"] .error,:root[data-theme="dark"] .result-head p{color:#ffb4ad}
+  .bond-search{position:relative}.bond-search-icon{position:absolute;right:12px;top:50%;width:19px;height:19px;transform:translateY(-50%);color:var(--muted);pointer-events:none}.bond-search input{padding-right:40px}
+  .bond-suggestions{position:absolute;z-index:30;top:calc(100% + 6px);right:0;left:0;max-height:260px;overflow:auto;border:1px solid var(--border);border-radius:12px;background:var(--card-surface);box-shadow:0 12px 28px #123b3630}.bond-suggestions[hidden]{display:none}
+  .bond-option{display:flex;width:100%;align-items:center;justify-content:space-between;gap:12px;padding:11px 14px;border:0;background:transparent;color:var(--ink);font:inherit;text-align:right;cursor:pointer}.bond-option:hover,.bond-option[aria-selected="true"]{background:var(--card-alt)}.bond-option small{margin:0;color:var(--muted);font-size:12px}.bond-option-empty{padding:12px;color:var(--muted);font-size:13px}
+  #bondSearchStatus{display:block;line-height:1.8;color:var(--muted);font-size:13px;margin-top:7px}#views button{display:inline-flex;align-items:center;justify-content:center;gap:8px}#views button svg{width:18px;height:18px;flex:none;stroke:currentColor;fill:none;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
 }
 </style>
 </head>
@@ -270,13 +274,13 @@ body.locked>:not(#loginBox),#loginBox[hidden],body:not(.manager) #headerSettings
 <nav id="views" aria-label="نمایش بخش‌ها"></nav>
 <div class="layout">
 <form id="terms" class="card form-card panel"><h2 class="section-title">۱ · مشخصات اوراق</h2><label id="couponSwitch"><input id="hasCoupon" type="checkbox" checked="">اوراق کوپن‌دار</label><div class="grid">
-<div class="field" style="grid-column:1/-1"><label for="bondTitle">عنوان / نام اوراق</label><input id="bondTitle" value="" placeholder="نام اوراق را وارد کنید"><small>عنوان اوراق در گزارش و خروجی PDF نمایش داده می‌شود</small></div>
+<div class="field" style="grid-column:1/-1"><label for="bondTitle">عنوان / نام اوراق</label><div class="bond-search"><svg class="bond-search-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><circle cx="10.5" cy="10.5" r="6.5"></circle><path d="m15.5 15.5 4.5 4.5" stroke-linecap="round"></path></svg><input id="bondTitle" value="" placeholder="نماد یا نام اوراق را جست‌وجو کنید" role="combobox" aria-autocomplete="list" aria-expanded="false" aria-controls="bondSuggestions" autocomplete="off"><div id="bondSuggestions" class="bond-suggestions" role="listbox" hidden></div></div><span id="bondSearchStatus" role="status" aria-live="polite"></span></div>
 <div class="field"><label for="issue">تاریخ انتشار</label><input id="issue" class="ltr" placeholder="سال/ماه/روز" required=""><small>سال / ماه / روز</small></div>
 <div class="field"><label for="accrualStart">تاریخ شروع سود روزشمار</label><input id="accrualStart" class="ltr" placeholder="اختیاری"><small>محاسبه از فردای این تاریخ؛ پیش‌فرض: فردای انتشار</small></div>
 <div class="field"><label for="maturity">تاریخ سررسید</label><input id="maturity" class="ltr" placeholder="سال/ماه/روز" required=""><small>سال / ماه / روز</small></div>
 <div class="field"><label for="face">ارزش اسمی (ریال)</label><input id="face" class="ltr" inputmode="decimal" value="" required=""></div>
 <div class="field"><label for="rate">نرخ سود سالانه (درصد)</label><input id="rate" class="ltr" inputmode="decimal" value="" required=""></div>
-<div class="field" style="grid-column:1/-1"><label for="months">فاصله پرداخت کوپن</label><select id="months" required=""><option value="">انتخاب کنید</option><option value="1">ماهانه</option><option value="3">هر ۳ ماه</option><option value="6">هر ۶ ماه</option><option value="12">سالانه</option></select></div>
+<div class="field" style="grid-column:1/-1"><label for="months">فاصله پرداخت کوپن</label><select id="months" required=""><option value="">انتخاب کنید</option><option value="1">ماهانه</option><option value="2">هر ۲ ماه</option><option value="3">هر ۳ ماه</option><option value="4">هر ۴ ماه</option><option value="6">هر ۶ ماه</option><option value="12">سالانه</option></select></div>
 </div><button class="button">ساخت جدول‌های اوراق</button><div class="error" role="alert" id="error"></div>
 <div class="meta"><span>مبنای سال: ۳۶۵ / ۳۶۶ روز</span><span>سود انباشته تا روز پرداخت</span></div></form>
 
@@ -1248,6 +1252,57 @@ function view(n){sections.forEach((group,i)=>{group.forEach(el=>el.classList.tog
 tabs.forEach((label,i)=>{const btn=document.createElement('button');btn.textContent=label;btn.onclick=()=>view(i);field('views').append(btn)});view(0);
 function refreshOverview(){const vals=[exportFlows.length?dateText(exportFlows[0].date):'-',field('summary').textContent||'—',field('budgetCount').textContent,field('yield').textContent,lastQuote?.duration||'—'];document.querySelectorAll('#overview strong').forEach((el,i)=>el.textContent=vals[i])}
 const watch=new MutationObserver(refreshOverview);for(const id of ['summary','yield','budgetCount'])watch.observe(field(id),{childList:true,subtree:true,characterData:true});refreshOverview();
+const bondTitle=field('bondTitle'),bondSuggestions=field('bondSuggestions'),bondSearchStatus=field('bondSearchStatus');
+let bondItems=[],bondMatches=[],bondActive=-1,bondCatalogPromise=null,bondSelection=0,bondSelected=false;
+const bondEdited=new Set();
+function normalizeBond(value){return String(value??'').replace(/[۰-۹]/g,char=>'۰۱۲۳۴۵۶۷۸۹'.indexOf(char)).replace(/[٠-٩]/g,char=>'٠١٢٣٤٥٦٧٨٩'.indexOf(char)).replace(/ي/g,'ی').replace(/ك/g,'ک').replace(/[\s\u200c\u200f]+/g,'').toLowerCase();}
+function bondDate(value){
+ const text=String(value??'').replace(/[۰-۹]/g,char=>'۰۱۲۳۴۵۶۷۸۹'.indexOf(char)).replace(/[٠-٩]/g,char=>'٠١٢٣٤٥٦٧٨٩'.indexOf(char)).trim();
+ const match=text.match(/^(\d{4})[/-](\d{1,2})[/-](\d{1,2})/);if(!match)return '';
+ const year=Number(match[1]),month=Number(match[2]),day=Number(match[3]);
+ try{if(year>=1200&&year<=1600)return dateText(parseDate(`${year}/${month}/${day}`));
+ if(year>=1900&&year<=2200){const date=new Date(Date.UTC(year,month-1,day));if(date.getUTCFullYear()===year&&date.getUTCMonth()===month-1&&date.getUTCDate()===day)return dateText(date.getTime());}}catch{}
+ return '';
+}
+function closeBondSuggestions(){bondSuggestions.hidden=true;bondTitle.setAttribute('aria-expanded','false');bondTitle.removeAttribute('aria-activedescendant');bondActive=-1;}
+async function loadBondCatalog(){
+ if(!bondCatalogPromise)bondCatalogPromise=fetch('/api/bond-database',{cache:'no-store'}).then(async response=>{const data=await response.json();if(!response.ok||!Array.isArray(data.data))throw Error();bondItems=data.data.filter(item=>item.symbol);return bondItems;}).catch(error=>{bondCatalogPromise=null;throw error;});
+ return bondCatalogPromise;
+}
+function renderBondSuggestions(){
+ const query=normalizeBond(bondTitle.value);if(!query){closeBondSuggestions();return;}
+ bondMatches=bondItems.filter(item=>[item.symbol,item.name,...(Array.isArray(item.aliases)?item.aliases:[])].some(value=>normalizeBond(value).includes(query))).sort((first,second)=>Number(normalizeBond(second.symbol).startsWith(query))-Number(normalizeBond(first.symbol).startsWith(query))||String(first.symbol).localeCompare(String(second.symbol),'fa')).slice(0,40);
+ bondSuggestions.replaceChildren();bondActive=-1;
+ if(!bondMatches.length){const empty=document.createElement('div');empty.className='bond-option-empty';empty.textContent='نمادی پیدا نشد؛ مشخصات را دستی وارد کنید.';bondSuggestions.append(empty);}
+ bondMatches.forEach((item,index)=>{const option=document.createElement('button'),symbol=document.createElement('b'),name=document.createElement('small');option.type='button';option.id='bond-option-'+index;option.className='bond-option';option.setAttribute('role','option');option.setAttribute('aria-selected','false');symbol.textContent=item.symbol;name.textContent=item.name||'اوراق بدهی';option.append(symbol,name);option.addEventListener('pointerdown',event=>event.preventDefault());option.addEventListener('click',()=>selectBond(item));bondSuggestions.append(option);});
+ bondSuggestions.hidden=false;bondTitle.setAttribute('aria-expanded','true');
+}
+function missingBondFields(){const missing=[];if(!field('issue').value)missing.push('تاریخ انتشار');if(!field('maturity').value)missing.push('تاریخ سررسید');if(!field('face').value)missing.push('ارزش اسمی');if(field('rate').value==='')missing.push('نرخ سود سالانه');if(field('hasCoupon').checked&&!field('months').value)missing.push('فاصله پرداخت کوپن');return missing;}
+function applyBondDetails(source){
+ const values={issue:bondDate(source.issueDate),maturity:bondDate(source.maturityDate),face:source.faceValue,rate:source.couponRate,months:source.couponIntervalMonths};
+ for(const [id,value] of Object.entries(values)){
+  if(bondEdited.has(id)||field(id).value!==''||value==null||value==='')continue;
+  if(id==='face'||id==='rate'||id==='months'){const number=Number(String(value).replace(/[۰-۹]/g,char=>'۰۱۲۳۴۵۶۷۸۹'.indexOf(char)).replace(/[٠-٩]/g,char=>'٠١٢٣٤٥٦٧٨٩'.indexOf(char)).replace(/[٬،,\s]/g,'').replace('٫','.'));if(!Number.isFinite(number)||(id==='face'&&number<=0)||(id==='rate'&&(number<0||number>100))||(id==='months'&&![1,2,3,4,6,12].includes(number)))continue;field(id).value=String(number);}else field(id).value=value;
+ }
+ if(!bondEdited.has('hasCoupon')&&field('rate').value!==''&&Number(field('rate').value)===0){field('hasCoupon').checked=false;field('rate').disabled=true;field('months').disabled=true;}
+ resetBook();
+}
+async function selectBond(item){
+ const request=++bondSelection;bondSelected=true;bondEdited.clear();bondTitle.value=item.symbol;closeBondSuggestions();
+ for(const id of ['issue','accrualStart','maturity','face','rate','months'])field(id).value='';field('hasCoupon').checked=true;field('rate').disabled=false;field('months').disabled=false;applyBondDetails(item);
+ if(missingBondFields().length){
+  bondSearchStatus.textContent='در حال دریافت مشخصات تکمیلی اوراق…';
+  try{const response=await fetch('/api/ifb/instrument?symbol='+encodeURIComponent(item.symbol),{cache:'no-store'});const data=await response.json();if(request!==bondSelection)return;if(response.ok&&data.success&&normalizeBond(data.symbol)===normalizeBond(item.symbol))applyBondDetails(data);}catch{}
+ }
+ if(request!==bondSelection)return;const missing=missingBondFields();bondSearchStatus.textContent=missing.length?'اطلاعات موجود ثبت شد؛ '+missing.join('، ')+' در دسترس نیست. لطفاً دستی وارد کنید.':'مشخصات '+item.symbol+' دریافت شد؛ پیش از محاسبه آنها را بررسی کنید.';
+}
+for(const id of ['issue','maturity','face','rate','months','hasCoupon'])field(id).addEventListener('input',()=>bondEdited.add(id));
+bondTitle.addEventListener('input',async()=>{++bondSelection;if(bondSelected){bondSelected=false;for(const id of ['issue','accrualStart','maturity','face','rate','months'])field(id).value='';field('hasCoupon').checked=true;field('rate').disabled=false;field('months').disabled=false;resetBook();}bondSearchStatus.textContent='';if(!bondTitle.value.trim()){closeBondSuggestions();return;}try{await loadBondCatalog();if(bondTitle.value.trim())renderBondSuggestions();}catch{closeBondSuggestions();bondSearchStatus.textContent='دریافت فهرست اوراق ممکن نیست؛ مشخصات را دستی وارد کنید.';}});
+bondTitle.addEventListener('focus',()=>{if(bondTitle.value.trim()&&!bondSelected&&bondItems.length)renderBondSuggestions();});
+bondTitle.addEventListener('keydown',event=>{if(bondSuggestions.hidden)return;if(event.key==='Escape'){closeBondSuggestions();return;}if(event.key==='ArrowDown'||event.key==='ArrowUp'){event.preventDefault();if(!bondMatches.length)return;bondActive=(bondActive+(event.key==='ArrowDown'?1:-1)+bondMatches.length)%bondMatches.length;[...bondSuggestions.querySelectorAll('[role="option"]')].forEach((option,index)=>option.setAttribute('aria-selected',String(index===bondActive)));bondTitle.setAttribute('aria-activedescendant','bond-option-'+bondActive);field('bond-option-'+bondActive).scrollIntoView({block:'nearest'});}else if(event.key==='Enter'&&bondActive>=0){event.preventDefault();selectBond(bondMatches[bondActive]);}});
+document.addEventListener('click',event=>{if(!event.target.closest('.bond-search'))closeBondSuggestions();});
+const viewIcons=['<rect x="3" y="3" width="8" height="8" rx="2"/><rect x="13" y="3" width="8" height="8" rx="2"/><rect x="3" y="13" width="8" height="8" rx="2"/><rect x="13" y="13" width="8" height="8" rx="2"/>','<rect x="3" y="5" width="18" height="14" rx="3"/><path d="M3 9h18m-5 5h2"/>','<path d="M4 12h16M12 4v16"/><circle cx="12" cy="12" r="9"/>','<path d="M4 7h14l-3-3m5 13H6l3 3M18 7l2 2M6 17l-2-2"/>','<path d="M4 19V5m0 14h16M7 15l4-4 3 2 5-6"/>'];
+[...field('views').children].forEach((button,index)=>{const icon=document.createElementNS('http://www.w3.org/2000/svg','svg');icon.setAttribute('viewBox','0 0 24 24');icon.setAttribute('aria-hidden','true');icon.innerHTML=viewIcons[index];button.prepend(icon);});
 </script>
 <!-- Settings Modal Overlay -->
 <div class="settings-modal-overlay" id="settingsModalOverlay">
