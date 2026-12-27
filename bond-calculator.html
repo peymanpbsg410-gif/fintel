@@ -1,0 +1,1291 @@
+<!doctype html>
+<html lang="fa" dir="rtl"><head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>محاسبات اوراق</title>
+<style>
+@font-face {
+  font-family: 'B Mitra';
+  src: local('B Mitra'), local('BMitra'), local('BMitra-Regular');
+  font-weight: normal;
+  font-style: normal;
+  font-display: swap;
+}
+
+:root{font-family:'B Mitra',Vazirmatn,Shabnam,Tahoma,sans-serif;color:#182b33;background:#f4f7f6;font-size:20px}
+*{box-sizing:border-box}body{margin:0}button,input,select{font:inherit}
+.shell{max-width:1380px;margin:auto;padding:28px 22px 52px}
+.top{display:flex;align-items:center;justify-content:space-between;margin-bottom:26px;gap:16px}
+.brand{display:flex;gap:12px;align-items:center}
+.mark{width:46px;height:50px;border-radius:14px;display:grid;place-items:center;background:linear-gradient(135deg,#0a8a72,#0b5f52);color:#fff;box-shadow:0 10px 22px #0a6a5a24;font-size:26px;font-weight:900}
+.brand-name{display:flex;flex-direction:column;line-height:1.4}
+.brand-name b{font-size:20px;color:#163530}
+.brand-name small{font-size:14px;color:#6d8480;font-weight:700}
+.badge{background:#e3f3ee;color:#087f6b;border:1px solid #cfe7df;border-radius:100px;padding:9px 15px;font-size:14px;font-weight:700;white-space:nowrap}
+.intro{margin-bottom:20px}
+.intro h1{font-size:30px;margin:0 0 6px;letter-spacing:-.5px;color:#163530}
+.intro p{color:#6f8287;margin:0;line-height:1.8}
+.layout{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:18px;align-items:stretch}
+.card{background:#fff;border:1px solid #e6eeeb;border-radius:18px;box-shadow:0 8px 30px #183f3010;min-width:0}
+.panel{display:flex;flex-direction:column}
+.form-card,.capacity{padding:23px}
+.section-title{font-size:20px;font-weight:800;margin:0 0 5px;color:#183733}
+.section-desc{color:#7a8b8d;font-size:14px;margin:0 0 18px;line-height:1.8}
+.grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px}
+.field label{display:block;font-weight:700;font-size:14px;margin-bottom:8px;color:#2a4443}
+.field input,.field select{width:100%;height:50px;border:1px solid #dce7e3;border-radius:10px;background:#fff;color:#24383d;padding:0 14px;outline:none}
+.field input:focus,.field select:focus{border-color:#07816b;box-shadow:0 0 0 3px #07816b17}
+.field small{display:block;color:#98a6a8;font-size:13px;margin-top:6px}
+.ltr{direction:ltr;text-align:right}
+.button{width:100%;border:0;border-radius:10px;background:#087f6b;color:white;font-weight:800;height:50px;cursor:pointer;margin-top:18px}
+.button:hover{background:#066b5a}
+.error{display:none;color:#b33d3d;background:#fff1f0;padding:12px;border-radius:9px;margin-top:14px;line-height:1.7;font-size:14px}
+.result{overflow:hidden}
+.result-head{background:linear-gradient(180deg,#12463f,#103f39);color:white;padding:23px}
+.result-head b{display:block;margin-bottom:14px;font-size:20px}
+.yield{font-size:34px;font-weight:800;direction:ltr;text-align:right;margin:10px 0 2px;overflow-wrap:anywhere}
+.result-head p{color:#b0ccc5;font-size:14px;margin:0;min-height:18px}
+.result-body{padding:8px 20px 18px}
+.row{display:flex;justify-content:space-between;gap:15px;padding:13px 0;border-bottom:1px solid #edf2f0;color:#71827f;font-size:14px}
+.row strong{color:#243d39;font-size:13px;direction:ltr;text-align:left}
+.meta{display:flex;flex-wrap:wrap;gap:8px;margin-top:16px}
+.meta span{background:#eef5f2;color:#41675d;border:1px solid #dbe8e3;border-radius:100px;padding:7px 12px;font-size:13px;font-weight:700}
+.result-head .meta span{background:#1b554c;color:#c9e8df;border-color:#2d6a60}
+.capacity-result{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;margin-top:16px}
+.metric{background:#f6faf8;border:1px solid #e3ece8;border-radius:12px;padding:12px;min-width:0}
+.metric span{display:block;color:#6a7e79;font-size:13px;margin-bottom:8px}
+.metric strong{display:block;color:#163c35;font-size:20px;direction:ltr;text-align:right;overflow-wrap:anywhere}
+.status{color:#41675d;font-size:14px;font-weight:700;margin-top:12px;min-height:18px;line-height:1.7}
+.schedule{margin-top:20px;padding:22px;overflow:auto}
+.schedule h2{font-size:20px;margin:0 0 7px;color:#183733}
+.schedule p{font-size:14px;color:#6a7f7a;line-height:1.8}
+.schedule table{width:100%;border-collapse:collapse;white-space:nowrap;text-align:right;font-size:14px}
+.schedule th,.schedule td{padding:13px 11px;border-bottom:1px solid #edf2f0}
+.schedule th{color:#48635a;font-weight:700;position:sticky;top:0;background:#f4f7f6;z-index:1}
+.actions{display:flex;flex-wrap:wrap;gap:10px;align-items:center;margin:10px 0 12px}
+.jump{border:0;color:#066b5a;background:#e2f6ef;padding:8px 13px;border-radius:9px;cursor:pointer;font-weight:700}
+.jump:hover{background:#d6efe6}
+.scroll{max-height:420px;overflow:auto}
+tr.selected{background:#cdf4e6;color:#004839;font-weight:bold}
+@media(max-width:900px){.layout{grid-template-columns:1fr}.capacity-result{grid-template-columns:repeat(3,minmax(0,1fr))}}
+@media(max-width:760px){.shell{padding:20px 14px 40px}.top{flex-direction:column;align-items:flex-start}.intro h1{font-size:26px}.grid{grid-template-columns:1fr}.capacity-result{grid-template-columns:repeat(2,minmax(0,1fr))}.schedule,.form-card,.capacity{padding:16px}}
+@media(max-width:520px){.capacity-result{grid-template-columns:1fr}}
+
+.fee-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(280px,1fr));gap:14px;margin-bottom:18px}
+.fee-card{background:#f8fbf9;border:1px solid #e0ece7;border-radius:14px;padding:16px}
+.fee-title{font-size:17px;font-weight:800;margin:0 0 12px;color:#163530}
+
+
+/* ===== Standalone Settings Icon ===== */
+.settings-fab{position:fixed;bottom:28px;left:28px;z-index:1000;width:56px;height:56px;border-radius:50%;
+  background:linear-gradient(135deg,#0a8a72,#0b5f52);color:#fff;border:none;cursor:pointer;
+  box-shadow:0 6px 20px #0a6a5a40;display:grid;place-items:center;font-size:26px;
+  transition:transform .25s,box-shadow .25s}
+.settings-fab:hover{transform:scale(1.1) rotate(30deg);box-shadow:0 8px 28px #0a6a5a60}
+.settings-fab.active{transform:rotate(90deg);background:linear-gradient(135deg,#e74c3c,#c0392b)}
+
+
+
+@media(max-width:760px){.settings-fab{bottom:18px;left:14px;width:48px;height:48px;font-size:22px}}
+
+
+/* ===== Settings Modal Styles ===== */
+.settings-modal-overlay{position:fixed;top:0;left:0;right:0;bottom:0;z-index:2000;
+  display:none;align-items:center;justify-content:center;
+  background:rgba(10,40,35,0.55);backdrop-filter:blur(6px);-webkit-backdrop-filter:blur(6px);
+  animation:modalFadeIn .25s ease}
+.settings-modal-overlay.active{display:flex}
+@keyframes modalFadeIn{from{opacity:0}to{opacity:1}}
+.settings-modal{background:#fff;border-radius:22px;width:94%;max-width:780px;max-height:88vh;
+  overflow:hidden;display:flex;flex-direction:column;
+  box-shadow:0 24px 80px rgba(0,0,0,0.25);animation:modalSlideIn .3s ease}
+@keyframes modalSlideIn{from{opacity:0;transform:translateY(30px) scale(.97)}to{opacity:1;transform:translateY(0) scale(1)}}
+.modal-header{display:flex;align-items:center;justify-content:space-between;
+  padding:20px 26px 16px;background:linear-gradient(135deg,#0a8a72,#0b5f52);color:#fff}
+.modal-header h2{margin:0;font-size:20px;font-weight:800;display:flex;align-items:center;gap:10px}
+.modal-header h2 .modal-icon{font-size:26px}
+.modal-close{border:0;background:rgba(255,255,255,0.18);color:#fff;width:38px;height:38px;
+  border-radius:50%;font-size:22px;cursor:pointer;display:grid;place-items:center;
+  transition:background .2s}
+.modal-close:hover{background:rgba(255,255,255,0.35)}
+.modal-body{padding:22px 26px;overflow-y:auto;flex:1}
+.modal-footer{display:flex;gap:10px;justify-content:flex-start;padding:16px 26px 22px;
+  border-top:1px solid #e6eeeb;flex-wrap:wrap}
+.modal-footer .button{width:auto;padding:0 28px;margin-top:0;height:46px;font-size:15px}
+.modal-footer .btn-secondary{background:#e2f6ef;color:#066b5a;border:1px solid #cfe7df}
+.modal-footer .btn-secondary:hover{background:#d0efe2}
+@media(max-width:760px){
+  .settings-modal{width:97%;max-height:92vh;border-radius:16px}
+  .modal-header{padding:16px 18px 12px}
+  .modal-header h2{font-size:17px}
+  .modal-body{padding:16px 18px}
+  .modal-footer{padding:12px 18px 18px}
+  .modal-footer .button{height:42px;font-size:14px;padding:0 20px}
+}
+.header-settings-btn{border:0;background:rgba(255,255,255,0.15);color:#fff;
+  width:42px;height:42px;border-radius:12px;cursor:pointer;display:grid;place-items:center;
+  transition:background .2s,transform .2s;flex-shrink:0;margin-right:8px}
+.header-settings-btn:hover{background:rgba(255,255,255,0.3);transform:scale(1.08)}
+.header-settings-btn svg{width:22px;height:22px}
+@media print{.settings-modal-overlay{display:none !important}}
+
+/* ===== Print / PDF Export Styles ===== */
+@media print {
+  @page { size: A4 portrait; margin: 15mm 12mm; }
+  body { background: #fff !important; font-size: 12pt !important; color: #000 !important; }
+  .shell { max-width: 100% !important; padding: 0 !important; margin: 0 !important; }
+  .top, .intro, #exportPdfBtn, .button, .jump, .actions, .badge, .error, 
+  #calcBudget, #calcFee, #addPreferredRow, #removeLastPreferredRow,
+  #includePreferredInYTM, .no-print, [role="alert"] { display: none !important; }
+  .card { box-shadow: none !important; border: 1px solid #ccc !important; 
+    page-break-inside: avoid; margin-bottom: 12px !important; }
+  .layout { display: block !important; }
+  .layout > * { margin-bottom: 12px !important; }
+  .result-head { background: #12463f !important; -webkit-print-color-adjust: exact; 
+    print-color-adjust: exact; }
+  .schedule { overflow: visible !important; max-height: none !important; }
+  .scroll { max-height: none !important; overflow: visible !important; }
+  table { page-break-inside: auto; }
+  tr { page-break-inside: avoid; page-break-after: auto; }
+  thead { display: table-header-group; }
+  .capacity-result { display: grid !important; grid-template-columns: repeat(3, 1fr) !important; }
+  .metric { border: 1px solid #ddd !important; }
+  .section-title { color: #163530 !important; font-size: 16pt !important; }
+  .section-desc { color: #555 !important; }
+  a { text-decoration: none !important; color: inherit !important; }
+  .pdf-header { display: block !important; text-align: center; margin-bottom: 20px; 
+    border-bottom: 3px double #087f6b; padding-bottom: 12px; }
+  .pdf-header h1 { font-size: 22pt !important; color: #163530 !important; margin: 0 0 6px !important; }
+  .pdf-header p { font-size: 11pt !important; color: #666 !important; }
+  .fee-grid { display: grid !important; grid-template-columns: repeat(2, 1fr) !important; }
+  .fee-card { border: 1px solid #ccc !important; }
+}
+
+.pdf-header { display: none; }
+@media screen{
+.panel,.field{min-width:0}.panel{border-radius:18px;box-shadow:0 5px 20px #123c3210}
+.scroll,.fee-grid{overflow:auto;border-radius:12px;border:1px solid #d6e6e1}
+.schedule table,.fee-grid table,#preferredFlowsBody{font-variant-numeric:tabular-nums}
+.schedule table,.fee-grid table{width:100%;border-spacing:0;border-collapse:separate}
+.schedule table th,.fee-grid th{background:#164d46;color:white;padding:13px 16px;white-space:nowrap;text-align:center}
+.schedule table td,.fee-grid td{padding:11px 14px;text-align:center;border-bottom:1px solid #e3eeeb}
+.schedule tbody tr:nth-child(even):not(.selected) td,.fee-grid tr:nth-child(even){background:#f3f9f7}
+.schedule tbody tr:hover:not(.selected) td{background:#e2f4ef}.schedule .selected td{background:#ffefbc;color:#553f10}
+.modal-body .fee-grid{display:block}.fee-grid input{width:100%;min-width:110px;border:1px solid #bcd5cd;border-radius:8px;padding:10px;font:inherit;direction:ltr}
+#inverse{border:1px solid #bddfd6;border-radius:15px;padding:18px;background:#f3faf7;margin-top:18px}#inverse .button{width:auto;margin:8px 0;padding-inline:18px}#targetInfo{line-height:2;color:#174f47;white-space:pre-line;font-weight:700}
+}
+@media screen{
+body{background:linear-gradient(160deg,#e5f3f4,#f4f7fb 36%,#eaf1fa);color:#203851}
+.layout{align-items:start}.layout>.capacity{grid-column:1/-1;display:grid;grid-template-columns:1fr 1fr;gap:10px 24px;align-items:start}.capacity>#inverse{grid-column:2;grid-row:1/7;margin:0;background:#eff6ff;border-color:#d5e5f6}.capacity>*:not(#inverse){grid-column:1;margin-block:0}
+#preferredFlowsSection{grid-column:1/-1;order:5;margin-top:0!important}.layout{grid-template-columns:1fr 1fr}.layout>.panel:not(.capacity){align-self:stretch}
+.card{box-shadow:0 6px 22px #1636540c;border:1px solid #dbe7ef;overflow:hidden}.schedule{border-top:4px solid #12877e}.schedule h2,.section-title{color:#173750}.result-head,.modal-header{background:linear-gradient(115deg,#173450,#146968)}.button,.settings-fab{background:#077e73}.button:hover{background:#05645e}.button:focus-visible,input:focus-visible{outline:3px solid #6bcac2;outline-offset:2px}
+.schedule table th,.fee-grid th{background:#203f5d!important;color:white!important;border:0!important;font-weight:700}.schedule table th:last-child,.fee-grid th:nth-child(2),.fee-grid th:nth-child(3){background:#087970!important}.schedule table td{color:#284360;padding:14px 10px}.schedule tbody tr:nth-child(even):not(.selected) td{background:#f2f7fc}.schedule tbody tr:not(.selected):hover td{background:#ddf5f0}#cashflows td:last-child,#daily td:nth-child(2){font-weight:800;color:#006f63;background:#e5f7f1}#daily .selected td{background:#ffe6a3;color:#623e04}.scroll{scrollbar-color:#7da5b5 #edf4f9;scrollbar-width:thin}.metric{background:white;border-color:#dae6ef}.metric strong{font-size:17px;color:#143856}.metric span{color:#466078}.metric:first-child,.metric:last-child{background:#e4f7f2;border-color:#bbe6d9}.metric:last-child strong{color:#00665b}
+#summary{display:grid;grid-template-columns:repeat(auto-fit,minmax(165px,1fr));gap:12px;margin:14px 0}.settings-modal{max-width:960px}.fee-grid th:nth-child(n+4){background:#565092!important}.fee-grid td:first-child{white-space:nowrap;font-weight:bold}.fee-grid td{padding:10px 6px}.fee-grid input{max-width:165px}.modal-footer{flex-wrap:wrap}.modal-footer .button{padding-inline:14px}.modal-body .capacity-result{grid-template-columns:repeat(auto-fit,minmax(145px,1fr))}#preferredFlowsBody input{min-width:120px}.row strong{overflow-wrap:anywhere}.row{align-items:center}.schedule .actions{flex-wrap:wrap}
+@media(max-width:900px){.layout{grid-template-columns:1fr}.layout>.capacity{display:flex;align-items:stretch}.capacity>#inverse{margin-top:12px}.modal-footer .button{font-size:13px;padding-inline:10px}.fee-grid td:first-child{position:sticky;right:0;background:#ebf3fa}.fee-grid td{font-size:13px}.schedule{padding:14px!important}}
+}
+@media screen{
+.shell{max-width:1180px;padding:15px 18px 32px}.top{margin:0 0 14px;gap:10px;flex-direction:row;flex-wrap:wrap}.brand{margin-inline-end:auto}.badge,.intro,.intro+div,.panel .meta,.panel .field small,.settings-fab{display:none!important}#exportPdfBtn{height:36px!important;padding:0 14px!important;font-size:13px!important;margin:0;box-shadow:none!important}
+#overview{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));overflow-wrap:anywhere;background:linear-gradient(115deg,#096b67,#153552 75%);border-radius:14px;padding:14px 0;color:white}#overview div{padding:0 18px;border-inline-start:1px solid #ffffff29}#overview span{font-size:12px;color:#cee5e9}#overview strong{display:block;font-size:19px;margin-top:3px}#overview div:last-child strong{color:#89f5d7}
+#views{display:flex;overflow:auto;gap:5px;padding:5px;background:#dfeaf0;border-radius:12px;margin:12px 0}#views button{flex:1 0 auto;background:transparent;border:0;border-radius:8px;cursor:pointer;color:#405870;font:inherit;font-size:14px;font-weight:700;padding:8px 14px}#views button[aria-pressed=true]{background:white;color:#006e64;box-shadow:0 2px 5px #16365415}#views button:hover{color:#08776c}
+.shell .off{display:none!important}.layout{gap:12px}.shell .schedule,.shell .form-card,.shell .capacity,.shell .result-head,#preferredFlowsSection{padding:16px!important;margin:0!important}.section-title,.schedule h2,.result-head b{font-size:17px;margin:0 0 7px}.panel .section-desc,.schedule p{font-size:12px;line-height:1.6;margin:3px 0 8px}.grid{gap:9px 12px}.field label{font-size:13px;margin-bottom:4px}.field input,.field select,.shell .button{height:37px;font-size:14px;border-radius:8px}.shell .button{margin-top:11px}.result-head{background:#f4fafb;color:#183952;border-bottom:1px solid #dfe9ef}.result-head p{color:#ac3f38;min-height:0}.yield{display:none}.result-body{padding:5px 16px 10px}.row{padding:7px 0;font-size:13px;color:#536a7e}.row strong{font-size:14px}.row:last-of-type{border:0}.metric{padding:9px 12px}.metric span{margin-bottom:2px}.metric strong{font-size:15px}.schedule table td,.schedule table th{padding:8px 12px;font-size:13px}.scroll{max-height:48vh}#summary{margin:8px 0}.schedule .jump{font-size:13px;padding:7px 12px}.capacity-result{gap:7px}#inverse{padding:13px}
+@media(max-width:760px){#overview{grid-template-columns:1fr 1fr;row-gap:12px}#overview div:nth-child(3){grid-column:1/-1}#overview div{padding:0 10px}#overview strong{font-size:15px}.shell{padding:10px}.brand-name small{display:none}.top{gap:6px}.brand-name b{font-size:16px}.panel .grid{grid-template-columns:1fr 1fr}.row strong{font-size:12px}#views button{font-size:13px;padding:8px}.shell .field input{padding-inline:7px}}
+}
+#repo{grid-column:1/-1;min-width:0}#repoForm{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(190px,100%),1fr));gap:12px;align-items:end}#repoForm input{width:100%;direction:ltr}#repoResult{padding:14px;background:#e5f6f2;color:#056456;border-radius:10px;margin:16px 0;font-weight:bold}#repoResult:empty{display:none}#repo table{width:100%;min-width:480px}#repoRows td:last-child{direction:ltr}
+@media print{#views,#overview{display:none!important}}
+
+:root,body,button,input,select,table{font-family:VazirLocal,Tahoma,sans-serif!important;font-variant-numeric:tabular-nums}
+:root{font-size:16px}#headerSettingsBtn{display:inline-flex;align-items:center;gap:7px;width:auto;height:40px;padding:0 14px;background:#163955;color:white;border-radius:10px;font-size:15px;font-weight:bold}#headerSettingsBtn:hover{background:#065e57;transform:none}#headerSettingsBtn svg{color:#ffd36a}
+#couponSwitch{display:flex;align-items:center;gap:8px;font-size:15px;color:#085c54;margin-bottom:10px}#couponSwitch input{width:20px;height:20px;accent-color:#087c70}#terms :disabled{background:#e9eef2;color:#596b78}
+@media screen{.shell .field label,.shell .row,.shell .row strong,.shell .schedule table td,.shell .schedule table th,.shell .button,#views button,.metric span,#overview span,.shell .panel .section-desc{font-size:15px;line-height:1.65}.shell .field input,.shell .field select,.fee-grid input{font-size:16px;color:#102d45}.shell .field input,.shell .field select{height:41px}.row,.metric span{color:#344e63}.shell .schedule table td,.shell .schedule table th{padding:8px 6px}.shell .schedule table th{white-space:normal;line-height:1.55}.reports{display:grid;grid-template-columns:1.08fr 1fr;gap:12px}.reports>.schedule{min-width:0;display:flex;flex-direction:column;padding:12px!important}.reports .scroll{max-height:52vh}.reports #summary{grid-template-columns:1fr 1fr;gap:5px}.reports .metric{padding:4px 8px}.reports .schedule p{font-size:14px;color:#3c5568}.reports .actions{gap:5px}.reports .actions .jump{font-size:14px}.reports #daily td:nth-child(2){direction:ltr}.reports:has(.schedule:not(.off)){margin-inline:calc(-1 * min(120px,max(0px,(100vw - 1200px)/2)))}@media(max-width:1100px){.reports{grid-template-columns:1fr}}@media(max-width:600px){.top .brand{flex-basis:100%}.shell .field label,.shell .row strong{font-size:14px}.shell .row{flex-wrap:wrap;gap:4px}.shell .schedule table{min-width:530px}}}
+#paper{position:absolute;top:0;left:-10000px;width:277mm;font:13px/1.55 VazirLocal,Tahoma;color:#12394a;text-align:right;direction:rtl}
+#paper h3{margin:8px 0 3px;border-bottom:2px solid #12816f;color:#075c50;font-size:16px}
+#paper table{width:100%;min-width:0;border-collapse:collapse;table-layout:auto}
+#paper :is(td,th){position:static;border:1px solid #bdd1d5;padding:3px;text-align:center;font:inherit;color:inherit;background:white;white-space:nowrap}
+#paper th{background:#e0f2ee;font-weight:bold}
+#paper .facts{display:grid;grid-template-columns:1fr 1fr;gap:3px 14px}#paper .facts div{display:flex;justify-content:space-between;border-bottom:1px solid #dae4e6}
+#paper .mast{display:flex;align-items:center;justify-content:space-between;border-bottom:3px solid #b49151;padding-bottom:7px;font-weight:bold}#paper .mast img{width:73px;height:56px;padding:6px 12px;background:#132c49!important;box-sizing:content-box}#paper .mast b{font-size:19px}#paper .columns{display:grid;grid-template-columns:39% 59%;gap:2%}#paper .facts{grid-template-columns:1fr;gap:0}#paper .facts div{padding:3px 4px}#paper h3{color:#132c49;border-color:#b49151}#paper table{width:100%;font-size:12px}#paper th{background:#132c49;color:white}#paper tr:nth-child(even) td{background:#eff4f8}#paper footer{border-top:1px solid #b49151;margin-top:12px;padding:5px;color:#43536a}
+#paper .damLogo{display:block;width:100px;height:78px;color:#e8e8e8;background:#132c49;border-radius:10px;border-bottom:3px solid #a2a2a2;padding:5px 9px;box-sizing:content-box}
+#paper .columns{position:relative;isolation:isolate}#paper .watermark{position:absolute;inset:0;margin:auto;width:50%;height:94%;z-index:-1;color:#123759;opacity:.075;pointer-events:none}#paper .columns td{background:transparent}#paper .columns tr:nth-child(even) td{background:rgba(74,119,156,.055)}#paper .columns tbody,#paper .columns table,#paper .columns tr{background:transparent}
+@media print{@page{size:A4 landscape;margin:9mm}body>*:not(#paper){display:none!important}html,body{margin:0!important;padding:0!important;background:white!important}body #paper{position:absolute;left:0;top:0;display:block!important;transform-origin:top center;print-color-adjust:exact}}
+body.locked>:not(#loginBox),#loginBox[hidden],body:not(.manager) #headerSettingsBtn,body:not(.manager) #settingsModalOverlay{display:none!important}
+#loginBox .bondBrand{display:block;width:112px;height:auto;margin:0 auto 9px}#loginBox .showPass{display:flex;align-items:center;gap:7px;font-size:14px;color:#164660;cursor:pointer}#loginBox #showPass{width:17px;height:17px;padding:0;margin:0;accent-color:#08766d;cursor:pointer}#loginBox #loginTitle{font-family:Arial,sans-serif;text-align:center;color:#132c49;font-size:21px;margin:5px 0 20px}#loginHint:empty{display:none}
+#loginBox{width:min(400px,92vw);margin:clamp(16px,6vh,72px) auto;padding:28px;background:white;border-radius:18px;border-top:5px solid #08766d;box-shadow:0 12px 40px #132c4920}
+.auth label{display:block;margin:8px 0}.auth input,.auth select{width:100%;border:1px solid #adc3d0;border-radius:8px;padding:9px;font-size:16px}.auth summary{cursor:pointer;font-weight:bold;color:#164660}.auth p{font-size:14px}.auth output{display:block;color:#963526;margin:8px 0}details.auth{background:#edf6f7;padding:14px;border-radius:12px;margin-bottom:14px}#logout{border:1px solid #bed3db;background:white;color:#173750;padding:7px 12px;border-radius:10px;cursor:pointer}
+#settingsNav{display:flex;gap:6px;background:#eaf0f5;border-radius:12px;padding:5px;margin-bottom:14px}#settingsNav button{flex:1;background:transparent;border:0;color:#183653;padding:10px;border-radius:9px;font:bold 15px VazirLocal;cursor:pointer}#settingsNav button[aria-pressed=true]{background:#153952;color:white}.modal-body [hidden],.modal-footer [hidden]{display:none!important}#accountPanel .button{width:auto;padding:0 24px}#editMsg{color:#086555}.modal-footer small{flex:1;min-width:160px;color:#385367}.modal-footer{align-items:center}
+</style>
+</head>
+<body class="manager">
+
+<div class="pdf-header">
+<h1 id="pdfBondTitle">گزارش محاسبات اوراق</h1>
+<p id="pdfDate"></p>
+</div><main class="shell">
+<header class="top"><div class="brand"><svg class="mark" width="46" height="46" viewBox="0 0 46 46" fill="none" xmlns="http://www.w3.org/2000/svg">
+<rect width="46" height="46" rx="14" fill="url(#markGradient)"></rect>
+<path d="M15 18H31V20H15V18Z" fill="white" fill-opacity="0.95"></path>
+<path d="M15 22H28V24H15V22Z" fill="white" fill-opacity="0.85"></path>
+<path d="M15 26H25V28H15V26Z" fill="white" fill-opacity="0.75"></path>
+<circle cx="32" cy="14" r="4" fill="#FFD700"></circle>
+<path d="M30.5 14L31.5 15L33.5 13" stroke="#0a8a72" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"></path>
+<defs>
+<linearGradient id="markGradient" x1="0" y1="0" x2="46" y2="46" gradientUnits="userSpaceOnUse">
+<stop stop-color="#0a8a72"></stop>
+<stop offset="1" stop-color="#0b5f52"></stop>
+</linearGradient>
+</defs>
+</svg><div class="brand-name"><b>محاسبات اوراق</b><small>ماشین‌حساب بازده و سود انباشته</small></div></div><span class="badge">تقویم شمسی · محاسبه دقیق</span><button type="button" class="header-settings-btn" id="headerSettingsBtn" title="تنظیمات کارمزد اوراق" aria-label="تنظیمات کارمزد اوراق"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"></circle><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83-2.83l.06-.06A1.65 1.65 0 0 0 4.68 15a1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 2.83-2.83l.06.06A1.65 1.65 0 0 0 9 4.68a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 2.83l-.06.06A1.65 1.65 0 0 0 19.4 9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"></path></svg></button></header>
+<section class="intro"><h1>محاسبات اوراق</h1><p>مشخصات اوراق را وارد کنید تا جریان‌های نقدی، سود روزشمار، بازده تا سررسید و ظرفیت خرید محاسبه شود.</p></section><div style="display:flex;gap:10px;align-items:center;margin-bottom:16px">
+<button type="button" id="exportPdfBtn" class="button" style="width:auto;padding:0 28px;background:linear-gradient(135deg,#0a8a72,#0b5f52);border-radius:12px;font-size:16px;height:48px;box-shadow:0 4px 15px #0a6a5a30">📄 خروجی PDF / چاپ گزارش</button>
+</div>
+
+<section id="overview" aria-label="خلاصه اوراق"><div><span>پرداخت بعدی</span><strong></strong></div><div><span>مجموع دریافتی</span><strong></strong></div><div><span>ظرفیت خرید</span><strong></strong></div><div><span>بازده سالانه (YTM)</span><strong dir="ltr" style="text-align:right"></strong></div><div title="دیرش مکالی: میانگین زمان دریافت جریان‌های نقدی با وزن ارزش فعلی آن‌ها"><span>دیرش مکالی (سال)</span><strong></strong></div></section>
+<nav id="views" aria-label="نمایش بخش‌ها"></nav>
+<div class="layout">
+<form id="terms" class="card form-card panel"><h2 class="section-title">۱ · مشخصات اوراق</h2><label id="couponSwitch"><input id="hasCoupon" type="checkbox" checked="">اوراق کوپن‌دار</label><div class="grid">
+<div class="field" style="grid-column:1/-1"><label for="bondTitle">عنوان / نام اوراق</label><input id="bondTitle" value="" placeholder="نام اوراق را وارد کنید"><small>عنوان اوراق در گزارش و خروجی PDF نمایش داده می‌شود</small></div>
+<div class="field"><label for="issue">تاریخ انتشار</label><input id="issue" class="ltr" placeholder="سال/ماه/روز" required=""><small>سال / ماه / روز</small></div>
+<div class="field"><label for="accrualStart">تاریخ شروع سود روزشمار</label><input id="accrualStart" class="ltr" placeholder="اختیاری"><small>محاسبه از فردای این تاریخ؛ پیش‌فرض: فردای انتشار</small></div>
+<div class="field"><label for="maturity">تاریخ سررسید</label><input id="maturity" class="ltr" placeholder="سال/ماه/روز" required=""><small>سال / ماه / روز</small></div>
+<div class="field"><label for="face">ارزش اسمی (ریال)</label><input id="face" class="ltr" inputmode="decimal" value="" required=""></div>
+<div class="field"><label for="rate">نرخ سود سالانه (درصد)</label><input id="rate" class="ltr" inputmode="decimal" value="" required=""></div>
+<div class="field" style="grid-column:1/-1"><label for="months">فاصله پرداخت کوپن</label><select id="months" required=""><option value="">انتخاب کنید</option><option value="1">ماهانه</option><option value="3">هر ۳ ماه</option><option value="6">هر ۶ ماه</option><option value="12">سالانه</option></select></div>
+</div><button class="button">ساخت جدول‌های اوراق</button><div class="error" role="alert" id="error"></div>
+<div class="meta"><span>مبنای سال: ۳۶۵ / ۳۶۶ روز</span><span>سود انباشته تا روز پرداخت</span></div></form>
+
+<aside class="card result panel"><form class="result-head" id="trade"><b>۲ · خرید و بازده (YTM)</b><div class="grid">
+<div class="field"><label for="purchase">تاریخ خرید</label><input id="purchase" class="ltr" value="" placeholder="سال/ماه/روز"><small>سال / ماه / روز</small></div>
+<div class="field"><label for="price">قیمت خرید (ریال)</label><input id="price" class="ltr" inputmode="decimal" value=""></div>
+</div>
+<div class="field" style="margin-top:14px"><label for="priceType">نوع قیمت خرید</label><select id="priceType"><option value="clean">قیمت پاک (بدون سود انباشته)</option><option value="dirty">قیمت کثیف (با سود انباشته)</option></select></div>
+<button class="button">محاسبه بازده</button><div class="yield" id="yield">—</div><p id="message" role="status"></p></form><div class="result-body" aria-live="polite">
+<div class="row">تاریخ خرید<strong id="resultPurchaseDate">—</strong></div>
+<div class="row">قیمت خرید<strong id="resultPurchasePrice">—</strong></div>
+<div class="row">سود انباشته در تاریخ خرید<strong id="accrued">—</strong></div>
+<div class="row">قیمت با سود انباشته<strong id="dirty">—</strong></div>
+<div class="row">قیمت پاک<strong id="clean">—</strong></div>
+<div class="meta"><span>بازده مؤثر سالانه</span><span>تنزیل: ۳۶۵ روز</span></div></div></aside>
+<section id="repo" class="card schedule off">
+<h2 class="section-title">YTM ریپو</h2>
+<p class="section-desc">مبالغ را برای هر ورقه به ریال وارد کنید. کوپن‌ها و پرداخت‌های ترجیحی از روز خرید تا روز بازخرید، شامل هر دو روز، جدا از مبلغ بازخرید منظور می‌شوند.</p>
+<form id="repoForm">
+<div class="field"><label for="repoStart">تاریخ خرید</label><input id="repoStart" placeholder="سال/ماه/روز" required></div>
+<div class="field"><label for="repoCost">مبلغ خرید</label><input id="repoCost" inputmode="decimal" required></div>
+<div class="field"><label for="repoEnd">تاریخ بازخرید</label><input id="repoEnd" placeholder="سال/ماه/روز" required></div>
+<div class="field"><label for="repoPrice">مبلغ بازخرید</label><input id="repoPrice" inputmode="decimal" required></div>
+<button class="button">محاسبه YTM ریپو</button></form>
+<div id="repoResult" role="status"></div><div style="overflow:auto"><table><thead><tr><th>تاریخ</th><th>روز از خرید</th><th>نوع پرداخت</th><th>جریان نقدی (ریال)</th></tr></thead><tbody id="repoRows"></tbody></table></div></section>
+<!-- جدول جریان‌های نقدی ترجیحی -->
+<section class="card schedule" id="preferredFlowsSection" style="margin-top:18px;padding:23px">
+<h2 class="section-title">جریان‌های نقدی ترجیحی</h2>
+<p class="section-desc">در صورت تمایل، جریان‌های نقدی اضافی را وارد کنید تا در محاسبه YTM لحاظ شوند.</p>
+<div style="margin-bottom:14px;display:flex;align-items:center;gap:10px;flex-wrap:wrap">
+<label style="display:flex;align-items:center;gap:8px;font-weight:700;font-size:15px;cursor:pointer;background:#e3f3ee;padding:10px 16px;border-radius:10px;border:1px solid #cfe7df">
+<input type="checkbox" id="includePreferredInYTM" style="width:20px;height:20px;accent-color:#087f6b">
+لحاظ نمودن جریان‌های ترجیحی در محاسبه YTM
+</label>
+<div style="display:flex;gap:8px">
+<button type="button" id="addPreferredRow" class="jump" style="background:#087f6b;color:white;padding:10px 18px">+ افزودن ردیف</button>
+<button type="button" id="removeLastPreferredRow" class="jump" style="background:#e74c3c;color:white;padding:10px 18px">− حذف ردیف آخر</button>
+</div>
+</div>
+<div class="scroll" style="max-height:350px">
+<table style="width:100%;border-collapse:collapse;text-align:right">
+<thead><tr>
+<th style="padding:12px 10px;background:#f4f7f6;color:#48635a;font-weight:700;border-bottom:2px solid #087f6b">ردیف</th>
+<th style="padding:12px 10px;background:#f4f7f6;color:#48635a;font-weight:700;border-bottom:2px solid #087f6b">تاریخ (شمسی)</th>
+<th style="padding:12px 10px;background:#f4f7f6;color:#48635a;font-weight:700;border-bottom:2px solid #087f6b">مبلغ (ریال)</th>
+<th style="padding:12px 10px;background:#f4f7f6;color:#48635a;font-weight:700;border-bottom:2px solid #087f6b">عملیات</th>
+</tr></thead>
+<tbody id="preferredFlowsBody"></tbody>
+</table>
+</div>
+</section>
+
+<section class="card capacity panel"><h2 class="section-title">۳ · ظرفیت خرید با مبلغ</h2>
+<div class="grid">
+<div class="field"><label for="budgetDate">تاریخ خرید</label><input id="budgetDate" class="ltr" placeholder="سال/ماه/روز"><small>سال / ماه / روز</small></div>
+<div class="field"><label for="budgetAmount">مبلغ در دسترس (ریال)</label><input id="budgetAmount" class="ltr" inputmode="decimal" value=""></div>
+</div>
+<button type="button" id="calcBudget" class="button">محاسبه ظرفیت خرید</button>
+<div class="capacity-result">
+<div class="metric"><span>تعداد اوراق قابل خرید</span><strong id="budgetCount">—</strong></div>
+<div class="metric"><span>سود انباشته هر ورقه</span><strong id="budgetAccrued">—</strong></div>
+<div class="metric"><span>سود انباشته کل</span><strong id="budgetAccruedTotal">—</strong></div>
+<div class="metric"><span>هزینه هر ورقه</span><strong id="budgetUnit">—</strong></div>
+<div class="metric"><span>مبلغ مصرف‌شده</span><strong id="budgetUsed">—</strong></div>
+<div class="metric"><span>باقیمانده</span><strong id="budgetRemain">—</strong></div>
+</div>
+<p id="budgetMessage" class="status" role="status"></p>
+<div id="inverse"><h3 class="section-title">قیمت خرید بر اساس YTM هدف</h3>
+<div class="field"><label for="targetRate">بازده مؤثر سالانه هدف (درصد)</label><input class="ltr" id="targetRate" inputmode="decimal" placeholder="مثلاً ۳۲٫۵"></div>
+<button class="button" type="button" id="solve">محاسبه قیمت خرید</button><div id="targetInfo" role="status"></div><button class="button" type="button" id="applyTarget" hidden="">انتقال قیمت و تاریخ به بخش ۲ و محاسبه ظرفیت</button></div></section>
+
+
+
+</div>
+
+
+
+
+<div class="reports"><section class="card schedule"><h2>جریان‌های نقدی آینده</h2><p id="scope"></p><span id="summary" style="display:none"></span>
+<div class="actions"><button id="excelFlows" type="button" class="jump" style="background:#087f6b;color:white">دانلود اکسل جریان‌های نقدی</button><a id="excelFlowsLink" class="jump" hidden="">دریافت فایل اکسل</a><span id="excelFlowsStatus" role="status"></span></div>
+<div class="scroll"><table><thead><tr><th>شروع دوره</th><th>تاریخ پرداخت</th><th>روزهای دوره</th><th>سود دوره (ریال)</th><th>اصل (ریال)</th><th>جمع دریافتی (ریال)</th></tr></thead><tbody id="cashflows"></tbody></table></div></section>
+
+<section class="card schedule"><h2>جدول سود روزانه</h2>
+<div class="actions"><button id="excel" type="button" class="jump" style="background:#087f6b;color:white">دانلود اکسل کامل</button><a id="excelLink" class="jump" hidden="">دریافت فایل اکسل کامل</a><span id="excelStatus" role="status"></span><button id="jump" class="jump" type="button">نمایش ردیف خرید</button><span id="status" class="status" style="margin:0"></span></div>
+<div class="scroll" id="viewport"><table><thead><tr><th>تاریخ شمسی</th><th>سود روزشمار انباشته (ریال)</th><th>روز دوره</th><th>مبنای سالانه</th><th>کوپن پرداختی (ریال)</th></tr></thead><tbody id="daily"></tbody></table></div></section>
+</div></main>
+<script type="module">
+let embedded={};
+try{embedded=JSON.parse(localStorage.getItem('fintel_reference_fees')||'{}')}catch{}
+
+
+function calcFee(){
+  try{
+    for(const id of ['brokerFee','exchangeFee','depositoryFee','techFee','totalFee'])field(id).textContent='—';
+    field('feeMessage').textContent='';
+    const budget=numberValue('budgetAmount');
+    if(!Number.isFinite(budget)||budget<=0)throw Error('ابتدا مبلغ را در بخش ۳ وارد کنید.');
+
+    function calcOne(prefix){
+      let rate=numberValue(prefix+'Rate');
+      if(!Number.isFinite(rate))rate=0;
+      let raw=rate/100*budget;
+      let cap=numberValue(prefix+'Cap');
+      if(Number.isFinite(cap)&&cap>0&&raw>cap)return{fee:cap,capped:true};
+      return{fee:raw,capped:false};
+    }
+
+    validateFees();
+    const broker=calcOne('broker');
+    const exchange=calcOne('exchange');
+    const depository=calcOne('depository');
+    const tech=calcOne('tech');
+
+    const total=broker.fee+exchange.fee+depository.fee+tech.fee;
+    field('brokerFee').textContent=money(broker.fee);
+    field('exchangeFee').textContent=money(exchange.fee);
+    field('depositoryFee').textContent=money(depository.fee);
+    field('techFee').textContent=money(tech.fee);
+    field('totalFee').textContent=money(total);
+
+    const sale=['broker','exchange','depository','tech'].reduce((sum,k)=>sum+calcOne('sell'+k).fee,0);
+    field('saleTotal').textContent=money(sale);
+    field('saleNet').textContent=money(budget-sale);
+    let msg='کارمزد خرید و فروش جداگانه محاسبه شد.';
+    const capped=[broker,exchange,depository,tech].filter(f=>f.capped).length;
+    if(capped)msg+=' ('+capped+' مورد سقف خورد)';
+    field('feeMessage').textContent=msg;
+    window.lastFee={total,broker:broker.fee,exchange:exchange.fee,depository:depository.fee,tech:tech.fee};
+
+    // Preview only; saved rates are applied when the dialog is confirmed.
+  }catch(error){
+    field('feeMessage').textContent=error.message;
+  }
+}
+
+function updateBudgetWithFee(){
+  try{
+    if(!window.lastBudgetResult)return;
+    const r=window.lastBudgetResult;
+    const fee=window.lastFee?window.lastFee.total:0;
+    field('budgetUsed').textContent=money(r.used+fee);
+    field('budgetRemain').textContent=money(r.budget-r.used-fee);
+  }catch(e){}
+}
+const formatter=new Intl.DateTimeFormat('en-US-u-ca-persian-nu-latn',{year:'numeric',month:'numeric',day:'numeric',timeZone:'UTC'});
+const dayMs=86400000;
+const field=id=>document.getElementById(id);
+const fmt=new Intl.NumberFormat('fa-IR',{maximumFractionDigits:4}).format;
+const fixed15=value=>Number(value).toFixed(15).replace(/\B(?=(\d{3})+\.)/g,',');
+
+function persianParts(timestamp){
+  const parts=formatter.formatToParts(new Date(timestamp));
+  return ['year','month','day'].map(key=>Number(parts.find(part=>part.type===key).value));
+}
+function compareDates(first,second){
+  for(let index=0;index<3;index++)if(first[index]!==second[index])return first[index]-second[index];
+  return 0;
+}
+function toTimestamp(year,month,day){
+  let low=Date.UTC(year+620,0,1),high=Date.UTC(year+623,0,1);
+  const target=[year,month,day];
+  while(low<=high){
+    const middle=low+Math.floor((high-low)/dayMs/2)*dayMs;
+    const difference=compareDates(persianParts(middle),target);
+    if(difference===0)return middle;
+    if(difference<0)low=middle+dayMs;else high=middle-dayMs;
+  }
+  throw new Error('تاریخ شمسی واردشده معتبر نیست.');
+}
+function parseDate(value){
+  const normalized=value.replace(/[۰-۹]/g,character=>'۰۱۲۳۴۵۶۷۸۹'.indexOf(character))
+    .replace(/[٠-٩]/g,character=>'٠١٢٣٤٥٦٧٨٩'.indexOf(character)).trim();
+  const match=normalized.match(/^(\d{4})[\/\-](\d{1,2})[\/\-](\d{1,2})$/);
+  if(!match)throw new Error('تاریخ‌ها را به شکل ۱۴۰۳/۰۱/۰۱ وارد کنید.');
+  const [,year,month,day]=match.map(Number);
+  if(year<1200||year>1600||month<1||month>12||day<1||day>31)throw new Error('تاریخ شمسی واردشده معتبر نیست.');
+  return toTimestamp(year,month,day);
+}
+function monthLength(year,month){
+  if(month<=6)return 31;
+  if(month<=11)return 30;
+  return Math.round((toTimestamp(year+1,1,1)-toTimestamp(year,12,1))/dayMs);
+}
+function subtractMonths(timestamp,months){
+  const [year,month,day]=persianParts(timestamp);
+  const total=year*12+month-1-months;
+  const targetYear=Math.floor(total/12),targetMonth=total%12+1;
+  return toTimestamp(targetYear,targetMonth,Math.min(day,monthLength(targetYear,targetMonth)));
+}
+function addMonths(timestamp,months){return subtractMonths(timestamp,-months);}
+function numberValue(id){
+  const normalized=field(id).value.replace(/[۰-۹]/g,character=>'۰۱۲۳۴۵۶۷۸۹'.indexOf(character))
+    .replace(/[٠-٩]/g,character=>'٠١٢٣٤٥٦٧٨٩'.indexOf(character))
+    .replace(/[،,\s]/g,'').replace('٫','.');
+  return normalized===''?NaN:Number(normalized);
+}
+function groupInput(id){
+  const input=typeof id==='string'?field(id):id;
+  const caret=input.selectionStart??input.value.length;
+  const raw=input.value;
+  const digits=raw.replace(/[۰-۹٠-٩]/g,c=>c.charCodeAt(0)&15).replace('٫','.').replace(/[^\d.]/g,'');
+  const parts=digits.split('.');
+  const grouped=parts[0].replace(/\B(?=(\d{3})+(?!\d))/g,',')+(parts.length>1?'.'+parts[1]:'');
+  if(grouped===raw)return;
+  input.value=grouped;
+  const before=raw.slice(0,caret).replace(/[^0-9۰-۹٠-٩.٫]/g,'').length;
+  let position=0,count=0;
+  while(position<grouped.length&&count<before){if(grouped[position]!==',')count++;position++;}
+  input.setSelectionRange(position,position);
+}
+function groupPriceInput(){groupInput('price');}
+function dateText(timestamp){
+  return persianParts(timestamp).map((value,index)=>index?String(value).padStart(2,'0'):value).join('/');
+}
+function money(value){return new Intl.NumberFormat('fa-IR',{maximumFractionDigits:2}).format(value)+' ریال';}
+
+function ledger(issue,end,face,rate,months,base=issue){
+  if(base<issue||base>=end)throw Error('تاریخ شروع سود باید از تاریخ انتشار تا پیش از سررسید باشد.');
+  if(issue>=end || !(face>0 && rate>=0 && Number.isFinite(face*(1+rate))))
+    throw Error('سررسید باید بعد از انتشار، ارزش اسمی مثبت و نرخ نامنفی باشد.');
+  const payments=new Set([end]);
+  if(rate){
+    for(let index=1;;index++){
+      const date=addMonths(issue,index*months);
+      if(date>=end)break;
+      payments.add(date);
+    }
+  }
+  const rows=new Map(),flows=[];
+  let start=issue,years=0,calendarEnd=0,calendarLength;
+  let anniversary=issue,nextAnniversary=issue,yearIndex=0;
+  for(const payment of [...payments].sort((left,right)=>left-right)){
+    if(start>=nextAnniversary){
+      anniversary=nextAnniversary;
+      nextAnniversary=addMonths(issue,12*++yearIndex);
+    }
+    const length=(nextAnniversary-anniversary)/dayMs;
+    const duration=(payment-start)/dayMs;
+    const unit=face*rate/length;
+    const adjustment=rate*months/12;
+    const effectiveStart=Math.max(base,start);
+    const eligible=Math.max(0,(payment-effectiveStart)/dayMs);
+    const coupon=unit*eligible;
+    if(start===issue)rows.set(issue,{date:issue,length,days:0,balance:0,coupon:0,years:0});
+    for(let days=1;days<=duration;days++){
+      const date=start+days*dayMs;
+      if(date>calendarEnd){
+        const year=persianParts(date-dayMs)[0];
+        calendarEnd=toTimestamp(year+1,1,1);
+        calendarLength=(calendarEnd-toTimestamp(year,1,1))/dayMs;
+      }
+      years+=1/calendarLength;
+      const elapsed=Math.max(0,(date-effectiveStart)/dayMs);
+      const fraction=eligible<=1?1:(elapsed-1)/(eligible-1);
+      const balance=elapsed?unit*elapsed*(1-adjustment*(1-fraction)):0;
+      rows.set(date,{date,length,days:elapsed,balance,coupon:date===payment?coupon:0,years});
+    }
+    const principal=payment===end?face:0;
+    if(eligible)flows.push({start:effectiveStart,date:payment,years,coupon,principal,amount:coupon+principal});
+    start=payment;
+  }
+  return {rows,flows,end};
+}
+function macaulay(flows,row,ytm){
+  let value=0,weighted=0;
+  for(const flow of flows){
+    const years=(flow.date-row.date)/dayMs/365;
+    const pv=flow.amount*Math.exp(-Math.log1p(ytm)*years);
+    value+=pv; weighted+=years*pv;
+  }
+  return value>0 && Number.isFinite(weighted/value)?(weighted/value).toFixed(3):'—';
+}
+function annualYield(flows,row,price){
+  if(!flows.length)throw Error('برای محاسبه بازده، جریان نقدی آینده وجود ندارد.');
+  const presentValue=logRate=>flows.reduce(
+    (sum,flow)=>sum+flow.amount*Math.exp(-logRate*((flow.date-row.date)/dayMs/365)),0);
+  const difference=logRate=>presentValue(logRate)-price;
+  let low=-36,high=700;
+  if(difference(low)<0||difference(high)>0)
+    throw Error('بازده خارج از محدوده قابل محاسبه است. قیمت را بررسی کنید.');
+  for(let step=0;step<200;step++){
+    const mid=(low+high)/2;
+    if(difference(mid)>0)low=mid;else high=mid;
+  }
+  return Math.expm1((low+high)/2);
+}
+
+/* ---------- Excel (invalid ZIP in the previous version is fixed here) ---------- */
+function xlsxArchive(files){
+  const encoder=new TextEncoder(),parts=[],directory=[];
+  let offset=0;
+  const word=value=>[value&255,(value>>>8)&255];
+  const long=value=>[...word(value>>>0),...word(value>>>16)];
+  for(const [path,xml] of Object.entries(files)){
+    const name=encoder.encode(path),data=encoder.encode(xml);
+    let crc=-1;
+    for(const byte of data){crc^=byte;for(let bit=0;bit<8;bit++)crc=(crc>>>1)^((crc&1)?0xedb88320:0);}
+    const checksum=(crc^-1)>>>0;
+    parts.push(new Uint8Array([
+      80,75,3,4,
+      ...word(20),
+      0,0,0,0,0,0,0,0,
+      ...long(checksum),...long(data.length),...long(data.length),
+      ...word(name.length),0,0,
+      ...name
+    ]),data);
+    directory.push(new Uint8Array([
+      80,75,1,2,
+      ...word(20),...word(20),
+      0,0,0,0,0,0,0,0,
+      ...long(checksum),...long(data.length),...long(data.length),
+      ...word(name.length),
+      0,0,0,0,0,0,0,0,0,0,0,0,
+      ...long(offset),
+      ...name
+    ]));
+    offset+=30+name.length+data.length;
+  }
+  const count=word(directory.length),size=directory.reduce((total,item)=>total+item.length,0);
+  const footer=new Uint8Array([80,75,5,6,0,0,0,0,...count,...count,...long(size),...long(offset),0,0]);
+  return new Blob([...parts,...directory,footer],
+    {type:'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'});
+}
+function xmlEscape(value){
+  return String(value).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;')
+    .replace(/"/g,'&quot;').replace(/'/g,'&apos;');
+}
+function worksheetXml(headers,records,formats){
+  const main='http://schemas.openxmlformats.org/spreadsheetml/2006/main';
+  const rows=[headers,...records].map((values,index)=>{
+    const cells=values.map((value,column)=>{
+      const style=index===0?1:(formats[column]||0);
+      if(typeof value==='string')
+        return '<c t="inlineStr" s="'+style+'"><is><t>'+xmlEscape(value)+'</t></is></c>';
+      return '<c s="'+style+'"><v>'+value+'</v></c>';
+    }).join('');
+    return '<row r="'+(index+1)+'" ht="22" customHeight="1">'+cells+'</row>';
+  }).join('');
+  const widths=headers.map((header,index)=>
+    formats[index]===2?32:(formats[index]===3?20:Math.max(16,String(header).length*1.6)));
+  const columns=widths.map((width,index)=>
+    '<col min="'+(index+1)+'" max="'+(index+1)+'" width="'+width.toFixed(1)+'" customWidth="1"/>').join('');
+  const lastColumn=String.fromCharCode(64+headers.length);
+  const lastRow=headers.length+records.length;
+  return '<worksheet xmlns="'+main+'"><dimension ref="A1:'+lastColumn+lastRow+'"/>'
+    +'<sheetViews><sheetView rightToLeft="1" showGridLines="0" workbookViewId="0">'
+    +'<pane ySplit="1" topLeftCell="A2" activePane="bottomLeft" state="frozen"/>'
+    +'</sheetView></sheetViews><sheetFormatPr defaultRowHeight="20"/>'
+    +'<cols>'+columns+'</cols><sheetData>'+rows+'</sheetData>'
+    +'<autoFilter ref="A1:'+lastColumn+lastRow+'"/></worksheet>';
+}
+function workbookFiles(sheets,styles){
+  const pack='http://schemas.openxmlformats.org/package/2006';
+  const rel='http://schemas.openxmlformats.org/officeDocument/2006/relationships';
+  const main='http://schemas.openxmlformats.org/spreadsheetml/2006/main';
+  const links=items=>'<Relationships xmlns="'+pack+'/relationships">'
+    +items.map(([type,target],index)=>'<Relationship Id="rId'+(index+1)
+      +'" Type="'+rel+'/'+type+'" Target="'+target+'"/>').join('')+'</Relationships>';
+  const overrides=sheets.map((sheet,index)=>
+    '<Override PartName="/xl/worksheets/sheet'+(index+1)
+    +'.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml"/>');
+  overrides.push('<Override PartName="/xl/workbook.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet.main+xml"/>');
+  overrides.push('<Override PartName="/xl/styles.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.styles+xml"/>');
+  const files={
+    '[Content_Types].xml':'<Types xmlns="'+pack+'/content-types">'
+      +'<Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/>'
+      +'<Default Extension="xml" ContentType="application/xml"/>'+overrides.join('')+'</Types>',
+    '_rels/.rels':links([['officeDocument','xl/workbook.xml']]),
+    'xl/_rels/workbook.xml.rels':links([
+      ...sheets.map((sheet,index)=>['worksheet','worksheets/sheet'+(index+1)+'.xml']),
+      ['styles','styles.xml']
+    ]),
+    'xl/workbook.xml':'<workbook xmlns="'+main+'" xmlns:r="'+rel+'"><sheets>'
+      +sheets.map((sheet,index)=>'<sheet name="'+xmlEscape(sheet.name)+'" sheetId="'+(index+1)
+        +'" r:id="rId'+(index+1)+'"/>').join('')+'</sheets></workbook>',
+    'xl/styles.xml':styles
+  };
+  sheets.forEach((sheet,index)=>{files['xl/worksheets/sheet'+(index+1)+'.xml']=sheet.xml;});
+  return files;
+}
+const stylesXml='<styleSheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main">'
+  +'<numFmts count="2"><numFmt numFmtId="164" formatCode="#,##0.000000000000000"/>'
+  +'<numFmt numFmtId="165" formatCode="#,##0.00"/></numFmts>'
+  +'<fonts count="2"><font><name val="Tahoma"/><sz val="11"/></font>'
+  +'<font><name val="Tahoma"/><b/><color rgb="FFFFFFFF"/><sz val="11"/></font></fonts>'
+  +'<fills count="3"><fill><patternFill patternType="none"/></fill>'
+  +'<fill><patternFill patternType="gray125"/></fill>'
+  +'<fill><patternFill patternType="solid"><fgColor rgb="FF087F6B"/><bgColor indexed="64"/></patternFill></fill></fills>'
+  +'<borders count="1"><border><left/><right/><top/><bottom/><diagonal/></border></borders>'
+  +'<cellStyleXfs count="1"><xf numFmtId="0" fontId="0" fillId="0" borderId="0"/></cellStyleXfs>'
+  +'<cellXfs count="4">'
+  +'<xf numFmtId="0" fontId="0" fillId="0" borderId="0" xfId="0"/>'
+  +'<xf numFmtId="0" fontId="1" fillId="2" borderId="0" xfId="0" applyFont="1" applyFill="1" applyAlignment="1"><alignment horizontal="right" vertical="center"/></xf>'
+  +'<xf numFmtId="164" fontId="0" fillId="0" borderId="0" xfId="0" applyNumberFormat="1"/>'
+  +'<xf numFmtId="165" fontId="0" fillId="0" borderId="0" xfId="0" applyNumberFormat="1"/>'
+  +'</cellXfs><cellStyles count="1"><cellStyle name="Normal" xfId="0" builtinId="0"/></cellStyles></styleSheet>';
+
+function excelReport(ledgerData,payments){
+  const dailyHeaders=['تاریخ شمسی','سود انباشته (ریال)','روز دوره','مبنای سالانه','کوپن پرداختی (ریال)'];
+  const dailyRows=Array.from(ledgerData.rows.values(),row=>[
+    dateText(row.date),Number(row.balance.toFixed(15)),row.days,row.length,
+    Number(row.coupon.toFixed(6))]);
+  const flowHeaders=['شروع دوره','تاریخ پرداخت','روزهای دوره','سود دوره (ریال)','اصل (ریال)','جمع دریافتی (ریال)'];
+  const flowRows=payments.map(flow=>[
+    dateText(flow.start),dateText(flow.date),(flow.date-flow.start)/dayMs,
+    Number(flow.coupon.toFixed(6)),flow.principal,Number(flow.amount.toFixed(6))]);
+  return xlsxArchive(workbookFiles([
+    {name:'سود روزانه',xml:worksheetXml(dailyHeaders,dailyRows,{1:2,4:3})},
+    {name:'جریان های نقدی',xml:worksheetXml(flowHeaders,flowRows,{3:3,4:3,5:3})}
+  ],stylesXml));
+}
+function cashflowArchive(flows){
+  const headers=['شروع دوره','تاریخ پرداخت','روزهای دوره','سود دوره (ریال)','اصل (ریال)','جمع دریافتی (ریال)'];
+  const rows=flows.map(flow=>[
+    dateText(flow.start),dateText(flow.date),(flow.date-flow.start)/dayMs,
+    Number(flow.coupon.toFixed(6)),flow.principal,Number(flow.amount.toFixed(6))]);
+  return xlsxArchive(workbookFiles([
+    {name:'جریان های نقدی',xml:worksheetXml(headers,rows,{3:3,4:3,5:3})}
+  ],stylesXml));
+}
+
+let book,chosen,lastQuote=null,exportFlows=[];
+const cells=values=>values.map(value=>'<td><bdi>'+value+'</bdi></td>').join('');
+function showFlows(flows,title){
+  exportFlows=flows;
+  field('excel').disabled=false;
+  field('excelFlows').disabled=false;
+  field('scope').textContent=title;
+  const total=k=>money(flows.reduce((s,f)=>s+f[k],0));
+  field('summary').textContent=total('amount');
+  field('cashflows').innerHTML=flows.map(flow=>'<tr>'+cells([
+    flow.preferred?'ترجیحی':dateText(flow.start),dateText(flow.date),flow.preferred?'—':fmt((flow.date-flow.start)/dayMs),
+    fmt(flow.coupon),fmt(flow.principal),fmt(flow.amount)])+'</tr>').join('');
+}
+function clearTrade(){
+  for(const id of ['yield','accrued','dirty','clean'])field(id).textContent='—';
+  field('yield').title='';
+  lastQuote=null;
+  field('message').textContent='';
+  chosen?.classList.remove('selected');
+  chosen=null;
+  field('jump').disabled=true;
+}
+function quote(){
+  clearTrade();
+  if(!book){field('message').textContent='ابتدا جدول‌ها را بسازید.';return;}
+  showFlows(book.flows,'همه پرداخت‌ها از انتشار تا سررسید');
+  try{
+    if(!field('purchase').value.trim())throw Error('تاریخ خرید را وارد کنید.');
+    const date=parseDate(field('purchase').value);
+    const row=book.rows.get(date);
+    if(!row||date>=book.end)throw Error('خرید باید از انتشار تا قبل از سررسید باشد.');
+    chosen=field('day'+date);
+    chosen.classList.add('selected');
+    field('jump').disabled=false;
+    field('viewport').scrollTop=chosen.offsetTop-field('daily').offsetTop-140;
+    const accrued=row.balance;
+    field('accrued').textContent=fixed15(accrued)+' ریال';
+    const future=book.flows.filter(flow=>flow.date>=date);
+    showFlows(future,'پرداخت‌ها از '+dateText(date)+' (کوپن روز خرید متعلق به خریدار فرض شده است).');
+    const price=numberValue('price');
+    if(!Number.isFinite(price)||price<=0)throw Error('قیمت باید یک عدد مثبت باشد.');
+    const dirty=field('priceType').value==='clean'?price+accrued:price;
+    if(dirty<row.balance)throw Error('قیمت نباید کمتر از سود انباشته باشد.');
+    field('dirty').textContent=money(dirty);
+    field('clean').textContent=money(dirty-accrued);
+    const ytm=annualYield(future,row,dirty);
+    field('yield').textContent=(ytm*100).toFixed(2)+'%';
+    field('yield').title=String(ytm);
+    lastQuote={date,row,dirty,accrued,price,ytm,duration:macaulay(future,row,ytm)};
+  }catch(error){field('message').textContent=error.message;}
+}
+function resetBook(){
+  for(const [linkId,statusId] of [['excelLink','excelStatus'],['excelFlowsLink','excelFlowsStatus']]){
+    const link=field(linkId);
+    if(link.href&&link.href.startsWith('blob:'))URL.revokeObjectURL(link.href);
+    link.removeAttribute('href');
+    link.hidden=true;
+    field(statusId).textContent='';
+  }
+  book=null;exportFlows=[];clearTrade();field('summary').replaceChildren();
+  for(const id of ['daily','cashflows','scope','status','budgetMessage'])field(id).textContent='';
+  for(const id of ['budgetCount','budgetAccrued','budgetAccruedTotal','budgetUnit','budgetUsed','budgetRemain'])field(id).textContent='—';
+  field('error').style.display='none';
+  field('message').textContent='ابتدا جدول‌ها را بسازید.';
+}
+function build(){
+  if(!field('terms').checkValidity()){resetBook();view(0);field('terms').reportValidity();return;}
+  resetBook();
+  try{
+    const rate=field('hasCoupon').checked?numberValue('rate')/100:0;
+    book=ledger(parseDate(field('issue').value),parseDate(field('maturity').value),
+      numberValue('face'),rate,Number(field('months').value)||1,field('accrualStart').value.trim()?parseDate(field('accrualStart').value):undefined);
+    field('daily').innerHTML=Array.from(book.rows.values(),row=>'<tr id="day'+row.date+'">'+cells([
+      dateText(row.date),fixed15(row.balance),fmt(row.days),fmt(row.length),fmt(row.coupon)])+'</tr>').join('');
+    field('status').textContent=fmt(book.rows.size-1)+' روز تا سررسید از تاریخ انتشار';
+    field('viewport').scrollTop=0;
+    enhancedQuote();
+  }catch(error){
+    field('error').textContent=error.message;
+    field('error').style.display='block';
+  }
+}
+function exportFlowsExcel(){
+  if(!book)build();
+  if(!book){field('excelFlowsStatus').textContent='ابتدا اطلاعات اوراق را اصلاح کنید.';return;}
+  try{
+    const flows=(exportFlows&&exportFlows.length)?exportFlows:book.flows;
+    const link=field('excelFlowsLink');
+    if(link.href&&link.href.startsWith('blob:'))URL.revokeObjectURL(link.href);
+    link.href=URL.createObjectURL(cashflowArchive(flows));
+    link.download='cashflows-'+dateText(book.end).replaceAll('/','-')+'.xlsx';
+    link.hidden=false;
+    link.click();
+    field('excelFlowsStatus').textContent='فایل اکسل جریان‌های نقدی آماده شد.';
+  }catch(error){
+    field('excelFlowsStatus').textContent='خطا در ساخت اکسل: '+error.message;
+  }
+}
+function exportExcel(){
+  if(!book)build();
+  if(!book){field('excelStatus').textContent='ابتدا اطلاعات اوراق را اصلاح کنید.';return;}
+  try{
+    const link=field('excelLink');
+    if(link.href&&link.href.startsWith('blob:'))URL.revokeObjectURL(link.href);
+    link.href=URL.createObjectURL(excelReport(book,exportFlows&&exportFlows.length?exportFlows:book.flows));
+    link.download='YTM-'+dateText(book.end).replaceAll('/','-')+'.xlsx';
+    link.hidden=false;
+    field('excelStatus').textContent='فایل آماده است؛ اگر دانلود خودکار شروع نشد، روی «دریافت فایل اکسل کامل» بزنید.';
+    link.click();
+  }catch(error){
+    field('excelStatus').textContent='ساخت فایل اکسل ناموفق بود: '+error.message;
+  }
+}
+function calcBudget(){
+  for(const id of ['budgetCount','budgetAccrued','budgetAccruedTotal','budgetUnit','budgetUsed','budgetRemain'])field(id).textContent='—';
+  field('budgetMessage').textContent='';
+  try{
+    if(!book)throw Error('ابتدا جدول‌های اوراق را بسازید.');
+    const dateValue=field('budgetDate').value.trim()||field('purchase').value.trim();
+    if(!dateValue)throw Error('تاریخ خرید را وارد کنید.');
+    const date=parseDate(dateValue);
+    const row=book.rows.get(date);
+    if(!row||date>=book.end)throw Error('تاریخ خرید باید از انتشار تا قبل از سررسید باشد.');
+    const budget=numberValue('budgetAmount');
+    if(!Number.isFinite(budget)||budget<=0)throw Error('مبلغ در دسترس باید یک عدد مثبت باشد.');
+    let accrued=row.balance,dirty;
+    const price=numberValue('price');
+    if(Number.isFinite(price)&&price>0){
+      dirty=field('priceType').value==='clean'?price+accrued:price;
+    }else if(lastQuote&&lastQuote.date===date){
+      dirty=lastQuote.dirty;
+      accrued=lastQuote.accrued;
+    }else{
+      throw Error('قیمت خرید هر ورقه را وارد کنید (یا ابتدا بخش بازده را محاسبه کنید).');
+    }
+    if(dirty<=0)throw Error('قیمت هر ورقه نامعتبر است.');
+    const count=Math.floor(budget/dirty);
+    const used=count*dirty;
+
+    // Compute fees with individual caps
+    function calcOne(prefix,base){
+      let rate=numberValue(prefix+'Rate');
+      if(!Number.isFinite(rate))rate=0;
+      let raw=rate/100*base;
+      let cap=numberValue(prefix+'Cap');
+      if(Number.isFinite(cap)&&cap>0&&raw>cap)return{fee:cap,capped:true};
+      return{fee:raw,capped:false};
+    }
+
+    // Estimate fees on trade value first, then iterate once more
+    let broker=calcOne('broker',used);
+    let exchange=calcOne('exchange',used);
+    let dep=calcOne('depository',used);
+    let tech=calcOne('tech',used);
+    let totalFee=broker.fee+exchange.fee+dep.fee+tech.fee;
+    // Re-check: budget = used + fees → adjust count
+    let adjusted=0,upper=count;
+    if(!Number.isSafeInteger(count))throw Error('تعداد خارج از محدوده است.');
+    while(adjusted<upper){
+      const n=adjusted+Math.ceil((upper-adjusted)/2),base=n*dirty;
+      const cost=base+['broker','exchange','depository','tech'].reduce((s,k)=>s+calcOne(k,base).fee,0);
+      if(cost<=budget)adjusted=n;else upper=n-1;
+    }
+    let adjUsed=adjusted*dirty;
+    broker=calcOne('broker',adjUsed);
+    exchange=calcOne('exchange',adjUsed);
+    dep=calcOne('depository',adjUsed);
+    tech=calcOne('tech',adjUsed);
+    totalFee=broker.fee+exchange.fee+dep.fee+tech.fee;
+
+    const countFinal=adjusted;
+    const usedFinal=adjUsed;
+    const totalWithFee=usedFinal+totalFee;
+
+    window.lastBudgetResult={budget,used:usedFinal,count:countFinal};
+    window.lastFee={total:totalFee,broker:broker.fee,exchange:exchange.fee,depository:dep.fee,tech:tech.fee};
+
+    field('budgetCount').textContent=new Intl.NumberFormat('fa-IR').format(countFinal)+' ورقه';
+    field('budgetAccrued').textContent=fixed15(accrued)+' ریال';
+    field('budgetAccruedTotal').textContent=money(countFinal*accrued);
+    field('budgetUnit').textContent=money(dirty);
+    field('budgetUsed').textContent=money(totalWithFee);
+    field('budgetRemain').textContent=money(budget-totalWithFee);
+    field('budgetMessage').textContent='محاسبه برای تاریخ '+dateText(date)+' انجام شد. نوع قیمت: '
+      +(field('priceType').value==='clean'?'پاک':'کثیف')+'. جمع کارمزد: '+money(totalFee);
+  }catch(error){
+    field('budgetMessage').textContent=error.message;
+  }
+}
+let lastCouponRate=field('rate').value;
+field('hasCoupon').onchange=()=>{
+ const enabled=field('hasCoupon').checked;
+ if(!enabled)lastCouponRate=field('rate').value;
+ field('rate').value=enabled?lastCouponRate:'0';
+ field('rate').disabled=field('months').disabled=!enabled;
+ if(field('terms').checkValidity())build();else resetBook();
+};
+document.addEventListener('input',e=>{if(e.target.matches('#face,#repoCost,#repoPrice,.pref-amount,input[id$="Cap"]'))groupInput(e.target)},true);
+field('price').addEventListener('input',groupPriceInput);
+field('budgetAmount').addEventListener('input',()=>groupInput('budgetAmount'));
+field('budgetDate').addEventListener('input',()=>{field('budgetMessage').textContent='';});
+field('terms').oninput=resetBook;
+field('terms').onsubmit=event=>{event.preventDefault();build();};
+field('trade').oninput=enhancedQuote;
+field('trade').onsubmit=event=>{event.preventDefault();if(book)enhancedQuote();else build();};
+field('jump').onclick=()=>chosen?.scrollIntoView({block:'center'});
+field('excel').onclick=exportExcel;
+field('excelFlows').onclick=exportFlowsExcel;
+field('calcBudget').onclick=calcBudget;
+field('calcFee').onclick=calcFee;
+resetBook();
+
+/* Fee settings embedded in the downloaded document */
+const SETTING_IDS = ['brokerRate','brokerCap','exchangeRate','exchangeCap',
+  'depositoryRate','depositoryCap','techRate','techCap'];
+SETTING_IDS.push(...SETTING_IDS.map(k=>'sell'+k));
+
+
+
+/* ===== Preferred Cash Flows ===== */
+let preferredRowCount = 0;
+
+function createPreferredRow() {
+  preferredRowCount++;
+  const tbody = document.getElementById('preferredFlowsBody');
+  const idx = preferredRowCount;
+  const tr = document.createElement('tr');
+  tr.id = 'prefRow' + idx;
+  tr.innerHTML = `
+    <td style="padding:10px;text-align:center;font-weight:700;color:#48635a">${idx}</td>
+    <td style="padding:8px"><input type="text" class="pref-date ltr" placeholder="سال/ماه/روز" 
+      style="width:100%;height:42px;border:1px solid #dce7e3;border-radius:8px;padding:0 12px;
+      text-align:right;direction:ltr;font-family:inherit"></td>
+    <td style="padding:8px"><input type="text" class="pref-amount ltr" inputmode="decimal" 
+      placeholder="مبلغ" style="width:100%;height:42px;border:1px solid #dce7e3;border-radius:8px;
+      padding:0 12px;text-align:right;direction:ltr;font-family:inherit"></td>
+    <td style="padding:8px;text-align:center">
+      <button type="button" class="remove-pref-row" onclick="removePreferredRow(${idx})" 
+        style="border:0;background:#e74c3c;color:white;border-radius:8px;padding:6px 14px;
+        cursor:pointer;font-weight:700;font-family:inherit">✕ حذف</button>
+    </td>
+  `;
+  tbody.appendChild(tr);
+  
+  // Auto-add next row when amount is filled
+  const amountInput = tr.querySelector('.pref-amount');
+  const dateInput = tr.querySelector('.pref-date');
+  const checkAutoAdd = () => {
+    const hasDate = dateInput.value.trim().length > 0;
+    const hasAmount = amountInput.value.trim().length > 0;
+    if (hasDate && hasAmount && tbody.lastElementChild===tr) addPreferredRow();
+  };
+  amountInput.addEventListener('input', checkAutoAdd);
+  dateInput.addEventListener('input', checkAutoAdd);
+  
+  return tr;
+}
+
+function addPreferredRow() {
+  createPreferredRow();
+}
+
+function removePreferredRow(idx) {
+  const row = document.getElementById('prefRow' + idx);
+  if (row) row.remove();
+}
+
+// Initialize: add first empty preferred row
+function initPreferredFlows() {
+  const tbody = document.getElementById('preferredFlowsBody');
+  if (tbody && tbody.children.length === 0) {
+    createPreferredRow();
+  }
+}
+
+/* ===== Enhanced quote() to include preferred flows in YTM ===== */
+// We'll override/wrap the annualYield to include preferred flows
+const originalAnnualYield = annualYield;
+
+function getPreferredFlows() {
+  const flows = [];
+  const rows = document.querySelectorAll('#preferredFlowsBody tr');
+  rows.forEach(row => {
+    const dateInput = row.querySelector('.pref-date');
+    const amountInput = row.querySelector('.pref-amount');
+    if (dateInput && amountInput) {
+      const dateStr = dateInput.value.trim();
+      const amountStr = amountInput.value.trim();
+      if (!!dateStr !== !!amountStr) throw Error('تاریخ و مبلغ پرداخت ترجیحی را کامل کنید.');
+      if (dateStr && amountStr) {
+        try {
+          const normalizedAmount = amountStr.replace(/[۰-۹]/g, c => '۰۱۲۳۴۵۶۷۸۹'.indexOf(c))
+            .replace(/[٠-٩]/g, c => '٠١٢٣٤٥٦٧٨٩'.indexOf(c))
+            .replace(/[،,\s]/g, '').replace('٫', '.');
+          const amount = Number(normalizedAmount);
+          if (Number.isFinite(amount) && amount > 0) {
+            const date = parseDate(dateStr);
+            flows.push({ date, amount });
+          } else throw Error();
+        } catch(e) { throw Error('تاریخ یا مبلغ پرداخت ترجیحی نامعتبر است.'); }
+      }
+    }
+  });
+  return flows;
+}
+
+function enhancedQuote() {
+  clearTrade();
+  if (!book) { field('message').textContent = 'ابتدا جدول‌ها را بسازید.'; return; }
+  
+  showFlows(book.flows,'تمام پرداخت‌های اوراق از انتشار تا سررسید');
+  field('resultPurchaseDate').textContent=field('resultPurchasePrice').textContent='—';
+  if (!field('purchase').value.trim()) return;
+  try {
+    const date = parseDate(field('purchase').value);
+    const row = book.rows.get(date);
+    if (!row || date >= book.end) throw Error('خرید باید از انتشار تا قبل از سررسید باشد.');
+    
+    chosen = field('day' + date);
+    chosen.classList.add('selected');
+    field('jump').disabled = false;
+    field('viewport').scrollTop = chosen.offsetTop - field('daily').offsetTop - 140;
+    
+    const accrued = row.balance;
+    field('accrued').textContent = fixed15(accrued) + ' ریال';
+    
+    const future = book.flows.filter(flow => flow.date >= date);
+    const withExtras=()=>field('includePreferredInYTM').checked?getPreferredFlows().filter(f=>f.date>=date).map(f=>({...f,start:f.date,coupon:0,principal:0,preferred:true})):[];
+    const extras=withExtras();
+    const ytmFlows=[...future,...extras].sort((a,b)=>a.date-b.date);
+    showFlows(ytmFlows, 'پرداخت‌ها از ' + dateText(date) + '؛ کوپن روز خرید متعلق به خریدار است.'+(extras.length?' پرداخت‌های ترجیحی در مجموع دریافتی لحاظ شده‌اند.':''));
+    
+    const price = numberValue('price');
+    if (!Number.isFinite(price) || price <= 0) throw Error('قیمت باید یک عدد مثبت باشد.');
+    const dirty = field('priceType').value === 'clean' ? price + accrued : price;
+    if (dirty < row.balance) throw Error('قیمت نباید کمتر از سود انباشته باشد.');
+    
+    field('dirty').textContent = money(dirty);
+    field('clean').textContent = money(dirty - accrued);
+    
+    // Display purchase date and price in results
+    field('resultPurchaseDate').textContent = dateText(date);
+    field('resultPurchasePrice').textContent = money(price);
+    
+    const ytm = annualYield(ytmFlows, row, dirty);
+    field('yield').textContent = (ytm * 100).toFixed(2) + '%';
+    field('yield').title = String(ytm);
+    lastQuote = { date, row, dirty, accrued, price, ytm, duration:macaulay(ytmFlows,row,ytm) };
+    
+  } catch(error) { field('message').textContent = error.message; }
+}
+
+/* ===== PDF Export Function ===== */
+const emblem=new Image();emblem.src='data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAEkAAAA4CAMAAACG0yWKAAAA51BMVEUAAACioqKioqKioqKioqKioqKioqKioqKioqKioqKioqKioqKioqKioqKioqKsrKyzs7O3t7erq6usrKy6urrLy8vR0dHe3t7h4eHo6Ojo6Ojh4eHh4eHo6Ojo6Ojh4eHh4eHo6Ojo6Ojh4eHh4eHo6Oj////////////////////////////////////////+/v7////////////////////////o6Ojh4eHh4eHo6Ojo6Ojh4eHo6Ojo6Ojo6Ojh4eHh4eHo6Ojo6Ojh4eH09PTw8PDIyMjGxsaioqLo6Ojh4eH///8x27TfAAAASXRSTlMAECAwQGBwgJCgsMDQ4PDgup2IeX58foiQkKCgsLDAwNDQ4ODw8PDg0MCwpqCXkIKCfnFkYFAwMDAgIBAQQFBgYHBwgICIpmRX0fGP5gAAAudJREFUeNrt0mlzHDUQgOEOmCPJEkM4JVCDFBSHcIZLINESTHNt2///96S14/JUso7Hs5MPqVTeKlsqqfXsfli4Rn88/BXW16EvTu5P1Cro9ORsolZBKj0H6neFVFLql3XQb1+ejpL283pIpbWUQpPUqbWQSuuoPxWapLFvDoKU2JPOvjsYmqRH39/X38IjcyA0Sd+G+MNXZz+J2GXQX/r+3qcfffD+Z+fS115E8McoSpUF0Ceff/zh3dt3ttvt5r97XXrgZMpfn3rj7c32ort/n548+FfkEOrm9ok2/z/8R2SWmoe090QOoG7c3u51LHuFNAtttteSJKZZaE6aqOWQSkup1xSalyaKngW9fme7RNLaQkilRZRCyyVpiyCVFlBHCh0kCe99pzdvbhZLwTEVuKwj5WakGWSGO74SWcIdzyLz3K13LqSIHVnRjaO3br2LXDO86iWP2rjaBHtlBzPphAjpJhVoRgkiEIJClCCXnR9Ib0l0liiX808peVxJj3MfHyf6qYkFSCBY6VIMHqHFChCcSiQkkMUHZoQUIRAy6MMEAsC8G++Snmo4AEn10CWSQgjADnSH5xJ54C7pVrqkfzhKffxCoho92VilCUQ7CHmXyCJkcUEvQpZh8DUyi/FixMamEkARU2Pk3bgM+lo1NA5dBfYCFTWXjJ4BJK67iwE1m11E12xjUyAFgBb10PZxAkbU04uK9/B0xJxhrMownQdbPTdmuLRiy1VSY5gqzVbo0oteoQyX1wBygauiBNMsUPAVLg0BmACmhqcV8TzNAmHChqWh7f+KTYYtGEw5xC7pzmRTfUmeAjlvGYwBhwWtSnao+soNgDarpOBgmePAulrDYAdkZOe7hINjazAY1wBB2IQkgYQHJpVigqb3AaK6hNU2j0xIrGsTMuoQssGdBEixIqUSikrESJ6yrjupYXPIjBBRpYiphXMpYBGwoUsUJY8SSGHfjIHYRgmT9FmVwtDiTkKkx+Dthic7zbAmAAAAAElFTkSuQmCC';
+function exportPDF() {
+  // Update PDF header with bond title
+  const bondTitle = document.getElementById('bondTitle')?.value || 'محاسبات اوراق';
+  const pdfTitle = document.getElementById('pdfBondTitle');
+  if (pdfTitle) pdfTitle.textContent = 'گزارش محاسبات اوراق: ' + bondTitle;
+  
+  const pdfDate = document.getElementById('pdfDate');
+  if (pdfDate) pdfDate.textContent = 'تاریخ گزارش: ' + dateText(Date.now());
+  
+  if(!book)build();
+  if(book)window.print();
+}
+window.addEventListener('beforeprint',()=>{
+ if(!book)build();
+ field('paper')?.remove();
+ const page=document.createElement('article');page.id='paper';document.body.append(page);
+ const add=(parent,tag,text)=>{const node=document.createElement(tag);node.textContent=text??'';parent.append(node);return node};
+ const val=id=>field(id).value.trim()||'—';
+ const facts=items=>{const box=add(right,'div');box.className='facts';for(const [label,value] of items){const line=add(box,'div',label);add(line,'bdi',value)}};
+ if(!book)return;
+ const mast=add(page,'div');mast.className='mast';
+ function brand(mark){const box=document.createElement('div');box.innerHTML=`<svg xmlns="http://www.w3.org/2000/svg" class="${mark?'watermark':'damLogo'}" viewBox="0 0 300 230" role="img" aria-label="تأمین سرمایه دماوند" fill="currentColor"><path d="M30 114L150 2V139Z" fill="${mark?'#25486a':'#a2a2a2'}"/><path d="M150 2L270 114L150 139Z" fill="${mark?'#57718a':'#e8e8e8'}"/><path d="M85 63L150 2L197 46L187 57L171 46L150 71L124 55Z" fill="${mark?'#0e2a48':'white'}"/><g text-anchor="middle" font-family="VazirLocal,Tahoma" font-weight="bold"><text x="150" y="188" font-size="32" textLength="290" lengthAdjust="spacingAndGlyphs">تأمین سرمایه دماوند</text><text x="150" y="224" direction="ltr" font-size="22" textLength="290" lengthAdjust="spacingAndGlyphs">Damavand Investment Bank</text></g></svg>`;return box.firstChild}
+ mast.append(brand(false));
+ add(mast,'b','تأمین سرمایه دماوند  |  گزارش ارزش‌گذاری اوراق بدهی');add(mast,'span','تاریخ گزارش: '+dateText(Date.now()));
+ const columns=add(page,'div');columns.className='columns';const right=add(columns,'div'),left=add(columns,'div');
+ add(right,'b','نام اوراق: '+val('bondTitle'));
+ add(right,'h3','۱ · مشخصات اوراق');
+ const base=parseDate(val('accrualStart')==='—'?val('issue'):val('accrualStart'));
+ facts([['انتشار',val('issue')],['سررسید',val('maturity')],['تاریخ مبنای سود روزشمار',dateText(base)],['اولین روز محاسبه',dateText(base+dayMs)],['ارزش اسمی (ریال)',val('face')],['نرخ سالانه / کوپن',field('hasCoupon').checked?val('rate')+'٪ · '+field('months').selectedOptions[0].text:'بدون کوپن']]);
+ add(right,'h3','۲ · خرید و بازده (YTM)');
+ facts([['تاریخ خرید',val('purchase')],['قیمت خرید (ریال)',val('price')],['نوع قیمت',field('priceType').selectedOptions[0].text],['بازده تا سررسید',field('yield').textContent],['سود انباشته',field('accrued').textContent],['قیمت پاک',field('clean').textContent],['قیمت با سود انباشته',field('dirty').textContent]]);
+ facts([['دیرش مکالی (سال)',lastQuote?.duration||'—']]);
+ add(right,'h3','۳ · جریان‌های نقدی ترجیحی');
+ const prefs=[...field('preferredFlowsBody').rows].map(r=>[...r.querySelectorAll('input')].map(i=>i.value)).filter(r=>r.some(Boolean));
+ if(prefs.length){add(right,'div',field('includePreferredInYTM').checked?'در بازده لحاظ می‌شود':'در بازده لحاظ نمی‌شود');const t=add(right,'table');for(const row of [['تاریخ','مبلغ (ریال)'],...prefs]){const tr=add(t,'tr');row.forEach(v=>add(tr,'td',v))}}else add(right,'div','پرداخت ترجیحی ثبت نشده است.');
+ add(left,'h3','۴ · جریان‌های نقدی آینده');
+ add(left,'div',field('scope').textContent);
+ const t=field('cashflows').closest('table').cloneNode(true);t.querySelector('tbody').removeAttribute('id');left.append(t);
+ add(page,'footer','مبالغ به ریال  |  تاریخ‌ها به هجری شمسی  |  گزارش محاسباتی بر اساس اطلاعات واردشده');
+ page.querySelector('.columns').append(brand(true));
+ const scale=Math.min(1,712/page.scrollHeight,1046/page.scrollWidth);page.style.transform=`scale(${scale})`;
+});
+window.addEventListener('afterprint',()=>field('paper')?.remove());
+
+
+/* ===== Settings Modal Logic ===== */
+function manager(){return true}
+function openSettingsModal() {
+  if(!manager())return;
+  var overlay = document.getElementById('settingsModalOverlay');
+  if (overlay) {
+    snapshot=SETTING_IDS.map(id=>field(id).value);
+    clearPreview();
+    overlay.classList.add('active');
+    document.body.style.overflow = 'hidden';
+  }
+}
+function closeSettingsModal() {
+  var overlay = document.getElementById('settingsModalOverlay');
+  if (overlay) {
+    snapshot?.forEach((v,i)=>field(SETTING_IDS[i]).value=v);
+    snapshot=null;
+    overlay.classList.remove('active');
+    document.body.style.overflow = '';
+  }
+}
+function toggleSettingsModal() {
+  var overlay = document.getElementById('settingsModalOverlay');
+  if (overlay && overlay.classList.contains('active')) {
+    closeSettingsModal();
+  } else {
+    openSettingsModal();
+  }
+}
+
+/* ===== Initialize everything ===== */
+function initV7() {
+  field('headerSettingsBtn').append('تنظیمات');
+  initPreferredFlows();
+  
+  // Bind save settings on every input change
+  for (const id of SETTING_IDS) {
+    const el = document.getElementById(id);
+    if (el) {
+      el.addEventListener('input', clearPreview);
+    }
+  }
+
+  
+  // Bind add/remove preferred row buttons
+  const addBtn = document.getElementById('addPreferredRow');
+  if (addBtn) addBtn.addEventListener('click', addPreferredRow);
+  const removeBtn = document.getElementById('removeLastPreferredRow');
+  if (removeBtn) removeBtn.addEventListener('click', () => {
+    const tbody = document.getElementById('preferredFlowsBody');
+    if (tbody && tbody.children.length > 0) {
+      tbody.removeChild(tbody.lastElementChild);
+      enhancedQuote();resetTarget();
+    }
+  });
+  
+  // Bind settings FAB (floating)
+  const fabBtn = document.getElementById('settingsFab');
+  if (fabBtn) fabBtn.addEventListener('click', toggleSettingsModal);
+
+  // Bind header settings button
+  const headerBtn = document.getElementById('headerSettingsBtn');
+  if (headerBtn) headerBtn.addEventListener('click', toggleSettingsModal);
+
+  // Bind modal close buttons
+  const closeBtn = document.getElementById('modalCloseBtn');
+  if (closeBtn) closeBtn.addEventListener('click', closeSettingsModal);
+  const footerCloseBtn = document.getElementById('modalCloseBtnFooter');
+  if (footerCloseBtn) footerCloseBtn.addEventListener('click', closeSettingsModal);
+
+
+  // Close modal on overlay click (outside modal)
+  const overlay = document.getElementById('settingsModalOverlay');
+  if (overlay) {
+    overlay.addEventListener('click', (e) => {
+      if (e.target === overlay) closeSettingsModal();
+    });
+  }
+
+  // Close modal on Escape key
+  document.addEventListener('keydown', (e) => {
+    if (e.key === 'Escape') closeSettingsModal();
+  });
+
+  // Bind PDF export button
+  const pdfBtn = document.getElementById('exportPdfBtn');
+  if (pdfBtn) pdfBtn.addEventListener('click', exportPDF);
+}
+
+let snapshot=null;
+function clearPreview(){for(const k of ['saleTotal','saleNet','brokerFee','exchangeFee','depositoryFee','techFee','totalFee','feeMessage'])field(k).textContent=''}
+function validateFees(){for(const id of SETTING_IDS){const n=numberValue(id),rate=id.endsWith('Rate');if(!rate&&!field(id).value.trim())continue;if(!Number.isFinite(n)||n<0||(rate?n>100:n===0))throw Error('نرخ باید بین صفر و ۱۰۰ درصد و سقف باید مثبت یا خالی باشد.')}}
+const fees=document.querySelector('.fee-grid'),table=document.createElement('table');
+table.innerHTML='<thead><tr><th>نوع کارمزد</th><th>نرخ خرید (%)</th><th>سقف خرید (ریال)</th><th>نرخ فروش (%)</th><th>سقف فروش (ریال)</th></tr></thead><tbody></tbody>';
+fees.querySelectorAll('.fee-card').forEach(card=>{const r=table.tBodies[0].insertRow(),label=card.querySelector('h3').textContent.replace('🔹','');r.insertCell().textContent=label;card.querySelectorAll('input').forEach(i=>{i.setAttribute('aria-label',label+' '+(i.id.endsWith('Rate')?'نرخ':'سقف'));r.insertCell().append(i)})});
+for(const row of table.tBodies[0].rows){for(const input of [...row.querySelectorAll('input')]){
+ const sale=input.cloneNode(false);sale.id='sell'+input.id;sale.value=input.id.endsWith('Rate')?'0':'';sale.dataset.setting=sale.id;
+ sale.setAttribute('aria-label',input.getAttribute('aria-label')+' فروش');input.setAttribute('aria-label',input.getAttribute('aria-label')+' خرید');row.insertCell().append(sale);
+}}
+fees.replaceChildren(table);
+for(const id of SETTING_IDS)if(embedded[id]!==undefined)field(id).value=embedded[id];
+field('downloadSettings').onclick=()=>{if(!manager())return;try{
+ validateFees();const values=Object.fromEntries(SETTING_IDS.map(k=>[k,field(k).value]));
+ localStorage.setItem('fintel_reference_fees',JSON.stringify(values));
+ snapshot=null;closeSettingsModal();if(field('budgetAmount').value)calcBudget();
+}catch(e){field('feeMessage').textContent=e.message}};
+field('applyTarget').style.display='none';
+function resetTarget(){field('targetInfo').textContent='';field('applyTarget').style.display='none'}
+function solve(apply=false){resetTarget();try{
+ if(!book)throw Error('ابتدا جدول‌ها را بسازید.');
+ const date=parseDate(field('budgetDate').value.trim()||field('purchase').value),row=book.rows.get(date),rate=numberValue('targetRate')/100;
+ if(!row||date>=book.end)throw Error('تاریخ خرید باید از انتشار تا قبل از سررسید باشد.');
+ if(!Number.isFinite(rate)||rate<=-1)throw Error('بازده هدف باید بیشتر از منفی ۱۰۰ درصد باشد.');
+ const enabled=field('includePreferredInYTM').checked,pref=enabled?getPreferredFlows().filter(f=>f.date>=date):[];
+ const pv=flows=>flows.reduce((s,f)=>s+f.amount*Math.exp(-Math.log1p(rate)*((f.date-date)/dayMs/365)),0);
+ const extra=pv(pref),dirty=pv(book.flows.filter(f=>f.date>=date))+extra,clean=dirty-row.balance;
+ if(!Number.isFinite(dirty)||clean<=0)throw Error('برای این بازده قیمت پاک مثبت قابل محاسبه نیست.');
+ if(apply){field('price').value=(field('priceType').value==='clean'?clean:dirty).toLocaleString('en-US',{maximumSignificantDigits:17});field('purchase').value=dateText(date);enhancedQuote();if(field('budgetAmount').value)calcBudget();else clearBudget()}
+ field('targetInfo').textContent=`تاریخ خرید: ${dateText(date)}\nارزش فعلی پرداخت‌های ترجیحی: ${enabled?money(extra):'غیرفعال'}\nسود انباشته هر ورقه: ${money(row.balance)}\nقیمت پاک: ${money(clean)}\nقیمت کثیف (با سود انباشته): ${money(dirty)}`+(apply?'\nقیمت و تاریخ به بخش ۲ منتقل شد.':'');
+ field('applyTarget').hidden=false;field('applyTarget').style.display='inline-flex';
+}catch(e){field('targetInfo').textContent=e.message}}
+function clearBudget(){for(const id of ['budgetCount','budgetAccrued','budgetAccruedTotal','budgetUnit','budgetUsed','budgetRemain'])field(id).textContent='—';field('budgetMessage').textContent=''}
+field('solve').onclick=()=>solve();field('applyTarget').onclick=()=>solve(true);
+document.addEventListener('input',e=>{const el=e.target;if(el.closest('#terms,#trade,#preferredFlowsBody,#includePreferredInYTM,#budgetDate,#targetRate'))resetTarget();if(el.closest('#trade,#budgetDate,#budgetAmount'))clearBudget();if(el.closest('#preferredFlowsBody,#includePreferredInYTM'))enhancedQuote()});
+window.removePreferredRow=i=>{removePreferredRow(i);resetTarget();enhancedQuote()};
+initV7();enhancedQuote();
+const topBar=document.querySelector('.top');topBar.append(field('exportPdfBtn'));field('exportPdfBtn').textContent='چاپ / PDF';
+function clearRepo(){field('repoRows').replaceChildren();field('repoResult').textContent=''}
+for(const id of ['repoForm','terms','preferredFlowsSection'])field(id).addEventListener('input',clearRepo);
+new MutationObserver(clearRepo).observe(field('preferredFlowsBody'),{childList:true});
+field('repoForm').onsubmit=e=>{
+ e.preventDefault();clearRepo();
+ try{
+ if(!book)throw Error('ابتدا مشخصات اوراق را در نمای کلی کامل و جدول‌ها را ایجاد کنید.');
+ const start=parseDate(field('repoStart').value),end=parseDate(field('repoEnd').value),cost=numberValue('repoCost'),price=numberValue('repoPrice');
+ if(!book.rows.has(start)||!book.rows.has(end)||end<=start)throw Error('هر دو تاریخ باید در بازه انتشار تا سررسید و بازخرید بعد از خرید باشد.');
+ if(![cost,price].every(v=>Number.isFinite(v)&&v>0))throw Error('مبالغ خرید و بازخرید باید مثبت باشند.');
+ const flows=[...book.flows.filter(f=>f.coupon>0).map(f=>({date:f.date,amount:f.coupon,type:'سود کوپن'})),...getPreferredFlows().map(f=>({...f,type:'پرداخت ترجیحی'}))].filter(f=>f.date>=start&&f.date<=end).sort((a,b)=>a.date-b.date);
+ flows.push({date:end,amount:price,type:'بازخرید'});
+ field('repoRows').innerHTML=[{date:start,amount:-cost,type:'خرید'},...flows].map(f=>'<tr>'+cells([dateText(f.date),fmt((f.date-start)/dayMs),f.type,fmt(f.amount)])+'</tr>').join('');
+ if(flows.reduce((s,f)=>s+(f.date===start?f.amount:0),0)>=cost)throw Error('دریافتی روز خرید باید کمتر از مبلغ خرید باشد.');
+ const y=annualYield(flows,{date:start},cost);
+ field('repoResult').textContent='YTM ریپو (سالانه): '+(100*y).toLocaleString('fa-IR',{minimumFractionDigits:3,maximumFractionDigits:3})+'٪  |  مدت: '+fmt((end-start)/dayMs)+' روز  |  سود خالص جریان‌ها: '+money(flows.reduce((s,f)=>s+f.amount,-cost));
+ }catch(err){field('repoResult').textContent=err.message}
+};
+const sections=[[field('terms'),field('trade').closest('aside')],[document.querySelector('.capacity')],[field('preferredFlowsSection')],[field('repo')],[field('cashflows').closest('section'),field('daily').closest('section')]];
+const tabs=['نمای کلی و خرید','ظرفیت و قیمت هدف','پرداخت ترجیحی','YTM ریپو','▦  جریان نقدی و سود روزانه'];
+function view(n){sections.forEach((group,i)=>{group.forEach(el=>el.classList.toggle('off',i!==n));field('views').children[i].setAttribute('aria-pressed',i===n)});if(n===4&&chosen)field('viewport').scrollTop=chosen.offsetTop-field('daily').offsetTop-90}
+tabs.forEach((label,i)=>{const btn=document.createElement('button');btn.textContent=label;btn.onclick=()=>view(i);field('views').append(btn)});view(0);
+function refreshOverview(){const vals=[exportFlows.length?dateText(exportFlows[0].date):'-',field('summary').textContent||'—',field('budgetCount').textContent,field('yield').textContent,lastQuote?.duration||'—'];document.querySelectorAll('#overview strong').forEach((el,i)=>el.textContent=vals[i])}
+const watch=new MutationObserver(refreshOverview);for(const id of ['summary','yield','budgetCount'])watch.observe(field(id),{childList:true,subtree:true,characterData:true});refreshOverview();
+</script>
+<!-- Settings Modal Overlay -->
+<div class="settings-modal-overlay" id="settingsModalOverlay">
+<div class="settings-modal" role="dialog" aria-labelledby="modalTitle">
+  <div class="modal-header">
+    <h2 id="modalTitle"><span class="modal-icon">⚙️</span> تنظیمات مدیر</h2>
+    <button type="button" class="modal-close" id="modalCloseBtn" aria-label="بستن">✕</button>
+  </div>
+  <div class="modal-body">
+    <section id="feePanel">
+    <p class="section-desc" style="margin-bottom:16px">سقف خالی یعنی بدون محدودیت. پیش از تغییر بخش، کارمزدهای ویرایش‌شده را ذخیره کنید.</p>
+    <div class="fee-grid">
+      <div class="fee-card">
+        <h3 class="fee-title">🔹 کارمزد کارگزاران</h3>
+        <div class="grid" style="grid-template-columns:1fr 1fr">
+          <div class="field"><label>نرخ (درصد)</label><input id="brokerRate" class="ltr" inputmode="decimal" value="۰.۰۰۰۷۵" data-setting="brokerRate"><small>مثال: ۰.۰۰۰۷۵</small></div>
+          <div class="field"><label>سقف (ریال)</label><input id="brokerCap" class="ltr" inputmode="decimal" value="۱,۰۰۰,۰۰۰,۰۰۰" data-setting="brokerCap"><small>خالی = بدون سقف</small></div>
+        </div>
+      </div>
+      <div class="fee-card">
+        <h3 class="fee-title">🔹 کارمزد بورس</h3>
+        <div class="grid" style="grid-template-columns:1fr 1fr">
+          <div class="field"><label>نرخ (درصد)</label><input id="exchangeRate" class="ltr" inputmode="decimal" value="۰.۰۰۰۳" data-setting="exchangeRate"><small>مثال: ۰.۰۰۰۳</small></div>
+          <div class="field"><label>سقف (ریال)</label><input id="exchangeCap" class="ltr" inputmode="decimal" value="۵۰۰,۰۰۰,۰۰۰" data-setting="exchangeCap"><small>خالی = بدون سقف</small></div>
+        </div>
+      </div>
+      <div class="fee-card">
+        <h3 class="fee-title">🔹 سپرده‌گذاری</h3>
+        <div class="grid" style="grid-template-columns:1fr 1fr">
+          <div class="field"><label>نرخ (درصد)</label><input id="depositoryRate" class="ltr" inputmode="decimal" value="۰.۰۰۰۱" data-setting="depositoryRate"><small>مثال: ۰.۰۰۰۱</small></div>
+          <div class="field"><label>سقف (ریال)</label><input id="depositoryCap" class="ltr" inputmode="decimal" value="۲۰۰,۰۰۰,۰۰۰" data-setting="depositoryCap"><small>خالی = بدون سقف</small></div>
+        </div>
+      </div>
+      <div class="fee-card">
+        <h3 class="fee-title">🔹 مدیریت فناوری</h3>
+        <div class="grid" style="grid-template-columns:1fr 1fr">
+          <div class="field"><label>نرخ (درصد)</label><input id="techRate" class="ltr" inputmode="decimal" value="۰.۰۰۰۲" data-setting="techRate"><small>مثال: ۰.۰۰۰۲</small></div>
+          <div class="field"><label>سقف (ریال)</label><input id="techCap" class="ltr" inputmode="decimal" value="۳۰۰,۰۰۰,۰۰۰" data-setting="techCap"><small>خالی = بدون سقف</small></div>
+        </div>
+      </div>
+    </div>
+    <button type="button" id="calcFee" class="button" style="margin-top:14px;width:auto;padding:0 28px">پیش‌نمایش با مبلغ بخش ۳</button>
+    <div class="capacity-result" style="margin-top:18px">
+      <div class="metric"><span>کارمزد کارگزاران</span><strong id="brokerFee">—</strong></div>
+      <div class="metric"><span>کارمزد بورس</span><strong id="exchangeFee">—</strong></div>
+      <div class="metric"><span>سپرده‌گذاری</span><strong id="depositoryFee">—</strong></div>
+      <div class="metric"><span>مدیریت فناوری</span><strong id="techFee">—</strong></div>
+      <div class="metric"><span>جمع کارمزد خرید</span><strong id="totalFee">—</strong></div>
+      <div class="metric"><span>جمع کارمزد فروش</span><strong id="saleTotal">—</strong></div>
+      <div class="metric"><span>خالص دریافتی فروش</span><strong id="saleNet">—</strong></div>
+    </div>
+    <p id="feeMessage" class="status" role="status"></p></section>
+  </div>
+  <div class="modal-footer">
+    <button type="button" class="button" id="downloadSettings">ذخیره</button><small>کارمزدها در همین مرورگر ذخیره می‌شوند.</small>
+
+    <button type="button" class="button btn-secondary" id="modalCloseBtnFooter">بستن</button>
+  </div>
+</div>
+</div>
+<!-- Standalone Settings Icon (Floating) -->
+<button type="button" class="settings-fab" id="settingsFab" title="تنظیمات کارمزد" aria-label="تنظیمات">
+  <svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+    <circle cx="12" cy="12" r="3"></circle>
+    <path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83-2.83l.06-.06A1.65 1.65 0 0 0 4.68 15a1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 2.83-2.83l.06.06A1.65 1.65 0 0 0 9 4.68a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 2.83l-.06.06A1.65 1.65 0 0 0 19.4 9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"></path>
+  </svg>
+</button>
+
+</body></html>

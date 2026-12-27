@@ -46,7 +46,7 @@ AUTH_PBKDF2_ROUNDS = 310_000
 MIN_PASSWORD_LENGTH = 12
 AUTH_LOGIN_WINDOW_SECONDS = 15 * 60
 AUTH_LOGIN_MAX_ATTEMPTS = 10
-STATIC_ASSET_PATHS = frozenset({"/", "/index.html", "/script.js", "/shareholders.js", "/ytm-calculator.js", "/bond-database.js", "/calculator-messages.js", "/style.css", "/fintelmp-logo.svg", "/market-symbols.svg"})
+STATIC_ASSET_PATHS = frozenset({"/", "/index.html", "/script.js", "/shareholders.js", "/ytm-calculator.js", "/bond-calculator.html", "/bond-database.js", "/calculator-messages.js", "/style.css", "/fintelmp-logo.svg", "/market-symbols.svg"})
 _auth_lock = threading.Lock()
 _auth_sessions: dict[str, tuple[str, str, float]] = {}
 _auth_login_failures: dict[str, list[float]] = {}
@@ -2482,7 +2482,7 @@ class FintelmpHandler(SimpleHTTPRequestHandler):
         cache_policy = "private, max-age=86400" if asset_path in STATIC_ASSET_PATHS and asset_path not in {"/", "/index.html"} else "no-store"
         self.send_header("Cache-Control", cache_policy)
         self.send_header("Referrer-Policy", "strict-origin-when-cross-origin")
-        self.send_header("X-Frame-Options", "DENY")
+        self.send_header("X-Frame-Options", "SAMEORIGIN" if asset_path == "/bond-calculator.html" else "DENY")
         self.send_header("Permissions-Policy", "camera=(), microphone=(), geolocation=()")
         if os.environ.get("FINTELMP_COOKIE_SECURE", "0") == "1":
             self.send_header("Strict-Transport-Security", "max-age=31536000; includeSubDomains")
