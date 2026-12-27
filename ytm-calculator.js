@@ -3,7 +3,7 @@
   if (!host) return;
   const frame = document.createElement('iframe');
   frame.title = 'محاسبات اوراق';
-  frame.src = '/bond-calculator.html?v=symbol-search-v1';
+  frame.src = '/bond-calculator.html?v=performance-v1';
   frame.style.cssText = 'display:block;width:100%;min-height:1000px;border:0';
   frame.addEventListener('load', () => {
     const body = frame.contentDocument?.body;

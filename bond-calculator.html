@@ -1253,7 +1253,8 @@ tabs.forEach((label,i)=>{const btn=document.createElement('button');btn.textCont
 function refreshOverview(){const vals=[exportFlows.length?dateText(exportFlows[0].date):'-',field('summary').textContent||'—',field('budgetCount').textContent,field('yield').textContent,lastQuote?.duration||'—'];document.querySelectorAll('#overview strong').forEach((el,i)=>el.textContent=vals[i])}
 const watch=new MutationObserver(refreshOverview);for(const id of ['summary','yield','budgetCount'])watch.observe(field(id),{childList:true,subtree:true,characterData:true});refreshOverview();
 const bondTitle=field('bondTitle'),bondSuggestions=field('bondSuggestions'),bondSearchStatus=field('bondSearchStatus');
-let bondItems=[],bondMatches=[],bondActive=-1,bondCatalogPromise=null,bondSelection=0,bondSelected=false;
+let bondItems=[],bondMatches=[],bondActive=-1,bondCatalogPromise=null,bondSelection=0,bondSelected=false,bondDetailController=null;
+const bondDetailCache=new Map();
 const bondEdited=new Set();
 function normalizeBond(value){return String(value??'').replace(/[۰-۹]/g,char=>'۰۱۲۳۴۵۶۷۸۹'.indexOf(char)).replace(/[٠-٩]/g,char=>'٠١٢٣٤٥٦٧٨٩'.indexOf(char)).replace(/ي/g,'ی').replace(/ك/g,'ک').replace(/[\s\u200c\u200f]+/g,'').toLowerCase();}
 function bondDate(value){
@@ -1266,9 +1267,11 @@ function bondDate(value){
 }
 function closeBondSuggestions(){bondSuggestions.hidden=true;bondTitle.setAttribute('aria-expanded','false');bondTitle.removeAttribute('aria-activedescendant');bondActive=-1;}
 async function loadBondCatalog(){
- if(!bondCatalogPromise)bondCatalogPromise=fetch('/api/bond-database',{cache:'no-store'}).then(async response=>{const data=await response.json();if(!response.ok||!Array.isArray(data.data))throw Error();bondItems=data.data.filter(item=>item.symbol);return bondItems;}).catch(error=>{bondCatalogPromise=null;throw error;});
+ if(Array.isArray(window.parent.bondDatabaseItems)){bondItems=window.parent.bondDatabaseItems.filter(item=>item.symbol);return bondItems;}
+ if(!bondCatalogPromise)bondCatalogPromise=(async()=>{if(window.parent.bondDatabaseReady){try{await window.parent.bondDatabaseReady;}catch{}if(Array.isArray(window.parent.bondDatabaseItems))return window.parent.bondDatabaseItems.filter(item=>item.symbol);}const response=await fetch('/api/bond-database',{cache:'no-store'});const data=await response.json();if(!response.ok||!Array.isArray(data.data))throw Error();return data.data.filter(item=>item.symbol);})().then(items=>{bondItems=items;return items;}).catch(error=>{bondCatalogPromise=null;throw error;});
  return bondCatalogPromise;
 }
+window.parent.addEventListener('bond-database-updated',()=>{bondItems=(window.parent.bondDatabaseItems||[]).filter(item=>item.symbol);bondCatalogPromise=null;bondDetailCache.clear();if(!bondSelected&&!bondSuggestions.hidden)renderBondSuggestions();});
 function renderBondSuggestions(){
  const query=normalizeBond(bondTitle.value);if(!query){closeBondSuggestions();return;}
  bondMatches=bondItems.filter(item=>[item.symbol,item.name,...(Array.isArray(item.aliases)?item.aliases:[])].some(value=>normalizeBond(value).includes(query))).sort((first,second)=>Number(normalizeBond(second.symbol).startsWith(query))-Number(normalizeBond(first.symbol).startsWith(query))||String(first.symbol).localeCompare(String(second.symbol),'fa')).slice(0,40);
@@ -1288,16 +1291,18 @@ function applyBondDetails(source){
  resetBook();
 }
 async function selectBond(item){
- const request=++bondSelection;bondSelected=true;bondEdited.clear();bondTitle.value=item.symbol;closeBondSuggestions();
+ if(bondDetailController)bondDetailController.abort();const request=++bondSelection;bondSelected=true;bondEdited.clear();bondTitle.value=item.symbol;closeBondSuggestions();
  for(const id of ['issue','accrualStart','maturity','face','rate','months'])field(id).value='';field('hasCoupon').checked=true;field('rate').disabled=false;field('months').disabled=false;applyBondDetails(item);
+ const cached=bondDetailCache.get(normalizeBond(item.symbol));if(cached)applyBondDetails(cached);
  if(missingBondFields().length){
-  bondSearchStatus.textContent='در حال دریافت مشخصات تکمیلی اوراق…';
-  try{const response=await fetch('/api/ifb/instrument?symbol='+encodeURIComponent(item.symbol),{cache:'no-store'});const data=await response.json();if(request!==bondSelection)return;if(response.ok&&data.success&&normalizeBond(data.symbol)===normalizeBond(item.symbol))applyBondDetails(data);}catch{}
+  bondSearchStatus.textContent='مشخصات موجود ثبت شد؛ موارد خالی را دستی وارد کنید. در حال بررسی اطلاعات تکمیلی…';
+  if(!cached){const controller=new AbortController();bondDetailController=controller;const timer=setTimeout(()=>controller.abort(),4000);
+   try{const response=await fetch('/api/ifb/instrument?symbol='+encodeURIComponent(item.symbol),{cache:'no-store',signal:controller.signal});const data=await response.json();if(request!==bondSelection)return;if(response.ok&&data.success&&normalizeBond(data.symbol)===normalizeBond(item.symbol)){bondDetailCache.set(normalizeBond(item.symbol),data);applyBondDetails(data);}}catch{}finally{clearTimeout(timer);if(bondDetailController===controller)bondDetailController=null;}}
  }
  if(request!==bondSelection)return;const missing=missingBondFields();bondSearchStatus.textContent=missing.length?'اطلاعات موجود ثبت شد؛ '+missing.join('، ')+' در دسترس نیست. لطفاً دستی وارد کنید.':'مشخصات '+item.symbol+' دریافت شد؛ پیش از محاسبه آنها را بررسی کنید.';
 }
 for(const id of ['issue','maturity','face','rate','months','hasCoupon'])field(id).addEventListener('input',()=>bondEdited.add(id));
-bondTitle.addEventListener('input',async()=>{++bondSelection;if(bondSelected){bondSelected=false;for(const id of ['issue','accrualStart','maturity','face','rate','months'])field(id).value='';field('hasCoupon').checked=true;field('rate').disabled=false;field('months').disabled=false;resetBook();}bondSearchStatus.textContent='';if(!bondTitle.value.trim()){closeBondSuggestions();return;}try{await loadBondCatalog();if(bondTitle.value.trim())renderBondSuggestions();}catch{closeBondSuggestions();bondSearchStatus.textContent='دریافت فهرست اوراق ممکن نیست؛ مشخصات را دستی وارد کنید.';}});
+bondTitle.addEventListener('input',async()=>{++bondSelection;if(bondDetailController)bondDetailController.abort();if(bondSelected){bondSelected=false;for(const id of ['issue','accrualStart','maturity','face','rate','months'])field(id).value='';field('hasCoupon').checked=true;field('rate').disabled=false;field('months').disabled=false;resetBook();}bondSearchStatus.textContent='';if(!bondTitle.value.trim()){closeBondSuggestions();return;}try{await loadBondCatalog();if(bondTitle.value.trim()&&!bondSelected)renderBondSuggestions();}catch{closeBondSuggestions();bondSearchStatus.textContent='دریافت فهرست اوراق ممکن نیست؛ مشخصات را دستی وارد کنید.';}});
 bondTitle.addEventListener('focus',()=>{if(bondTitle.value.trim()&&!bondSelected&&bondItems.length)renderBondSuggestions();});
 bondTitle.addEventListener('keydown',event=>{if(bondSuggestions.hidden)return;if(event.key==='Escape'){closeBondSuggestions();return;}if(event.key==='ArrowDown'||event.key==='ArrowUp'){event.preventDefault();if(!bondMatches.length)return;bondActive=(bondActive+(event.key==='ArrowDown'?1:-1)+bondMatches.length)%bondMatches.length;[...bondSuggestions.querySelectorAll('[role="option"]')].forEach((option,index)=>option.setAttribute('aria-selected',String(index===bondActive)));bondTitle.setAttribute('aria-activedescendant','bond-option-'+bondActive);field('bond-option-'+bondActive).scrollIntoView({block:'nearest'});}else if(event.key==='Enter'&&bondActive>=0){event.preventDefault();selectBond(bondMatches[bondActive]);}});
 document.addEventListener('click',event=>{if(!event.target.closest('.bond-search'))closeBondSuggestions();});

@@ -8,7 +8,7 @@ const formStatus=document.getElementById('bondRepoFormStatus');
 const syncButton=document.getElementById('bondRepoSync');
 const overlay=document.getElementById('bondSyncOverlay');
 const overlayMessage=document.getElementById('bondSyncMessage');
-let items=[],pollTimer=0,editingStorageKey='',editingStorageSymbol='',syncLocked=false;
+let items=[],pollTimer=0,editingStorageKey='',editingStorageSymbol='',syncLocked=false,renderPending=true,searchTimer=0,itemsSignature='';
 const fields=['name','issueDate','maturityDate','couponRate','couponIntervalMonths','faceValue','description'];
 const show=value=>value===undefined||value===null||value===''?'—':String(value);
 function setSyncLocked(locked,message){
@@ -18,17 +18,20 @@ function setSyncLocked(locked,message){
   if(locked)overlay.focus();
 }
 function render(){
+  if(!document.getElementById('bond-repository').classList.contains('active')){renderPending=true;return;}
+  renderPending=false;
   const query=normalizedKey(search.value);
   const filtered=items.filter(item=>!query||normalizedKey(item.symbol).includes(query)||normalizedKey(item.name).includes(query)||(item.aliases||[]).some(alias=>normalizedKey(alias).includes(query)));
-  rows.replaceChildren();
+  const fragment=document.createDocumentFragment();
   for(const item of filtered){
     const tr=document.createElement('tr');
     const values=[item.symbol,item.name,item.issueDate,item.maturityDate,item.couponRate==null?'':String(item.couponRate)+'٪',item.couponIntervalMonths==null?'':String(item.couponIntervalMonths)+' ماه',item.faceValue==null?'':Number(item.faceValue).toLocaleString('fa-IR'),item.description];
     for(const value of values){const td=document.createElement('td');td.textContent=show(value);tr.appendChild(td);}
     const sourceCell=document.createElement('td'),badge=document.createElement('span');badge.className='bond-source'+(item.isManual?' manual':'');badge.textContent=item.isManual?'دستی':'فرابورس';sourceCell.appendChild(badge);tr.appendChild(sourceCell);
-    const td=document.createElement('td'),button=document.createElement('button');button.type='button';button.className='btn-soft';button.textContent='ویرایش';button.addEventListener('click',()=>edit(item));td.appendChild(button);tr.appendChild(td);rows.appendChild(tr);
+    const td=document.createElement('td'),button=document.createElement('button');button.type='button';button.className='btn-soft';button.textContent='ویرایش';button.addEventListener('click',()=>edit(item));td.appendChild(button);tr.appendChild(td);fragment.appendChild(tr);
   }
-  if(!filtered.length){const tr=document.createElement('tr'),td=document.createElement('td');td.colSpan=10;td.textContent=items.length?'نتیجه‌ای یافت نشد.':'هنوز اطلاعاتی ثبت نشده است.';tr.appendChild(td);rows.appendChild(tr);}
+  if(!filtered.length){const tr=document.createElement('tr'),td=document.createElement('td');td.colSpan=10;td.textContent=items.length?'نتیجه‌ای یافت نشد.':'هنوز اطلاعاتی ثبت نشده است.';tr.appendChild(td);fragment.appendChild(tr);}
+  rows.replaceChildren(fragment);
 }
 function edit(item){
   form.reset();formStatus.textContent='';editor.hidden=false;form.elements.symbol.readOnly=!!item;editingStorageKey=item?.storageKey||'';editingStorageSymbol=item?.storageSymbol||'';
@@ -40,14 +43,16 @@ function edit(item){
 async function load(){
   const response=await fetch('/api/bond-database',{cache:'no-store'});
   const data=await response.json();if(!response.ok)throw Error(data.message||'دریافت اطلاعات ناموفق بود.');
-  items=Array.isArray(data.data)?data.data:[];window.bondDatabaseItems=items;window.dispatchEvent(new Event('bond-database-updated'));render();
+  const nextItems=Array.isArray(data.data)?data.data:[],signature=JSON.stringify(nextItems);
+  if(signature!==itemsSignature){items=nextItems;itemsSignature=signature;window.bondDatabaseItems=items;window.dispatchEvent(new Event('bond-database-updated'));render();}
   const running=!!data.sync?.running;setSyncLocked(running,data.sync?.message||'لطفاً تا پایان دریافت اطلاعات فرابورس منتظر بمانید.');
   status.textContent=data.sync?.message||`${items.length.toLocaleString('fa-IR')} نماد در پایگاه داده`;
   clearTimeout(pollTimer);if(running)pollTimer=setTimeout(poll,3000);
 }
 function report(error){status.textContent=error.message||'ارتباط با سرور برقرار نشد.';}
 function poll(){load().catch(error=>{report(error);if(syncLocked){overlayMessage.textContent='ارتباط با سرور قطع شد؛ در حال تلاش مجدد برای بررسی وضعیت…';pollTimer=setTimeout(poll,3000);}});}
-search.addEventListener('input',render);
+search.addEventListener('input',()=>{clearTimeout(searchTimer);searchTimer=setTimeout(render,120);});
+document.querySelector('[data-tab="bond-repository"]').addEventListener('click',()=>{if(renderPending)render();});
 document.getElementById('bondRepoNew').addEventListener('click',()=>edit(null));
 document.getElementById('bondRepoCancel').addEventListener('click',()=>{editor.hidden=true;});
 syncButton.addEventListener('click',async()=>{
@@ -68,5 +73,6 @@ form.addEventListener('submit',async event=>{
   event.preventDefault();formStatus.textContent='در حال ذخیره…';
   try{const payload=Object.fromEntries(new FormData(form));if(editingStorageKey){payload.storageKey=editingStorageKey;payload.storageSymbol=editingStorageSymbol;}const response=await fetch('/api/bond-database',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(payload)});const data=await response.json();if(!response.ok)throw Error(data.message);editor.hidden=true;await load();status.textContent='مشخصات اوراق به‌صورت دستی ذخیره شد.';}catch(error){formStatus.textContent=error.message||'ذخیره انجام نشد.';}
 });
-poll();
+window.bondDatabaseReady=load().catch(error=>{report(error);if(syncLocked){overlayMessage.textContent='ارتباط با سرور قطع شد؛ در حال تلاش مجدد برای بررسی وضعیت…';pollTimer=setTimeout(poll,3000);}throw error;});
+window.bondDatabaseReady.catch(()=>{});
 })();

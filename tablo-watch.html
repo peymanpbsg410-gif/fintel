@@ -1,0 +1,901 @@
+<!doctype html>
+<html lang="fa" dir="rtl">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>پایش تابلو TSETMC</title>
+  <style>
+    :root {
+      --bg: #f5f7f6; --card: #ffffff; --ink: #1f2d2a; --muted: #6a7a76;
+      --line: #d9e3df; --accent: #0a7a62; --accent2: #0b5f52;
+      --good: #157a3a; --goodbg: #eaf7ee; --bad: #a33a2b; --badbg: #fdeeed;
+      --warn: #9a6700; --warnbg: #fff8e6;
+    }
+    * { box-sizing: border-box; }
+    body { margin: 0; font-family: Tahoma, "Segoe UI", Arial, sans-serif; background: var(--bg); color: var(--ink); }
+    .wrap { max-width: 1800px; margin: 0 auto; padding: 16px 18px; }
+    body { background: linear-gradient(180deg,#eef3f2 0,#f5f7f6 180px); }
+    .page-head { display:flex; align-items:center; justify-content:space-between; gap:16px; flex-wrap:wrap;
+                 padding:14px 18px; margin-bottom:16px; background:linear-gradient(120deg,#0b3d34,#0a7a62);
+                 color:#fff; border-radius:14px; box-shadow:0 6px 18px rgba(10,122,98,.16); }
+    h1 { margin: 0; font-size:22px; color:#fff; letter-spacing:.01em; }
+    .page-head .sub { color:#d1fadf; margin:4px 0 0; font-size:12px; line-height:1.7; }
+    .live-tag { display:inline-flex; align-items:center; gap:8px; padding:7px 12px; border-radius:999px;
+                background:rgba(255,255,255,.13); border:1px solid rgba(209,250,223,.35); font-size:12px; font-weight:700; }
+    .live-dot { width:8px; height:8px; border-radius:50%; background:#6ce9a6; box-shadow:0 0 0 4px rgba(108,233,166,.22); }
+    .panel { background: var(--card); border: 1px solid var(--line); border-radius: 14px; padding: 18px; margin-bottom: 16px; box-shadow: 0 4px 14px rgba(0,0,0,.03); }
+    .grid { display: grid; grid-template-columns: 1.4fr 1fr; gap: 16px; }
+    @media (max-width: 980px) { .grid { grid-template-columns: 1fr; } }
+    label { display: block; font-size: 13px; color: var(--muted); margin-bottom: 6px; }
+    textarea, input[type="text"], input[type="number"] {
+      width: 100%; padding: 10px 12px; border: 1px solid #cfdad6; border-radius: 10px;
+      font: inherit; font-size: 14px; background: #fff; color: var(--ink);
+    }
+    textarea { min-height: 140px; resize: vertical; line-height: 1.8; direction: ltr; text-align: left; }
+    .row { display: flex; gap: 10px; align-items: end; flex-wrap: wrap; }
+    .row > * { flex: 1; min-width: 160px; }
+    .actions { display: flex; gap: 10px; flex-wrap: wrap; margin-top: 14px; align-items: center; }
+    button {
+      border: 0; background: var(--accent); color: #fff; padding: 10px 18px; border-radius: 10px;
+      font: inherit; font-size: 14px; cursor: pointer;
+    }
+    button:hover { background: var(--accent2); }
+    button.secondary { background: #e8efed; color: #1f3a34; border: 1px solid #cfdad6; }
+    button.secondary:hover { background: #dce8e5; }
+    .statusbar { display: flex; gap: 16px; flex-wrap: wrap; align-items: center; margin-top: 10px; font-size: 13px; color: var(--muted); }
+    .pill { display: inline-block; padding: 4px 10px; border-radius: 999px; font-size: 12px; font-weight: 700; white-space: nowrap; }
+    .pill.good { background: var(--goodbg); color: var(--good); }
+    .pill.bad { background: var(--badbg); color: var(--bad); }
+    .pill.wait { background: #eef2f1; color: #556764; }
+    .pill.warn { background: var(--warnbg); color: var(--warn); }
+    .muted { color: var(--muted); }
+    .ltr { direction: ltr; unicode-bidi: embed; }
+    .num { font-variant-numeric: tabular-nums; direction: ltr; unicode-bidi: embed; }
+    .error { color: #b23b2d; font-size: 12px; white-space: pre-wrap; }
+    .small { font-size: 12px; color: var(--muted); }
+    .topbar { display:flex; justify-content:space-between; gap:10px; align-items:center; flex-wrap:wrap;
+              padding:10px 14px; margin:-18px -18px 12px; background:#f8fafc; border-bottom:1px solid var(--line2);
+              border-radius:14px 14px 0 0; }
+    .topbar > div:first-child { font-size:14px; }
+    .count { font-size: 13px; color: var(--muted); }
+    .footer-note { margin-top: 10px; font-size: 12px; color: #6b7c78; line-height: 1.9; }
+    code { background:#f0f4f3; padding:1px 5px; border-radius:5px; direction:ltr; display:inline-block; }
+    .cats { display:flex; gap:6px; flex-wrap:wrap; align-items:center; }
+    .chip { display:inline-flex; align-items:center; gap:5px; margin:0; padding:5px 10px; border:1px solid #cfdad6;
+            border-radius:999px; background:#fff; color:#25443d; font-size:12px; cursor:pointer; user-select:none; }
+    .chip:has(input:checked) { background:#e5f5ee; border-color:#7bc3a2; color:#0b5f46; font-weight:700; }
+    .chip input { margin:0; width:auto; }
+    .chip-btn { padding:5px 10px; border-radius:999px; background:#0a7a62; color:#fff; font-size:12px; }
+    .chip-btn:hover { background:#0b5f52; }
+    .badge { display:inline-flex; align-items:center; padding:1px 7px; border-radius:5px; font-size:10px; font-weight:700;
+             background:#eef2f6; color:#344054; border:1px solid #e4e7ec; vertical-align:middle; white-space:nowrap; }
+    .badge.tablo { background:#fffaeb; color:#b54708; border-color:#fedf89; }
+    .badge.new { background:#d1fadf; color:#067647; border-color:#6ce9a6; }
+
+    /* استاندارد رنگ‌بندی مالی: تقاضا/خرید سبز، عرضه/فروش قرمز، خنثی خاکستری */
+    :root {
+      --buy: #067647; --buy-bg: #ecfdf3; --buy-brd: #abefc6; --buy-hdr: #14532d;
+      --sell: #b42318; --sell-bg: #fef3f2; --sell-brd: #fecdca; --sell-hdr: #7f1d1d;
+      --both: #175cd3; --both-bg: #eff4ff; --both-brd: #d1e0ff;
+      --head: #1e293b; --head2: #334155; --line2: #e4e7ec; --ink2: #0f172a;
+    }
+
+    .tbl-wrap { border:1px solid var(--line2); border-radius:12px; background:#fff; overflow:auto;
+                max-height:72vh; box-shadow:0 1px 3px rgba(16,24,40,.05); }
+    .tbl { width:100%; border-collapse:separate; border-spacing:0; min-width:1040px; font-size:13px; direction:rtl; }
+    .tbl thead th { position:sticky; z-index:3; white-space:nowrap; text-align:center; padding:7px 8px;
+                    font-size:12px; font-weight:700; border-bottom:1px solid #334155; }
+    .tbl thead tr.band th { top:0; height:30px; background:var(--head); color:#f8fafc; font-size:11px; letter-spacing:.02em; }
+    .tbl thead tr.labels th { top:30px; height:34px; background:#f8fafc; color:#334155; border-bottom:2px solid #cbd5e1; }
+    .tbl thead th.band-buy { background:var(--buy-hdr); color:#d1fadf; border-top:3px solid #12b76a; padding-top:4px; }
+    .tbl thead th.band-sell { background:var(--sell-hdr); color:#fee4e2; border-top:3px solid #f04438; padding-top:4px; }
+    .tbl thead th.lbl-buy { background:var(--buy-bg); color:var(--buy); }
+    .tbl thead th.lbl-sell { background:var(--sell-bg); color:var(--sell); }
+    .tbl thead th.lbl-info { background:#f2f4f7; color:#475467; }
+    .tbl thead th.sortable { cursor:pointer; user-select:none; }
+    .tbl thead th.sortable:hover { filter:brightness(.95); }
+    .tbl thead th.sorted { box-shadow: inset 0 -3px 0 #0ea5e9; }
+    /* جداکننده گروه‌ها: خط عمودی در مرز سمت راستِ اولین ستون هر گروه (در چیدمان RTL) */
+    .tbl thead th.sep, .tbl tbody td.sep { border-right:2px solid #94a3b8; }
+    .tbl thead tr.band th.sep { border-right-color: rgba(255,255,255,.55); }
+    .tbl thead tr.labels th.sep { border-right-color: #94a3b8; }
+    .tbl tbody tr.data-row:nth-child(even) { background:#fafbfc; }
+    .tbl tbody tr.data-row:hover { background:#eff6ff; }
+    .tbl tbody td { padding:6px 8px; border-bottom:1px solid #eef2f6; vertical-align:middle; white-space:nowrap; }
+    .tbl tbody td.num { text-align:center; font-variant-numeric:tabular-nums; direction:ltr; unicode-bidi:embed; }
+    .tbl tbody td.buy { color:var(--buy); font-weight:600; }
+    .tbl tbody td.sell { color:var(--sell); font-weight:600; }
+    .tbl tbody td.price { font-weight:700; }
+    .tbl tbody td.c-sym { text-align:right; min-width:220px; padding:7px 10px; }
+    .tbl tbody td.c-muted { color:#667085; font-size:12px; font-variant-numeric:tabular-nums; }
+    .tbl tr.grp-row td { position:sticky; top:64px; z-index:2; background:#e8eef4; color:var(--head);
+                         font-weight:700; font-size:12px; padding:6px 12px; border-bottom:1px solid #cbd5e1; }
+    .tbl .grp-dot { display:inline-block; width:7px; height:7px; border-radius:50%; margin-left:6px; background:#0a7a62; }
+    .sym-cell { display:flex; flex-direction:column; gap:4px; align-items:flex-start; }
+    .sym-main { display:flex; align-items:center; gap:8px; flex-wrap:wrap; }
+    .sym-tags { display:inline-flex; align-items:center; gap:4px; flex-wrap:wrap; }
+    .tbl a.sym-name, .tbl span.sym-name { font-size:14px; font-weight:800; color:var(--ink2); text-decoration:none; line-height:1.2; }
+    .tbl a.sym-name:hover { color:var(--accent); text-decoration:underline; }
+    .sym-meta { display:inline-flex; align-items:center; gap:6px; font-size:10px; color:#667085; }
+    .sym-meta .lbl { color:#98a2b3; font-size:10px; }
+    .sym-meta .isin { direction:ltr; unicode-bidi:embed; font-variant-numeric:tabular-nums; color:#475467;
+                      background:#f8fafc; border:1px solid #eaecf0; border-radius:4px; padding:0 5px; letter-spacing:.02em; }
+
+    .st { display:inline-block; padding:2px 8px; border-radius:6px; font-size:11px; font-weight:700; white-space:nowrap; }
+    .st.both { background:var(--both-bg); color:var(--both); border:1px solid var(--both-brd); }
+    .st.bid { background:var(--buy-bg); color:var(--buy); border:1px solid var(--buy-brd); }
+    .st.ask { background:var(--sell-bg); color:var(--sell); border:1px solid var(--sell-brd); }
+    .st.none { background:#f2f4f7; color:#667085; border:1px solid #e4e7ec; }
+    .legend { display:flex; gap:14px; flex-wrap:wrap; align-items:center; font-size:11px; color:#475467; margin:0 0 10px; }
+    .lg { display:inline-block; width:9px; height:9px; border-radius:2px; margin-left:5px; vertical-align:middle; }
+    .lg.buy { background:var(--buy); } .lg.sell { background:var(--sell); } .lg.both { background:var(--both); }
+
+    /* افکت هشدار ظاهر شدن تابلو عددی (نور سبز پالسی) */
+    @keyframes orderGlow {
+      0%   { background-color:#bbf7d0; box-shadow:inset 0 0 0 2px #10b981, 0 0 18px rgba(16,185,129,.45); }
+      35%  { background-color:#dcfce7; box-shadow:inset 0 0 0 1px #34d399, 0 0 10px rgba(16,185,129,.22); }
+      100% { background-color:transparent; box-shadow:none; }
+    }
+    .tbl tr.flash-new td { animation:orderGlow 1.5s ease-out 3; }
+    .card.flash-new { animation:orderGlow 1.5s ease-out 3; border-color:#10b981; }
+    @keyframes haloPulse { 0%,100% { opacity:0; } 50% { opacity:1; } }
+    .alert-halo { position:fixed; inset:0; pointer-events:none; z-index:60;
+                  box-shadow:inset 0 0 0 3px rgba(16,185,129,.75), inset 0 0 70px rgba(16,185,129,.3);
+                  animation:haloPulse 1.1s ease-in-out 3; }
+    @keyframes bannerIn { from { opacity:0; transform:translate(-50%,-12px); } to { opacity:1; transform:translate(-50%,0); } }
+    @keyframes dotPulse { 50% { box-shadow:0 0 0 8px rgba(167,243,208,0); } }
+    .flash-banner { position:fixed; top:16px; left:50%; transform:translateX(-50%); z-index:70;
+                    max-width:min(760px,92vw); padding:10px 18px; border-radius:12px;
+                    background:linear-gradient(135deg,#065f46,#0a7a62); color:#ecfdf5;
+                    border:1px solid #34d399; box-shadow:0 10px 30px rgba(16,185,129,.35), 0 0 0 4px rgba(16,185,129,.15);
+                    font-size:13px; font-weight:700; display:none; align-items:center; gap:10px; text-align:right; }
+    .flash-banner.show { display:flex; animation:bannerIn .35s ease-out; }
+    .flash-dot { width:9px; height:9px; border-radius:50%; background:#a7f3d0; box-shadow:0 0 0 4px rgba(167,243,208,.3);
+                 animation:dotPulse 1s ease-in-out infinite; flex:0 0 auto; }
+    .flash-names { font-weight:500; color:#d1fadf; font-size:12px; }
+
+    /* چیدمان حرفه‌ای بخش تنظیمات (منبع پایش / اتصال و نمایش) */
+    .control-deck { padding:0; overflow:hidden; }
+    .deck-head { display:flex; justify-content:space-between; gap:14px; align-items:center; flex-wrap:wrap;
+                 padding:14px 18px; background:linear-gradient(180deg,#f8fafc,#f1f5f9); border-bottom:1px solid var(--line2); }
+    .deck-title { font-size:16px; font-weight:700; color:var(--head); }
+    .deck-sub { font-size:12px; color:var(--muted); margin-top:3px; }
+    .deck-actions { display:flex; gap:8px; flex-wrap:wrap; align-items:center; }
+    .deck-actions button { padding:8px 14px; font-size:13px; }
+    button.ghost { background:#fff; color:#344054; border:1px solid #d0d5dd; }
+    button.ghost:hover { background:#f9fafb; color:var(--head); }
+    .deck-grid { display:grid; grid-template-columns:1.25fr 1fr; }
+    .deck-col { padding:16px 18px; min-width:0; }
+    .deck-col + .deck-col { border-right:1px solid var(--line2); }
+    @media (max-width:1080px) {
+      .deck-grid { grid-template-columns:1fr; }
+      .deck-col + .deck-col { border-right:0; border-top:1px solid var(--line2); }
+    }
+    .sec-head { display:flex; align-items:center; gap:8px; font-size:13px; font-weight:700; color:var(--head); margin-bottom:12px; }
+    .sec-no { display:inline-flex; align-items:center; justify-content:center; width:20px; height:20px; border-radius:6px;
+              background:#0a7a62; color:#fff; font-size:11px; }
+    .field-grid { display:grid; gap:10px; }
+    .field-grid.two { grid-template-columns:1fr 1fr; }
+    .field label { margin-bottom:5px; font-size:12px; font-weight:600; color:#344054; }
+    .hint { font-weight:400; color:#98a2b3; font-size:11px; margin-right:6px; }
+    input.ctl, select.ctl { width:100%; padding:8px 10px; border:1px solid #d0d5dd; border-radius:8px; font:inherit; font-size:13px;
+           background:#fff; color:var(--ink2); box-shadow:0 1px 2px rgba(16,24,40,.04); }
+    input.ctl:focus, select.ctl:focus { outline:none; border-color:#0a7a62; box-shadow:0 0 0 3px rgba(10,122,98,.12); }
+    .input-with-btn { display:flex; gap:6px; align-items:stretch; }
+    .mini-btn { padding:0 12px; border-radius:8px; background:#f2f4f7; color:#344054; border:1px solid #d0d5dd; font-size:12px; white-space:nowrap; }
+    .mini-btn:hover { background:#e4e7ec; }
+    .check-card { display:flex; align-items:center; gap:8px; min-height:36px; padding:6px 10px; border:1px solid #d0d5dd;
+                  border-radius:8px; background:#fff; font-size:12px; color:#344054; cursor:pointer; margin:0; }
+    .check-card input { margin:0; width:auto; accent-color:#0a7a62; }
+    .toggle-grid { display:grid; grid-template-columns:1fr 1fr; gap:8px; }
+    .deck-note { margin-top:12px; padding:8px 10px; border-radius:8px; background:#f8fafc; border:1px solid #e4e7ec;
+                 font-size:11px; color:#667085; line-height:1.8; }
+
+    .cards { display: grid; grid-template-columns: repeat(auto-fill, minmax(330px, 1fr)); gap: 10px; align-items: start; }
+    .card { border: 1px solid var(--line2); border-radius: 10px; background: #fff; overflow: hidden; box-shadow:0 1px 2px rgba(16,24,40,.04); }
+    .card.has-tablo { border-color: var(--buy-brd); }
+    .card-head { display:flex; justify-content:space-between; gap:8px; align-items:flex-start; padding: 8px 10px; background:#f8fafc; border-bottom:1px solid var(--line2); flex-wrap:wrap; }
+    .card-meta { font-size:11px; color:var(--muted); margin-top:2px; line-height:1.7; }
+    .card-body { padding: 6px 8px; }
+
+    .symbol-col { min-width: 90px; }
+    .symbol-label { font-size: 11px; color: var(--muted); margin-bottom: 2px; }
+    .symbol { font-weight: 700; font-size: 18px; color: var(--ink2); text-decoration: none; }
+    a.symbol:hover { text-decoration: underline; }
+
+    .book { margin-top: 0; border: 1px solid var(--line2); border-radius: 6px; overflow: hidden; background: #fff; }
+    .book table { font-size: 13px; margin: 0; width:100%; border-collapse: collapse; table-layout: fixed; direction: ltr; }
+    .book th, .book td { padding: 5px 4px; border-bottom: 1px solid #eef2f6; text-align:center; white-space:nowrap; }
+    .book th { font-weight:700; font-size:12px; }
+    .book th.buy, .book .buy { color: var(--buy); }
+    .book th.sell, .book .sell { color: var(--sell); }
+    .book th.buy { background: var(--buy-bg); }
+    .book th.sell { background: var(--sell-bg); }
+    .book tr:last-child td { border-bottom:0; }
+  </style>
+
+<style>
+@media screen {
+:root{--surface:#f1f7f3;--card:#fff;--alt:#e8f3ed;--line:#c7ddd1;--ink:#123b36;--muted:#42665b;--head:#c9dfd2}
+:root[data-theme=dark]{--surface:#0c2724;--card:#123b36;--alt:#17443e;--line:#3e786b;--ink:#e4eeea;--muted:#b8d2c5;--head:#245e52;color-scheme:dark}
+body{background:var(--surface)!important;color:var(--ink)!important}
+.panel,.card,.deck-col,.tbl-wrap{background:var(--card)!important;border-color:var(--line)!important;color:var(--ink)!important;box-shadow:0 12px 32px #123b3610}
+h1,.deck-title,.sec-head,label,.topbar>div,.sym-name,.symbol{color:var(--ink)!important}
+.page-head h1{color:#fff!important}.page-head .sub{color:#dcefe5!important}
+.sub,.deck-sub,.hint,.muted,.deck-note,.count,.small,.sym-meta{color:var(--muted)!important}
+input,textarea,select,.ctl,.check-card,.chip{background:var(--card)!important;border-color:var(--line)!important;color:var(--ink)!important}
+button{background:#256056!important;color:white!important;border-color:#256056!important}button.secondary,button.ghost,button.mini-btn,button.chip-btn{background:var(--alt)!important;color:var(--ink)!important;border-color:var(--line)!important}
+.tbl th,.book th,.band th,.labels th{background:var(--head)!important;color:var(--ink)!important;border-color:var(--line)!important}
+.tbl td,.book td,.card-head,.grp-row td{border-color:var(--line)!important;color:var(--ink)}
+.tbl tr:nth-child(even) td,.grp-row td,.badge,.pill{background:var(--alt)!important;color:var(--ink)!important}
+.tbl .buy,.book .buy{color:#26755b!important}.tbl .sell,.book .sell{color:#a74c48!important}
+:root[data-theme=dark] .tbl .buy,:root[data-theme=dark] .book .buy{color:#96ddba!important}:root[data-theme=dark] .tbl .sell,:root[data-theme=dark] .book .sell{color:#ffb7ae!important}
+}
+</style>
+</head>
+<body>
+  <div class="wrap">
+    <header class="page-head">
+      <div>
+        <h1>پایش تابلو TSETMC</h1>
+        <div class="sub">همه اوراق بدهی با سفارش نشسته را بدون وارد کردن ISIN نمایش می‌دهد؛ فقط <b>ردیف اول</b> تابلو و هر <b id="intervalLabel">30</b> ثانیه.</div>
+      </div>
+      <div class="live-tag"><span class="live-dot"></span>بازار بدهی · چهار تابلو</div>
+    </header>
+
+    <div class="panel control-deck">
+      <div class="deck-head">
+        <div>
+          <div class="deck-title">کنترل پایش</div>
+          <div class="deck-sub">تنظیم منبع داده، دسته‌بندی و اتصال به سایت</div>
+        </div>
+        <div class="deck-actions">
+          <button id="btnStart">شروع پایش</button>
+          <button id="btnOnce" class="secondary">بررسی یک‌باره</button>
+          <button id="btnStop" class="secondary">توقف</button>
+          <button id="btnClear" class="secondary ghost">پاک کردن</button>
+          <span id="runState" class="pill wait">متوقف</span>
+        </div>
+      </div>
+
+      <div class="deck-grid">
+        <section class="deck-col">
+          <div class="sec-head"><span class="sec-no">۱</span> منبع پایش</div>
+          <div class="field-grid two">
+            <div class="field">
+              <label for="sourceMode">منبع داده</label>
+              <select id="sourceMode" class="ctl">
+                <option value="market" selected>کل بازار بدهی (بدون ISIN)</option>
+                <option value="manual">لیست ISIN دستی</option>
+              </select>
+            </div>
+            <div class="field">
+              <label>گستره اوراق</label>
+              <label class="check-card"><input id="onlyDebt" type="checkbox" checked /> فقط اوراق بدهی / درآمد ثابت</label>
+            </div>
+          </div>
+
+          <div id="manualBox" style="display:none; margin-top:10px;">
+            <div class="field">
+              <label for="isins">لیست ISIN <span class="hint">هر خط یک مورد؛ در صورت نیاز <code>ISIN,نام نماد</code></span></label>
+              <textarea id="isins" placeholder="IRB4O2070851,اراد300&#10;IRB4O2070852,اراد3002"></textarea>
+            </div>
+          </div>
+
+          <div id="marketBox">
+            <div class="field" style="margin-top:10px;">
+              <label>دسته‌بندی اوراق <span class="hint">هر چهار تابلو پوشش داده می‌شود</span></label>
+              <div class="cats" id="cats">
+                <label class="chip"><input type="checkbox" value="همه" id="catAll" checked /> همه</label>
+                <label class="chip"><input type="checkbox" value="اراد" /> اراد</label>
+                <label class="chip"><input type="checkbox" value="اخزا" /> اخزا</label>
+                <label class="chip"><input type="checkbox" value="صکوک" /> صکوک</label>
+                <label class="chip"><input type="checkbox" value="صندوق" /> صندوق درآمد ثابت</label>
+                <label class="chip"><input type="checkbox" value="سایر" /> سایر بدهی</label>
+                <button id="btnErads" class="chip-btn" type="button">فقط اراد + اخزا</button>
+              </div>
+            </div>
+            <div class="field" style="margin-top:10px;">
+              <label for="customFilter">فیلتر دلخواه <span class="hint">بخشی از نماد / ISIN / نام، با کاما جدا شود</span></label>
+              <input id="customFilter" class="ctl" type="text" dir="auto" placeholder="مثلاً: اراد300, اخزا50   یا   IRB4O207085" />
+            </div>
+          </div>
+
+          <div class="statusbar">
+            <span>آخرین بررسی: <b id="lastCheck" class="num">-</b></span>
+            <span>بررسی بعدی: <b id="nextCheck" class="num">-</b></span>
+            <span>تعداد: <b id="count">0</b></span>
+          </div>
+        </section>
+
+        <section class="deck-col">
+          <div class="sec-head"><span class="sec-no">۲</span> اتصال و نمایش</div>
+          <div class="field">
+            <label for="siteBase">آدرس سایت TSETMC <span class="hint">منبع رسمی اطلاعات</span></label>
+            <div class="input-with-btn">
+              <input id="siteBase" class="ctl ltr" type="text" dir="ltr" value="https://www.tsetmc.com" readonly />
+              <button id="btnSiteReset" class="mini-btn" type="button">پیش‌فرض</button>
+            </div>
+          </div>
+          <div class="field-grid two" style="margin-top:10px;">
+            <div class="field">
+              <label for="interval">بازه بررسی (ثانیه)</label>
+              <input id="interval" class="ctl" type="number" min="5" step="5" value="30" />
+            </div>
+            <div class="field">
+              <label for="viewMode">نمای نمایش</label>
+              <select id="viewMode" class="ctl">
+                <option value="compact">فشرده (همزمان زیاد)</option>
+                <option value="table" selected>جدولی (خیلی فشرده)</option>
+                <option value="cards">کارتی</option>
+              </select>
+            </div>
+          </div>
+          <div class="toggle-grid" style="margin-top:10px;">
+            <label class="check-card"><input id="notifyOn" type="checkbox" checked /> هشدار تابلو عددی <span class="hint">نور + صدا</span></label>
+            <label class="check-card"><input id="onlyNumeric" type="checkbox" checked /> فقط نمادهای دارای تابلو عددی</label>
+          </div>
+          <div class="deck-note">
+            داده‌ها از طریق سرور سایت دریافت می‌شوند؛ تنظیمات در مرورگر ذخیره می‌شود.
+          </div>
+        </section>
+      </div>
+    </div>
+
+    <div id="flashBanner" class="flash-banner" role="status" aria-live="polite">
+      <span class="flash-dot"></span>
+      <span id="flashText"></span>
+    </div>
+
+    <div class="panel">
+      <div class="topbar">
+        <div style="font-weight:700; color:#1a3f38;">نتیجه پایش</div>
+        <div class="count"><span id="numericCount">0</span> نماد دارای تابلو عددی (از <span id="count2">0</span> مورد بررسی‌شده) <span id="coverageNote" class="small muted"></span></div>
+      </div>
+      <div class="legend">
+        <span><i class="lg buy"></i>تقاضا / خرید</span>
+        <span><i class="lg sell"></i>عرضه / فروش</span>
+        <span><i class="lg both"></i>دوطرفه</span>
+        <span class="muted">روی عنوان ستون‌ها کلیک کنید تا بر اساس آن ستون مرتب شود</span>
+      </div>
+      <div id="results">
+        <div class="muted" style="padding:10px 0;">هنوز بررسی انجام نشده است.</div>
+      </div>
+    </div>
+  </div>
+
+<script>
+(() => {
+  const $ = (id) => document.getElementById(id);
+  const els = {
+    isins: $('isins'), siteBase: $('siteBase'), interval: $('interval'),
+    btnStart: $('btnStart'), btnOnce: $('btnOnce'), btnStop: $('btnStop'), btnClear: $('btnClear'),
+    runState: $('runState'), lastCheck: $('lastCheck'), nextCheck: $('nextCheck'), count: $('count'),
+    results: $('results'), numericCount: $('numericCount'),
+    notifyOn: $('notifyOn'), intervalLabel: $('intervalLabel'),
+    viewMode: $('viewMode'), onlyNumeric: $('onlyNumeric'),
+    sourceMode: $('sourceMode'), onlyDebt: $('onlyDebt'),
+    manualBox: $('manualBox'), marketBox: $('marketBox'),
+    cats: $('cats'), catAll: $('catAll'), btnErads: $('btnErads'), customFilter: $('customFilter'),
+    btnSiteReset: $('btnSiteReset'), flashBanner: $('flashBanner'), flashText: $('flashText')
+  };
+
+  const STORAGE_KEY = 'tsetmc_tablo_watch_v5';
+  let timer = null;
+  let nextAt = null;
+  let countdownTimer = null;
+  let lastNumericMap = {};
+  let lastResults = [];
+  let baselineDone = false;
+  let tableSort = { key: '', dir: 1 };
+  let flashKeys = new Set();
+  let flashResetTimer = null;
+  let flashBannerTimer = null;
+  const originalTitle = document.title;
+  const keyOf = (r) => String(r.insCode || r.isin || r.queryIsin || r.query || '');
+
+  function loadSettings() {
+    try {
+      const s = JSON.parse(localStorage.getItem(STORAGE_KEY) || '{}');
+      if (s.isins) els.isins.value = s.isins;
+      els.siteBase.value = 'https://www.tsetmc.com';
+      if (s.interval) els.interval.value = s.interval;
+      if (typeof s.notifyOn === 'boolean') els.notifyOn.checked = s.notifyOn;
+      if (s.viewMode) els.viewMode.value = s.viewMode;
+      if (typeof s.onlyNumeric === 'boolean') els.onlyNumeric.checked = s.onlyNumeric;
+      if (s.sourceMode) els.sourceMode.value = s.sourceMode;
+      if (typeof s.onlyDebt === 'boolean') els.onlyDebt.checked = s.onlyDebt;
+      if (typeof s.customFilter === 'string') els.customFilter.value = s.customFilter;
+      if (Array.isArray(s.categories) && s.categories.length) setCategories(s.categories);
+    } catch (_) {}
+    syncModeUI();
+  }
+  function saveSettings() {
+    const s = {
+      isins: els.isins.value, siteBase: els.siteBase.value,
+      interval: els.interval.value, notifyOn: els.notifyOn.checked,
+      viewMode: els.viewMode.value, onlyNumeric: els.onlyNumeric.checked,
+      sourceMode: els.sourceMode.value, onlyDebt: els.onlyDebt.checked,
+      categories: selectedCategories(), customFilter: els.customFilter.value
+    };
+    localStorage.setItem(STORAGE_KEY, JSON.stringify(s));
+  }
+  function selectedCategories() {
+    return Array.from(els.cats.querySelectorAll('input[type="checkbox"]:checked')).map(x => x.value);
+  }
+  function setCategories(keys) {
+    const hasAll = keys.includes('همه');
+    els.cats.querySelectorAll('input[type="checkbox"]').forEach(cb => {
+      cb.checked = hasAll ? cb.value === 'همه' : keys.includes(cb.value);
+    });
+    if (!selectedCategories().length) els.catAll.checked = true;
+  }
+  function syncModeUI() {
+    const manual = els.sourceMode.value === 'manual';
+    if (els.manualBox) els.manualBox.style.display = manual ? '' : 'none';
+    if (els.marketBox) els.marketBox.style.display = manual ? 'none' : '';
+  }
+
+  function parseInputs(text) {
+    const lines = text.split(/[\n\r]+/).map(x => x.trim()).filter(Boolean);
+    const out = [];
+    const seen = new Set();
+    for (const line of lines) {
+      // فرمت: ISIN   یا   ISIN,نام‌نماد   یا   ISIN<TAB>نام‌نماد
+      let isin = '';
+      let symbolHint = '';
+      if (line.includes('\t') || line.includes(',') || line.includes(';') || line.includes('؛')) {
+        const parts = line.split(/[\t,;\u060C]+/).map(x => x.trim()).filter(Boolean);
+        isin = parts[0] || '';
+        symbolHint = parts.slice(1).join(' ').trim();
+      } else {
+        const parts = line.split(/\s+/).map(x => x.trim()).filter(Boolean);
+        isin = parts[0] || '';
+        symbolHint = parts.slice(1).join(' ').trim();
+      }
+      if (!isin) continue;
+      const key = isin + '|' + symbolHint;
+      if (seen.has(key)) continue;
+      seen.add(key);
+      out.push({ isin, symbolHint });
+    }
+    return out;
+  }
+
+  function fmtNum(v) {
+    if (v === null || v === undefined || v === '') return '-';
+    const n = Number(v);
+    if (!Number.isFinite(n)) return String(v);
+    if (n === 0) return '-';
+    return n.toLocaleString('en-US');
+  }
+
+  function esc(s) {
+    return String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+  }
+
+  function setRunning(running) {
+    els.runState.textContent = running ? 'در حال پایش' : 'متوقف';
+    els.runState.className = 'pill ' + (running ? 'good' : 'wait');
+  }
+
+  function beep() {
+    try {
+      const ctx = new (window.AudioContext || window.webkitAudioContext)();
+      const o = ctx.createOscillator();
+      const g = ctx.createGain();
+      o.connect(g); g.connect(ctx.destination);
+      o.type = 'sine'; o.frequency.value = 880;
+      g.gain.value = 0.05;
+      o.start();
+      setTimeout(() => { o.stop(); ctx.close(); }, 250);
+    } catch (_) {}
+  }
+
+  function notifyNewNumeric(newOnes) {
+    if (!els.notifyOn.checked || !newOnes.length) return;
+    flashKeys = new Set(newOnes.map(keyOf));
+    const names = newOnes.map(x => x.symbol || x.isin || x.queryIsin || x.insCode).join('، ');
+    const count = newOnes.length;
+
+    // نور زمینه کل صفحه (هاله سبز)
+    document.querySelectorAll('.alert-halo').forEach(x => x.remove());
+    const halo = document.createElement('div');
+    halo.className = 'alert-halo';
+    document.body.appendChild(halo);
+    setTimeout(() => halo.remove(), 3600);
+
+    // بنر هشدار بالای صفحه
+    const banner = $('flashBanner');
+    const text = $('flashText');
+    if (banner && text) {
+      text.innerHTML = `تابلو عددی جدید ظاهر شد (${count}) <span class="flash-names">${esc(names)}</span>`;
+      banner.classList.add('show');
+      clearTimeout(flashBannerTimer);
+      flashBannerTimer = setTimeout(() => banner.classList.remove('show'), 8000);
+    }
+    document.title = `(${count}) تابلو عددی! - ${originalTitle}`;
+    beep();
+    if ('Notification' in window) {
+      if (Notification.permission === 'granted') {
+        new Notification('تابلو عددی ظاهر شد', { body: names });
+      } else if (Notification.permission !== 'denied') {
+        Notification.requestPermission().catch(() => {});
+      }
+    }
+    clearTimeout(flashResetTimer);
+    flashResetTimer = setTimeout(() => {
+      flashKeys = new Set();
+      render(lastResults);
+    }, 4600);
+  }
+
+  function hasTradeRow(r) {
+    const rows = Array.isArray(r.bestLimits) ? r.bestLimits : [];
+    return rows.some(x => Number(x.pBuy) > 0 || Number(x.pSell) > 0 || Number(x.qBuy) > 0 || Number(x.qSell) > 0);
+  }
+
+  function render(results) {
+    lastResults = results;
+    const shown = results.filter(hasTradeRow);
+    els.count.textContent = String(results.length);
+    const c2 = document.getElementById('count2'); if (c2) c2.textContent = String(results.length);
+    els.numericCount.textContent = String(shown.length);
+    if (!flashKeys.size) document.title = shown.length ? `(${shown.length}) تابلو - ${originalTitle}` : originalTitle;
+
+    if (!results.length) {
+      els.results.innerHTML = '<div class="muted" style="padding:10px 0;">هنوز بررسی انجام نشده است.</div>';
+      return;
+    }
+
+    const site = els.siteBase.value.replace(/\/$/, '');
+    const mode = (els.viewMode && els.viewMode.value) || 'compact';
+    const onlyNumeric = !els.onlyNumeric || els.onlyNumeric.checked;
+    const visible = onlyNumeric ? shown : results;
+
+    const rowOf = (r) => {
+      const b = (Array.isArray(r.bestLimits) && r.bestLimits.length) ? r.bestLimits[0] : {};
+      const clean = (v) => (v === 0 || v === '0' || v == null) ? '' : v;
+      return { cBuy: clean(b.countBuy), qBuy: clean(b.qBuy), pBuy: clean(b.pBuy), pSell: clean(b.pSell), qSell: clean(b.qSell), cSell: clean(b.countSell) };
+    };
+    const badgesOf = (r) => {
+      const cat = r.category ? `<span class="badge">${esc(r.category)}</span>` : '';
+      const tno = r.tabloNo && Number(r.tabloNo) > 1 ? `<span class="badge tablo">تابلو ${Number(r.tabloNo)}</span>` : '';
+      const fresh = flashKeys.has(keyOf(r)) ? '<span class="badge new">جدید</span>' : '';
+      return cat + tno + fresh;
+    };
+    const symLink = (r) => {
+      const symbol = r.symbol || r.insCode || r.isin || '(بدون نام)';
+      const link = r.insCode ? `${site}/instInfo/${encodeURIComponent(r.insCode)}` : '';
+      const label = link
+        ? `<a class="symbol" href="${esc(link)}" target="_blank" rel="noopener">${esc(symbol)}</a>`
+        : `<span class="symbol">${esc(symbol)}</span>`;
+      const isin = esc(r.isin || r.queryIsin || '-');
+      return `<div class="sym-main">${label}<span class="sym-tags">${badgesOf(r)}</span></div><div class="sym-meta"><span class="lbl">ISIN</span><span class="isin">${isin}</span></div>`;
+    };
+
+    let html = '';
+    if (onlyNumeric && !shown.length) {
+      html += '<div class="muted" style="padding:10px 0;">در حال حاضر برای موارد واردشده ردیف معامله/تابلو عددی پیدا نشد.</div>';
+    } else if (!visible.length) {
+      html += '<div class="muted" style="padding:10px 0;">موردی برای نمایش نیست.</div>';
+    } else if (mode === 'table') {
+      const catOrder = ['اراد', 'اخزا', 'صکوک', 'صندوق', 'سایر'];
+      const byCat = new Map();
+      for (const r of visible) {
+        const key = r.category || 'سایر';
+        if (!byCat.has(key)) byCat.set(key, []);
+        byCat.get(key).push(r);
+      }
+      const cats = Array.from(byCat.keys()).sort((a, b) => {
+        const ia = catOrder.indexOf(a), ib = catOrder.indexOf(b);
+        return (ia < 0 ? 99 : ia) - (ib < 0 ? 99 : ib);
+      });
+
+      const natKey = (s) => String(s || '').replace(/\d+/g, m => m.padStart(8, '0'));
+      const sortKey = tableSort.key;
+      const sortDir = tableSort.dir;
+      const sortVal = (r) => {
+        if (sortKey === 'symbol') return natKey(r.symbol);
+        if (sortKey === 'last') return Number((r.state || {}).lastPrice || (r.state || {}).close) || 0;
+        return Number(rowOf(r)[sortKey]) || 0;
+      };
+      const th = (label, cls, key) => {
+        const active = sortKey === key;
+        const arrow = active ? (sortDir === 1 ? ' ▲' : ' ▼') : '';
+        return `<th class="${cls}${key ? ' sortable' : ''}${active ? ' sorted' : ''}"${key ? ` data-sort="${key}"` : ''}>${label}${arrow}</th>`;
+      };
+
+      let body = '';
+      for (const cat of cats) {
+        const arr = byCat.get(cat).slice();
+        if (sortKey) arr.sort((a, b) => {
+          const va = sortVal(a), vb = sortVal(b);
+          const cmp = typeof va === 'string' ? va.localeCompare(vb, 'fa') : va - vb;
+          return cmp * sortDir;
+        });
+        body += `<tr class="grp-row"><td colspan="10"><span class="grp-dot"></span>${esc(cat)} <span style="font-weight:500;color:#475467;">· ${arr.length} نماد</span></td></tr>`;
+        body += arr.map((r) => {
+          const b = rowOf(r);
+          const st = r.state || {};
+          const has = hasTradeRow(r);
+          const buy = Number(b.pBuy) > 0 || Number(b.qBuy) > 0;
+          const sell = Number(b.pSell) > 0 || Number(b.qSell) > 0;
+          const stateBadge = (buy && sell) ? '<span class="st both">دوطرفه</span>'
+            : buy ? '<span class="st bid">خرید</span>'
+            : sell ? '<span class="st ask">فروش</span>'
+            : '<span class="st none">-</span>';
+          const timeStr = st.time ? String(st.time).replace(/(\d{2})(\d{2})(\d{2})/, '$1:$2:$3') : (r.checkedAt || '-');
+          const lastClose = (st.lastPrice || st.close) ? fmtNum(st.lastPrice || st.close) : '-';
+          const link = r.insCode ? `${site}/instInfo/${encodeURIComponent(r.insCode)}` : '';
+          const symbol = r.symbol || r.insCode || r.isin || '(بدون نام)';
+          const nameHtml = link
+            ? `<a class="sym-name" href="${esc(link)}" target="_blank" rel="noopener">${esc(symbol)}</a>`
+            : `<span class="sym-name">${esc(symbol)}</span>`;
+          const isinVal = r.isin || r.queryIsin || '-';
+          const symHtml = `<div class="sym-cell">
+            <div class="sym-main">${nameHtml}<span class="sym-tags">${badgesOf(r)}</span></div>
+            <div class="sym-meta"><span class="lbl">ISIN</span><span class="isin">${esc(isinVal)}</span></div>
+          </div>`;
+          return `<tr class="data-row${flashKeys.has(keyOf(r)) ? ' flash-new' : ''}" style="${has ? '' : 'opacity:.7;'}">
+            <td class="c-sym">${symHtml}</td>
+            <td class="num buy sep">${fmtNum(b.cBuy)}</td>
+            <td class="num buy">${fmtNum(b.qBuy)}</td>
+            <td class="num buy price">${fmtNum(b.pBuy)}</td>
+            <td class="num sell price sep">${fmtNum(b.pSell)}</td>
+            <td class="num sell">${fmtNum(b.qSell)}</td>
+            <td class="num sell">${fmtNum(b.cSell)}</td>
+            <td class="num sep" style="color:#344054;">${lastClose}</td>
+            <td class="num c-muted">${esc(timeStr)}</td>
+            <td style="text-align:center;">${stateBadge}</td>
+          </tr>`;
+        }).join('');
+      }
+
+      html += `<div class="tbl-wrap">
+        <table class="tbl">
+          <colgroup>
+            <col style="width:240px" />
+            <col style="width:88px" /><col style="width:92px" /><col style="width:105px" />
+            <col style="width:105px" /><col style="width:92px" /><col style="width:88px" />
+            <col style="width:100px" /><col style="width:85px" /><col style="width:90px" />
+          </colgroup>
+          <thead>
+            <tr class="band">
+              <th rowspan="2" style="text-align:right;padding-right:12px;vertical-align:bottom;border-bottom:2px solid #cbd5e1;">نماد</th>
+              <th colspan="3" class="band-buy sep">تقاضا (خرید)</th>
+              <th colspan="3" class="band-sell sep">عرضه (فروش)</th>
+              <th colspan="3" class="sep" style="background:#334155;color:#e2e8f0;">معامله و وضعیت</th>
+            </tr>
+            <tr class="labels">
+              ${th('تعداد', 'lbl-buy sep', 'cBuy')}
+              ${th('حجم', 'lbl-buy', 'qBuy')}
+              ${th('قیمت خرید', 'lbl-buy', 'pBuy')}
+              ${th('قیمت فروش', 'lbl-sell sep', 'pSell')}
+              ${th('حجم', 'lbl-sell', 'qSell')}
+              ${th('تعداد', 'lbl-sell', 'cSell')}
+              ${th('آخرین', 'lbl-info sep', 'last')}
+              <th class="lbl-info">زمان</th>
+              <th class="lbl-info">وضعیت</th>
+            </tr>
+          </thead>
+          <tbody>${body}</tbody>
+        </table>
+      </div>`;
+    } else {
+      const cards = visible.map((r) => {
+        const st = r.state || {};
+        const has = !!r.tabloNumeric;
+        const b = rowOf(r);
+        const c0 = rowOf(r);
+        const bg = Number(c0.pBuy) > 0 || Number(c0.qBuy) > 0;
+        const sg = Number(c0.pSell) > 0 || Number(c0.qSell) > 0;
+        const statusPill = (bg && sg) ? '<span class="st both">دوطرفه</span>'
+          : bg ? '<span class="st bid">خرید</span>'
+          : sg ? '<span class="st ask">فروش</span>'
+          : (r.error ? '<span class="st none">خطا</span>' : '<span class="st none">بدون سفارش</span>');
+        const symbolCell = symLink(r);
+
+        const book = `
+        <div class="book">
+          <table>
+            <thead>
+              <tr>
+                <th class="buy">تعداد</th>
+                <th class="buy">حجم</th>
+                <th class="buy">خرید</th>
+                <th class="sell">فروش</th>
+                <th class="sell">حجم</th>
+                <th class="sell">تعداد</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr>
+                <td class="num buy">${fmtNum(b.cBuy)}</td>
+                <td class="num buy">${fmtNum(b.qBuy)}</td>
+                <td class="num buy" style="font-weight:700;">${fmtNum(b.pBuy)}</td>
+                <td class="num sell" style="font-weight:700;">${fmtNum(b.pSell)}</td>
+                <td class="num sell">${fmtNum(b.qSell)}</td>
+                <td class="num sell">${fmtNum(b.cSell)}</td>
+              </tr>
+            </tbody>
+          </table>
+        </div>`;
+
+        const timeStr = st.time ? String(st.time).replace(/(\d{2})(\d{2})(\d{2})/, '$1:$2:$3') : (r.checkedAt || '-');
+        const lastClose = (st.lastPrice || st.close) ? `${fmtNum(st.lastPrice || st.close)}` : '-';
+        return `
+        <div class="card ${has ? 'has-tablo' : ''}${flashKeys.has(keyOf(r)) ? ' flash-new' : ''}">
+          <div class="card-head">
+            <div style="display:flex; gap:10px; align-items:flex-start; flex-wrap:wrap;">
+              <div class="symbol-col">
+                <div class="symbol-label">نماد</div>
+                ${symbolCell}
+              </div>
+              <div class="card-meta">
+                <span class="ltr">ISIN: ${esc(r.isin || r.queryIsin || '-')}</span>
+                &nbsp;|&nbsp; آخرین: <span class="num">${lastClose}</span>
+                &nbsp;|&nbsp; <span class="num ltr">${esc(timeStr)}</span>
+              </div>
+            </div>
+            <div>${statusPill}</div>
+          </div>
+          <div class="card-body">
+            ${book}
+          </div>
+        </div>`;
+      }).join('');
+      html += `<div class="cards">${cards}</div>`;
+    }
+
+
+
+    els.results.innerHTML = html;
+  }
+
+  let checking = false;
+  async function checkOnce() {
+    if (checking) return;
+    checking = true;
+    saveSettings();
+    syncModeUI();
+    els.intervalLabel.textContent = String(els.interval.value || 30);
+    const isMarket = els.sourceMode.value === 'market';
+    const isins = isMarket ? [] : parseInputs(els.isins.value);
+    if (!isMarket && !isins.length) {
+      render([]);
+      els.lastCheck.textContent = new Date().toLocaleTimeString('fa-IR');
+      return;
+    }
+    els.runState.textContent = 'در حال بررسی...';
+    els.runState.className = 'pill warn';
+    try {
+      const url = isMarket ? '/api/tablo/market' : '/api/tablo/check';
+      const body = isMarket
+        ? {
+            siteBase: els.siteBase.value.replace(/\/$/, ''),
+            onlyDebt: els.onlyDebt.checked,
+            onlyNumeric: false,
+            categories: selectedCategories(),
+            customFilter: els.customFilter.value.trim()
+          }
+        : { items: isins, siteBase: els.siteBase.value.replace(/\/$/, '') };
+      const res = await fetch(url, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(body)
+      });
+      const data = await res.json();
+      if (!res.ok) throw new Error(data.error || ('HTTP ' + res.status));
+      const results = data.results || [];
+      const cov = data.coverage;
+      const covEl = $('coverageNote');
+      if (covEl) covEl.textContent = (isMarket && cov && cov.checked)
+        ? `| ${cov.groups} گروه × ۴ تابلو بررسی شد`
+        : '';
+
+      // detect newly numeric (after baseline)
+      const newOnes = [];
+      for (const r of results) {
+        const key = keyOf(r);
+        const now = !!r.tabloNumeric;
+        const prev = lastNumericMap[key];
+        if (baselineDone && prev === false && now) newOnes.push(r);
+        lastNumericMap[key] = now;
+      }
+      baselineDone = true;
+      if (newOnes.length) notifyNewNumeric(newOnes);
+
+      render(results);
+      els.lastCheck.textContent = new Date().toLocaleTimeString('fa-IR');
+    } catch (e) {
+      els.results.innerHTML = `<div class="error" style="padding:10px 0;">خطا در دریافت اطلاعات تابلو: ${esc(e.message)}<br><span class="small muted">اتصال به منبع اطلاعات را بررسی کنید و دوباره تلاش کنید.</span></div>`;
+      els.lastCheck.textContent = new Date().toLocaleTimeString('fa-IR');
+    } finally {
+      if (timer) setRunning(true); else setRunning(false);
+    }
+  }
+
+  function scheduleNext() {
+    clearInterval(countdownTimer);
+    const sec = Math.max(5, Number(els.interval.value) || 30);
+    nextAt = Date.now() + sec * 1000;
+    countdownTimer = setInterval(() => {
+      const remain = Math.max(0, Math.round((nextAt - Date.now()) / 1000));
+      els.nextCheck.textContent = remain + ' ثانیه';
+      if (remain <= 0) clearInterval(countdownTimer);
+    }, 250);
+  }
+
+  function start() {
+    stop(false);
+    saveSettings();
+    const sec = Math.max(5, Number(els.interval.value) || 30);
+    els.intervalLabel.textContent = String(sec);
+    setRunning(true);
+    checkOnce();
+    scheduleNext();
+    timer = setInterval(() => { checkOnce(); scheduleNext(); }, sec * 1000);
+    if (els.notifyOn.checked && 'Notification' in window && Notification.permission === 'default') {
+      Notification.requestPermission().catch(() => {});
+    }
+  }
+
+  function stop(resetTitle = true) {
+    if (timer) { clearInterval(timer); timer = null; }
+    if (countdownTimer) { clearInterval(countdownTimer); countdownTimer = null; }
+    nextAt = null;
+    els.nextCheck.textContent = '-';
+    setRunning(false);
+    if (resetTitle) document.title = originalTitle;
+  }
+
+  els.btnStart.addEventListener('click', start);
+  els.btnOnce.addEventListener('click', () => { saveSettings(); checkOnce(); });
+  els.btnStop.addEventListener('click', () => stop(true));
+  els.btnClear.addEventListener('click', () => {
+    els.isins.value = ''; els.customFilter.value = '';
+    saveSettings(); flashKeys = new Set();
+    const banner = $('flashBanner'); if (banner) banner.classList.remove('show');
+    render([]); lastNumericMap = {}; baselineDone = false;
+  });
+  els.btnSiteReset.addEventListener('click', () => {
+    els.siteBase.value = 'https://www.tsetmc.com';
+    saveSettings(); render(lastResults);
+  });
+  els.notifyOn.addEventListener('change', saveSettings);
+  els.interval.addEventListener('change', () => { els.intervalLabel.textContent = String(els.interval.value || 30); saveSettings(); if (timer) start(); });
+  els.siteBase.addEventListener('change', () => { saveSettings(); render(lastResults); });
+  els.isins.addEventListener('change', saveSettings);
+  els.viewMode.addEventListener('change', () => { saveSettings(); render(lastResults); });
+  els.onlyNumeric.addEventListener('change', () => { saveSettings(); render(lastResults); });
+  els.sourceMode.addEventListener('change', () => { saveSettings(); syncModeUI(); const covEl = $('coverageNote'); if (covEl) covEl.textContent = ''; render([]); lastNumericMap = {}; baselineDone = false; });
+  els.onlyDebt.addEventListener('change', () => { saveSettings(); checkOnce(); });
+  els.cats.addEventListener('change', (e) => {
+    if (e.target === els.catAll && els.catAll.checked) setCategories(['همه']);
+    else els.catAll.checked = false;
+    if (!selectedCategories().length) els.catAll.checked = true;
+    saveSettings();
+    checkOnce();
+  });
+  els.btnErads.addEventListener('click', () => {
+    setCategories(['اراد', 'اخزا']);
+    saveSettings();
+    checkOnce();
+  });
+  els.customFilter.addEventListener('change', () => { saveSettings(); checkOnce(); });
+  els.results.addEventListener('click', (e) => {
+    const th = e.target.closest ? e.target.closest('th.sortable') : null;
+    if (!th) return;
+    const key = th.getAttribute('data-sort');
+    if (tableSort.key === key) tableSort.dir = -tableSort.dir;
+    else tableSort = { key, dir: key === 'symbol' ? 1 : -1 };
+    render(lastResults);
+  });
+
+  loadSettings();
+  els.intervalLabel.textContent = String(els.interval.value || 30);
+})();
+</script>
+</body>
+</html>
