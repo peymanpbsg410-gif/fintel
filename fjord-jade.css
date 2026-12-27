@@ -93,3 +93,10 @@
 @media (prefers-reduced-motion: reduce) {
   body, .glass, .card, button, input, select, textarea { transition: none !important; }
 }
+
+@media (min-width: 1101px) {
+  body.sidebar-compact .tabs.sidebar { top: 18px; transform: none; padding-top: 64px; }
+  body.sidebar-compact .sidebar-toggle { top: 28px; right: 28px; transform: none; }
+  .tabs.sidebar .tab { min-height: 48px; }
+  .tabs.sidebar .nav-icon { flex-shrink: 0; }
+}

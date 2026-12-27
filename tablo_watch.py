@@ -61,6 +61,7 @@ def build_api_bases(site_base: str) -> list[str]:
 # کش ساده برای تبدیل کد/ISIN به اطلاعات نماد
 isin_cache: dict[tuple[str, str], dict] = {}
 info_cache: dict[tuple[str, str], dict] = {}
+group_codes_cache: dict[tuple[str, str], tuple[float, list[tuple[int, str]]]] = {}
 cache_lock = threading.Lock()
 
 
@@ -266,8 +267,8 @@ def get_market_watch(site_base: str) -> list[dict]:
 def _is_debt_instrument(x: dict) -> bool:
     """تشخیص اوراق بدهی/اوراق با درآمد ثابت (تقریبی ولی کاربردی)."""
     ins_id = str(x.get("insID") or x.get("instrumentID") or "").upper()
-    lva = str(x.get("lva") or "").strip()
-    lvc = str(x.get("lvc") or "")
+    lva = _norm_fa(x.get("lva") or x.get("lVal18AFC") or "")
+    lvc = _norm_fa(x.get("lvc") or x.get("lVal30") or "")
     csv = str(x.get("csv") or "").strip()
     cgr = str(x.get("cGrValCot") or "").strip().upper()
     yval = str(x.get("yVal") or x.get("yval") or "").strip()
@@ -277,7 +278,7 @@ def _is_debt_instrument(x: dict) -> bool:
     # برخی اوراق/صکوک در کدگذاری‌ها متفاوتند
     if lva.startswith(("اراد", "افاد", "اجاد", "اخزا", "اسناد", "صکوک")):
         return True
-    if any(k in lvc for k in ("مرابحه", "اجاره", "سلف", "مشارکت", "اسناد خزانه", "خزانه", "منفعت", "صکوک")):
+    if any(k in lvc for k in ("مرابحه", "اجاره", "سلف", "مشارکت", "اسنادخزانه", "خزانه", "منفعت", "صکوک")):
         return True
     # گروه/نوع اوراق بدهی در TSETMC (69/N4/N2 و ... بسته به بازار)
     if csv in {"69", "68"} and ins_id.startswith(("IRB", "IRT", "IRO7", "IRR7")):
@@ -421,9 +422,9 @@ def filter_market_results(results: list[dict], categories=None, custom_filter: s
     return out
 
 
-def expand_four_tablos(results: list[dict], site_base: str, max_groups: int = 200) -> tuple[list[dict], dict]:
+def expand_four_tablos(results: list[dict], site_base: str) -> tuple[list[dict], dict]:
     """برای هر گروه انتخاب‌شده، هر چهار تابلو (insCode/insCode2/insCode3/insCode4) را پوشش می‌دهد."""
-    info = {"checked": False, "groups": 0, "extra": 0}
+    info = {"checked": False, "groups": 0, "extra": 0, "failed": 0, "failedOrders": 0}
     api_base = build_api_bases(site_base)[0]
     existing = {str(r.get("insCode")) for r in results if r.get("insCode")}
     groups = {}
@@ -431,44 +432,53 @@ def expand_four_tablos(results: list[dict], site_base: str, max_groups: int = 20
         base = r.get("groupSymbol") or group_base_symbol(r)
         if base and base not in groups:
             groups[base] = r
-    if not groups or len(groups) > max_groups:
+    if not groups:
         return results, info
     info["checked"] = True
     info["groups"] = len(groups)
 
     def _fetch_codes(base):
+        cache_key = (site_base, _norm_fa(base))
+        with cache_lock:
+            cached = group_codes_cache.get(cache_key)
+            if cached and time.monotonic() - cached[0] < 600:
+                return cached[1]
         try:
             data = http_get_json(f"{api_base}/api/Instrument/GetInstrumentSearch/{quote(base)}", timeout=20)
         except Exception:
-            return []
+            return None
         items = []
         if isinstance(data, dict):
             items = data.get("instrumentSearch") or data.get("items") or []
         elif isinstance(data, list):
             items = data
+        rep_code = str(groups[base].get("insCode") or "")
         for it in items:
             if not isinstance(it, dict):
                 continue
-            codes = []
-            for key in ("insCode", "insCode2", "insCode3", "insCode4"):
-                code = str(it.get(key) or "").strip()
-                if code and code not in codes:
-                    codes.append(code)
-            return codes[:4]
-        return []
+            codes = [(index, str(it.get(key) or "").strip()) for index, key in enumerate(("insCode", "insCode2", "insCode3", "insCode4"), 1) if it.get(key)]
+            symbol = pick_first(it, "lVal18AFC", "lVal18", "lva", "symbol", default="")
+            if rep_code not in {code for _, code in codes} and _norm_fa(symbol) != _norm_fa(base):
+                continue
+            with cache_lock:
+                group_codes_cache[cache_key] = (time.monotonic(), codes)
+            return codes
+        return None
 
     base_codes = {}
     with ThreadPoolExecutor(max_workers=min(16, max(4, len(groups)))) as ex:
         futs = {ex.submit(_fetch_codes, b): b for b in groups}
         for fut in as_completed(futs):
             base_codes[futs[fut]] = fut.result()
+    info["failed"] = sum(codes is None for codes in base_codes.values())
 
     to_check = []
     for base, codes in base_codes.items():
         rep = groups[base]
-        for idx, code in enumerate(codes, start=1):
+        for idx, code in codes or []:
             if code not in existing:
                 to_check.append((code, idx, rep))
+                existing.add(code)
     if not to_check:
         return results, info
 
@@ -477,8 +487,6 @@ def expand_four_tablos(results: list[dict], site_base: str, max_groups: int = 20
         try:
             bl = get_best_limits(code, api_base)
             rows = bl["rows"]
-            if not has_numeric_row(rows):
-                return None
             ins_info = _get_info_cached(code, site_base)
             base = rep.get("groupSymbol") or group_base_symbol(rep)
             symbol = str(pick_first(ins_info, "lVal18AFC", "lVal18", default="") or (base + str(idx)))
@@ -492,9 +500,9 @@ def expand_four_tablos(results: list[dict], site_base: str, max_groups: int = 20
                 "symbol": symbol,
                 "name": name,
                 "checkedAt": time.strftime("%H:%M:%S"),
-                "tabloNumeric": True,
+                "tabloNumeric": has_numeric_row(rows),
                 "bestLimits": rows,
-                "category": categorize_item({"symbol": symbol, "name": name, "isin": isin}),
+                "category": rep.get("category") or categorize_item({"symbol": symbol, "name": name, "isin": isin}),
                 "tabloNo": idx,
                 "groupSymbol": base,
                 "state": {
@@ -515,6 +523,7 @@ def expand_four_tablos(results: list[dict], site_base: str, max_groups: int = 20
             if item:
                 extras.append(item)
     info["extra"] = len(extras)
+    info["failedOrders"] = len(to_check) - len(extras)
     if extras:
         results = list(results) + extras
     return results, info
@@ -567,6 +576,7 @@ def _norm_fa(s: str) -> str:
     trans = str.maketrans({
         "ي": "ی", "ك": "ک", "ة": "ه", "ۀ": "ه", "ؤ": "و", "إ": "ا", "أ": "ا", "آ": "ا",
         "\u200c": " ", "\u200f": "", "\u202a": "", "\u202b": "", "\u202c": "",
+        **dict(zip("۰۱۲۳۴۵۶۷۸۹٠١٢٣٤٥٦٧٨٩", "01234567890123456789")),
     })
     s = s.translate(trans)
     s = re.sub(r"[\s\-_.]+", "", s)
@@ -797,7 +807,11 @@ def handle_request(mode: str, payload: dict) -> dict:
                 raise ValueError("دسته‌بندی نامعتبر است.")
             custom_filter = str(payload.get("customFilter") or "")[:500]
             results = build_market_status(site_base, only_debt=bool(payload.get("onlyDebt", True)))
-            results = filter_market_results(results, categories, custom_filter)
+            results = filter_market_results(results, categories)
+            if custom_filter:
+                terms = re.split(r"[\s,;،]+", custom_filter.strip())
+                expanded_terms = terms + [term[:-1] for term in terms if len(term) > 1 and term[-1] in "234۲۳۴٢٣٤"]
+                results = filter_market_results(results, None, ",".join(expanded_terms))
             results, coverage = expand_four_tablos(results, site_base)
             results = filter_market_results(results, categories, custom_filter)
             if payload.get("onlyNumeric", True):

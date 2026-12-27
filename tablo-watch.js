@@ -6,7 +6,7 @@
     if (host.firstElementChild) return;
     const frame = document.createElement('iframe');
     frame.title = 'پایش تابلو اوراق بدهی';
-    frame.src = '/tablo-watch.html?v=fjord-jade-v1';
+    frame.src = '/tablo-watch.html?v=filter-v2';
     frame.style.cssText = 'display:block;width:100%;min-height:1000px;border:0';
     frame.addEventListener('load', () => {
       const documentInFrame = frame.contentDocument;

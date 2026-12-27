@@ -1,6 +1,9 @@
 (() => {
   const host = document.getElementById('ytmAdvancedCalculator');
-  if (!host) return;
+  const button = document.querySelector('[data-tab="calc"]');
+  if (!host || !button) return;
+  button.addEventListener('click', () => {
+  if (host.firstElementChild) return;
   const frame = document.createElement('iframe');
   frame.title = 'محاسبات اوراق';
   frame.src = '/bond-calculator.html?v=fjord-jade-v1';
@@ -16,4 +19,5 @@
     resize();
   });
   host.replaceChildren(frame);
+  });
 })();
