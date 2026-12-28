@@ -395,6 +395,10 @@ def get_ifb_instrument_details(symbol: str, include_market_maker: bool = True, f
         "https://www.ifb.ir/Instrumentsmfi.aspx?id=" + quote(instrument_id)
     )
     labels = {
+        normalized_symbol("نام اوراق"): "name",
+        normalized_symbol("نام اوراق بهادار"): "name",
+        normalized_symbol("عنوان اوراق"): "name",
+        normalized_symbol("نام ابزار"): "name",
         normalized_symbol("تاریخ انتشار"): "issueDate",
         normalized_symbol("تاریخ سررسید"): "maturityDate",
         normalized_symbol("تاریخ پرداخت اولین سود"): "firstCouponDate",
@@ -420,6 +424,7 @@ def get_ifb_instrument_details(symbol: str, include_market_maker: bool = True, f
         "ifbId": instrument_id,
         "ifbUrl": market_record["ifbUrl"],
         "source": "IFB",
+        "name": fields.get("name"),
         "ytm": market_record.get("ytm"),
         "ytmDate": market_record.get("ytmDate"),
         "ifbPrice": market_record.get("ifbPrice"),
@@ -876,6 +881,36 @@ def set_bond_updates_frozen(payload):
                                    [(int(frozen), storage_key) for storage_key in item["storageKeys"]])
 
 
+def _single_bond_reference_name(item):
+    aliases = {normalized_symbol(symbol) for symbol in (item["symbol"], *item.get("aliases", []))}
+    isins = {_normalize_shareholder_isin(isin) for isin in (item.get("isin"), *item.get("isins", [])) if isin}
+
+    def matching_name(rows):
+        by_isin, by_symbol = set(), set()
+        for row in rows:
+            symbol = normalized_symbol(row.get("symbol") or row.get("lVal18AFC") or row.get("ticker"))
+            isin = _normalize_shareholder_isin(row.get("isin") or row.get("cIsin"))
+            name = str(row.get("name") or row.get("lVal30") or row.get("lvc") or "").strip()
+            if not name or name in ("-", "—") or normalized_symbol(name) in aliases:
+                continue
+            if isin and isin in isins:
+                by_isin.add(name)
+            elif symbol in aliases and (not isins or not isin or isin in isins):
+                by_symbol.add(name)
+        candidates = by_isin or by_symbol
+        return next(iter(candidates)) if len(candidates) == 1 else None
+
+    name = matching_name(_get_reference_map(include_inactive=True).values())
+    if name:
+        return name
+    try:
+        search_term = re.sub(r"\s+", "", unicodedata.normalize("NFKC", item["symbol"])).strip()
+        url = f"{TSETMC_API}/Instrument/GetInstrumentSearch/{quote(search_term, safe='')}"
+        return matching_name(instrument_rows(fetch_json(url)))
+    except QuoteError:
+        return None
+
+
 def refresh_single_bond(payload):
     key = payload.get("storageKey")
     if not isinstance(key, str) or not key:
@@ -895,6 +930,10 @@ def refresh_single_bond(payload):
             raise ValueError("نماد در فهرست فرابورس پیدا نشد.")
         detail = get_ifb_instrument_details(match["symbol"], include_market_maker=False, force_refresh=True)
         changes = {field: detail[field] for field in (*_bond_fields, "ifbId", "ifbUrl") if detail.get(field) not in (None, "")}
+        if not changes.get("name") and not item.get("name"):
+            name = _single_bond_reference_name(item)
+            if name:
+                changes["name"] = name
         if not any(field in changes for field in _bond_fields):
             raise QuoteError("مشخصات قابل به‌روزرسانی از فرابورس دریافت نشد.")
         with _reference_db() as connection:
@@ -907,7 +946,7 @@ def refresh_single_bond(payload):
                 official = json.loads(row["official_json"] or "{}")
                 official.update(changes)
                 connection.execute("UPDATE bond_database SET official_json=?,updated_at=? WHERE symbol_key=?", (json.dumps(official, ensure_ascii=False), updated, row["symbol_key"]))
-        return item["symbol"]
+        return {"symbol": item["symbol"], "nameAvailable": bool(changes.get("name") or item.get("name"))}
 
 
 def save_bond_database(payload):
@@ -2930,8 +2969,8 @@ button{{background:var(--accent);border-color:var(--accent);color:var(--button-t
                 return self.send_json(500, {"success": False, "message": "تثبیت اوراق در پایگاه داده انجام نشد."})
         if parsed.path == "/api/bond-database/refresh":
             try:
-                symbol = refresh_single_bond(payload)
-                return self.send_json(200, {"success": True, "symbol": symbol})
+                result = refresh_single_bond(payload)
+                return self.send_json(200, {"success": True, **result})
             except ValueError as exc:
                 return self.send_json(400, {"success": False, "message": str(exc)})
             except RuntimeError as exc:
