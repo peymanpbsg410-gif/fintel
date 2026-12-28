@@ -207,7 +207,7 @@
 
 @media screen {
   .tablo-page body .tbl-wrap { max-height: 72vh; border: 1px solid var(--fj-border); border-radius: 12px; box-shadow: none; overscroll-behavior: contain; }
-  .tablo-page body .tbl { min-width: 1220px; font-size: 13px; }
+  .tablo-page body .tbl { min-width: 1400px; font-size: 13px; }
   .tablo-page body .tbl thead th { padding: 0; border-bottom: 1px solid var(--fj-border); }
   .tablo-page body .tbl thead tr.band th { height: 38px; font-size: 12px; letter-spacing: 0; }
   .tablo-page body .tbl thead tr.labels th { top: 38px; height: 44px; }
@@ -222,13 +222,27 @@
   .tablo-page body .tbl tbody td { padding: 12px 10px; border-bottom: 1px solid var(--fj-border); background: var(--fj-surface); }
   .tablo-page body .tbl tbody tr.data-row:nth-child(even) td { background: var(--fj-background) !important; }
   .tablo-page body .tbl tbody tr.data-row:hover td { background: var(--fj-background) !important; }
-  .tablo-page body .tbl tbody td.c-sym { min-width: 190px; padding-inline: 14px; text-align: start; }
-  .tablo-page body .tbl .isin-cell { direction: ltr; text-align: center; color: var(--fj-secondary); font: 12px ui-monospace, monospace; font-variant-numeric: tabular-nums; }
+  .tablo-page body .tbl tbody td.c-sym { min-width: 145px; padding-inline: 12px; text-align: start; }
+  .tablo-page body .tbl .isin-cell { direction: ltr; text-align: center; color: var(--fj-secondary); font: 12px ui-monospace, monospace; font-variant-numeric: tabular-nums; white-space: nowrap; }
   .tablo-page body .tbl .sym-main { gap: 7px; }
   .tablo-page body .tbl .badge { font-size: 10px; font-weight: 600; }
   .tablo-page body .tbl .st { border-color: var(--fj-border); border-radius: 999px; background: var(--fj-background); color: var(--fj-text); padding: 4px 9px; }
   .tablo-page body .tbl thead th.sep, .tablo-page body .tbl tbody td.sep { border-right: 1px solid var(--fj-border); }
   .tablo-page body .tbl .c-muted { color: var(--fj-secondary); }
+  .tablo-page body .book { overflow-x: auto; }
+  .tablo-page body .book table { min-width: 680px; }
+  html.tablo-page body .tbl tbody tr.data-row td.buy,
+  html.tablo-page body .book td.buy,
+  html.tablo-page body :is(.tbl,.book) td.buy .yield-link b { color: #176D50 !important; }
+  html.tablo-page body .tbl tbody tr.data-row td.sell,
+  html.tablo-page body .book td.sell,
+  html.tablo-page body :is(.tbl,.book) td.sell .yield-link b { color: #A32E3B !important; }
+  html[data-theme="dark"] body .tbl tbody tr.data-row td.buy,
+  html[data-theme="dark"] body .book td.buy,
+  html[data-theme="dark"] body :is(.tbl,.book) td.buy .yield-link b { color: #92DDBB !important; }
+  html[data-theme="dark"] body .tbl tbody tr.data-row td.sell,
+  html[data-theme="dark"] body .book td.sell,
+  html[data-theme="dark"] body :is(.tbl,.book) td.sell .yield-link b { color: #FFB4BA !important; }
   @media (max-width: 700px) {
     .tablo-page body .tbl-wrap { max-height: 65vh; }
     .tablo-page body .tbl tbody td { padding-block: 10px; }
