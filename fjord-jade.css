@@ -82,6 +82,9 @@
   html body .bond-repository-filter-count { color: var(--fj-secondary); font-size: 12px; margin: 8px 0; }
   html body .bond-repository-table th input[data-bond-filter], html body .bond-repository-table th select[data-bond-filter] { display: block; width: 100%; min-width: 105px; min-height: 36px; margin-top: 7px; padding: 5px 8px; border: 1px solid var(--fj-border); border-radius: 7px; background: var(--fj-surface); color: var(--fj-text); font: inherit; font-size: 12px; }
   html body .bond-repository-table th input[data-bond-filter]::placeholder { color: var(--fj-secondary); opacity: 1; }
+  html body .bond-repository-table button.bond-repo-sort { display: inline-flex; align-items: center; gap: 5px; padding: 4px 0; border: 0; background: transparent; color: var(--fj-text); font: inherit; font-weight: 700; cursor: pointer; }
+  html body .bond-repository-table button.bond-repo-sort:hover, html body .bond-repository-table th[aria-sort] button.bond-repo-sort { color: var(--fj-accent); }
+  html body .bond-repository-table button.bond-repo-sort span { font-size: 13px; color: var(--fj-secondary); }
   html[data-theme] body :is(.market-universe-table td,.bond-repository-table td,.market-history-table td,.shareholder-table td,.market-detail-section td,.market-detail-item b,.stat b,.market-symbol-wrap b) { color: var(--fj-text) !important; }
   html[data-theme] body :is(.market-universe-table th,.bond-repository-table th,.market-history-table th,.shareholder-table th,.market-detail-section th) { background: var(--fj-background) !important; color: var(--fj-text) !important; border-color: var(--fj-border) !important; }
   html[data-theme] body :is(.market-universe-table th button,.market-history-table th button,.shareholder-table th button) { color: var(--fj-text) !important; }

@@ -361,7 +361,7 @@ body.locked>:not(#loginBox),#loginBox[hidden],body:not(.manager) #headerSettings
 <div class="field"><label for="targetRate">بازده مؤثر سالانه هدف (درصد)</label><input class="ltr" id="targetRate" inputmode="decimal" placeholder="مثلاً ۳۲٫۵"></div>
 <button class="button" type="button" id="solve">محاسبه قیمت خرید</button><div id="targetInfo" role="status"></div><button class="button" type="button" id="applyTarget" hidden="">انتقال قیمت و تاریخ به بخش ۲ و محاسبه ظرفیت</button></div>
 <div class="capacity-block transaction-fee-calculator"><h3 class="section-title">محاسبه کارمزد معامله</h3>
-<p class="section-desc">تاریخ خرید و نوع قیمت از بخش ۲ استفاده می‌شوند. برای قیمت پاک، سود انباشته به مبلغ معامله اضافه می‌شود. محاسبه فروش بر اساس همین قیمت و تاریخ است.</p>
+<p class="section-desc">تاریخ خرید و نوع قیمت از بخش ۲ استفاده می‌شوند. برای قیمت پاک، سود انباشته به مبلغ معامله اضافه می‌شود. محاسبه فروش بر اساس همین قیمت و تاریخ است. سقف هر کارمزد طبق تنظیمات خرید یا فروش اعمال می‌شود؛ سقف خالی یعنی بدون محدودیت.</p>
 <div class="grid"><div class="field"><label for="feeQuantity">تعداد اوراق</label><input id="feeQuantity" class="ltr" inputmode="numeric" autocomplete="off"></div><div class="field"><label for="feePrice">قیمت هر ورقه (ریال)</label><input id="feePrice" class="ltr" inputmode="decimal" autocomplete="off"></div></div>
 <button type="button" id="feePriceReset" class="jump">استفاده از قیمت بخش ۲</button>
 <button type="button" id="calculateTransactionFee" class="button">محاسبه کارمزد خرید و فروش</button>
@@ -459,10 +459,12 @@ function dateText(timestamp){
   return persianParts(timestamp).map((value,index)=>index?String(value).padStart(2,'0'):value).join('/');
 }
 function money(value){return new Intl.NumberFormat('fa-IR',{maximumFractionDigits:2}).format(value)+' ریال';}
-function transactionFee(base,side){
+function transactionFee(base,side,capped=[]){
+  const labels={broker:'کارگزاران',exchange:'بورس',depository:'سپرده‌گذاری',tech:'مدیریت فناوری'};
   return ['broker','exchange','depository','tech'].reduce((total,name)=>{
     const prefix=(side==='sell'?'sell':'')+name,rate=numberValue(prefix+'Rate'),cap=numberValue(prefix+'Cap');
     const fee=base*rate/100;
+    if(Number.isFinite(cap)&&cap>0&&fee>=cap)capped.push(labels[name]);
     return total+(Number.isFinite(cap)&&cap>0?Math.min(fee,cap):fee);
   },0);
 }
@@ -493,12 +495,14 @@ function calculateTransactionFee(){
     if(dirty<accrued)throw Error('قیمت با سود انباشته نباید کمتر از سود انباشته باشد.');
     const value=quantity*dirty;
     if(!Number.isFinite(value)||value>Number.MAX_SAFE_INTEGER)throw Error('مبلغ معامله خارج از محدوده قابل محاسبه است.');
-    const buy=transactionFee(value,'buy'),sell=transactionFee(value,'sell');
+    const buyCaps=[],sellCaps=[];
+    const buy=transactionFee(value,'buy',buyCaps),sell=transactionFee(value,'sell',sellCaps);
     field('feeAccruedUnit').textContent=money(accrued);field('feeAccruedTotal').textContent=money(quantity*accrued);
     field('feeDirtyUnit').textContent=money(dirty);
     field('feeTradeValue').textContent=money(value);field('feeBuyTotal').textContent=money(buy);
     field('feeBuyPayable').textContent=money(value+buy);field('feeSellTotal').textContent=money(sell);
     field('feeSellNet').textContent=money(value-sell);
+    field('transactionFeeMessage').textContent=[buyCaps.length?'سقف خرید: '+buyCaps.join('، '):'هیچ کارمزد خریدی به سقف نرسید',sellCaps.length?'سقف فروش: '+sellCaps.join('، '):'هیچ کارمزد فروشی به سقف نرسید'].join('؛ ')+'.';
   }catch(error){field('transactionFeeMessage').textContent=error.message;}
 }
 
@@ -853,7 +857,7 @@ function calcBudget(){
       const cost=base+transactionFee(base,'buy');
       if(cost<=budget)adjusted=n;else upper=n-1;
     }
-    const adjUsed=adjusted*dirty,totalFee=transactionFee(adjUsed,'buy');
+    const capped=[],adjUsed=adjusted*dirty,totalFee=transactionFee(adjUsed,'buy',capped);
 
     const countFinal=adjusted;
     const usedFinal=adjUsed;
@@ -867,7 +871,7 @@ function calcBudget(){
     field('budgetUsed').textContent=money(totalWithFee);
     field('budgetRemain').textContent=money(budget-totalWithFee);
     field('budgetMessage').textContent='محاسبه برای تاریخ '+dateText(date)+' انجام شد. نوع قیمت: '
-      +(field('priceType').value==='clean'?'پاک':'کثیف')+'. جمع کارمزد: '+money(totalFee);
+      +(field('priceType').value==='clean'?'پاک':'کثیف')+'. جمع کارمزد: '+money(totalFee)+(capped.length?'؛ سقف اعمال‌شده: '+capped.join('، '):'');
   }catch(error){
     field('budgetMessage').textContent=error.message;
   }

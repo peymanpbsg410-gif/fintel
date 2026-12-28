@@ -4,6 +4,7 @@ const status=document.getElementById('bondRepoStatus');
 const search=document.getElementById('bondRepoSearch');
 const filterCount=document.getElementById('bondRepoFilterCount');
 const filterInputs=[...document.querySelectorAll('[data-bond-filter]')];
+const sortButtons=[...document.querySelectorAll('[data-bond-sort]')];
 const editor=document.getElementById('bondRepoEditor');
 const form=document.getElementById('bondRepoForm');
 const formStatus=document.getElementById('bondRepoFormStatus');
@@ -11,10 +12,36 @@ const syncButton=document.getElementById('bondRepoSync');
 const overlay=document.getElementById('bondSyncOverlay');
 const overlayMessage=document.getElementById('bondSyncMessage');
 let items=[],pollTimer=0,editingStorageKey='',editingStorageSymbol='',syncLocked=false,renderPending=true,searchTimer=0,itemsSignature='';
+let sortKey='',sortDirection=1;
+const sortCollator=new Intl.Collator('fa',{numeric:true,sensitivity:'base'});
 const fields=['name','issueDate','maturityDate','couponRate','couponIntervalMonths','faceValue','description'];
 const show=value=>value===undefined||value===null||value===''?'—':String(value);
 const filterText=value=>normalizedKey(value??'').replace(/[٬،,]/g,'').replace(/٫/g,'.');
 function filterValue(value,key){const text=filterText(value);return key==='issueDate'||key==='maturityDate'?text.replace(/[-.]/g,'/'):text;}
+function sortValue(item,key){
+  if(key==='source')return item.isManual?'دستی':'فرابورس';
+  if(key==='frozen')return item.isFrozen?1:0;
+  const value=item[key];
+  if(value===null||value===undefined||String(value).trim()==='')return null;
+  if(key==='issueDate'||key==='maturityDate'){
+    const raw=faToEn(value).trim(),parts=raw.match(/^(\d{4})[/.-](\d{1,2})[/.-](\d{1,2})$/);
+    if(!parts||Number(parts[2])<1||Number(parts[2])>12||Number(parts[3])<1||Number(parts[3])>31)return null;
+    const normalized=normDate(raw);
+    return /^\d{4}-\d{2}-\d{2}$/.test(normalized)?normalized:null;
+  }
+  if(['couponRate','couponIntervalMonths','faceValue'].includes(key)){
+    const number=Number(faToEn(value).replace('٫','.'));
+    return Number.isFinite(number)?number:null;
+  }
+  return String(value).trim();
+}
+function updateSortHeaders(){
+  for(const button of sortButtons){
+    const active=button.dataset.bondSort===sortKey,header=button.closest('th');
+    if(active)header.setAttribute('aria-sort',sortDirection===1?'ascending':'descending');else header.removeAttribute('aria-sort');
+    button.querySelector('span').textContent=active?(sortDirection===1?'↑':'↓'):'↕';
+  }
+}
 function setSyncLocked(locked,message){
   syncLocked=locked;syncButton.disabled=locked;overlay.hidden=!locked;
   for(const element of [document.querySelector('header.header'),document.getElementById('sidebarToggle'),document.getElementById('mainNavigation'),document.querySelector('main'),document.querySelector('footer.site-footer')])if(element)element.inert=locked;
@@ -36,6 +63,14 @@ function render(){
       return filterValue(item[key],key).includes(value);
     });
   });
+  if(sortKey){
+    const values=new Map(filtered.map(item=>[item,sortValue(item,sortKey)]));
+    filtered.sort((first,second)=>{
+      const left=values.get(first),right=values.get(second);
+      if(left===null||right===null)return left===right?0:left===null?1:-1;
+      return sortDirection*(typeof left==='number'&&typeof right==='number'?left-right:sortCollator.compare(left,right));
+    });
+  }
   filterCount.textContent=`${filtered.length.toLocaleString('fa-IR')} مورد از ${activeItems.length.toLocaleString('fa-IR')} اوراق سررسیدنشده`;
   const fragment=document.createDocumentFragment();
   for(const item of filtered){
@@ -43,7 +78,7 @@ function render(){
     const values=[item.symbol,item.name,item.issueDate,item.maturityDate,item.couponRate==null?'':String(item.couponRate)+'٪',item.couponIntervalMonths==null?'':String(item.couponIntervalMonths)+' ماه',item.faceValue==null?'':Number(item.faceValue).toLocaleString('fa-IR'),item.description];
     for(const value of values){const td=document.createElement('td');td.textContent=show(value);tr.appendChild(td);}
     const sourceCell=document.createElement('td'),badge=document.createElement('span');badge.className='bond-source'+(item.isManual?' manual':'');badge.textContent=item.isManual?'دستی':'فرابورس';sourceCell.appendChild(badge);tr.appendChild(sourceCell);
-    const freezeCell=document.createElement('td'),freezeLabel=document.createElement('label'),freeze=document.createElement('input');freezeLabel.className='bond-freeze-control';freeze.type='checkbox';freeze.checked=!!item.isFrozen;freeze.setAttribute('aria-label','تثبیت اطلاعات '+item.symbol);freeze.addEventListener('change',async()=>{const requested=freeze.checked;freeze.disabled=true;try{const response=await fetch('/api/bond-database/freeze',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({storageKey:item.storageKey,frozen:requested})});const data=await response.json();if(!response.ok)throw Error(data.message||'تغییر وضعیت تثبیت انجام نشد.');item.isFrozen=requested;itemsSignature=JSON.stringify(items);status.textContent=requested?'اطلاعات '+item.symbol+' تثبیت شد.':'تثبیت اطلاعات '+item.symbol+' لغو شد.';if(filters.some(filter=>filter.key==='frozen'))render();}catch(error){freeze.checked=!requested;report(error);}finally{freeze.disabled=false;}});freezeLabel.append(freeze,document.createTextNode('تثبیت'));freezeCell.appendChild(freezeLabel);tr.appendChild(freezeCell);
+    const freezeCell=document.createElement('td'),freezeLabel=document.createElement('label'),freeze=document.createElement('input');freezeLabel.className='bond-freeze-control';freeze.type='checkbox';freeze.checked=!!item.isFrozen;freeze.setAttribute('aria-label','تثبیت اطلاعات '+item.symbol);freeze.addEventListener('change',async()=>{const requested=freeze.checked;freeze.disabled=true;try{const response=await fetch('/api/bond-database/freeze',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({storageKey:item.storageKey,frozen:requested})});const data=await response.json();if(!response.ok)throw Error(data.message||'تغییر وضعیت تثبیت انجام نشد.');item.isFrozen=requested;itemsSignature=JSON.stringify(items);status.textContent=requested?'اطلاعات '+item.symbol+' تثبیت شد.':'تثبیت اطلاعات '+item.symbol+' لغو شد.';if(sortKey==='frozen'||filters.some(filter=>filter.key==='frozen'))render();}catch(error){freeze.checked=!requested;report(error);}finally{freeze.disabled=false;}});freezeLabel.append(freeze,document.createTextNode('تثبیت'));freezeCell.appendChild(freezeLabel);tr.appendChild(freezeCell);
     const td=document.createElement('td'),button=document.createElement('button');button.type='button';button.className='btn-soft';button.textContent='ویرایش';button.addEventListener('click',()=>edit(item));td.appendChild(button);tr.appendChild(td);fragment.appendChild(tr);
   }
   if(!filtered.length){const tr=document.createElement('tr'),td=document.createElement('td');td.colSpan=11;td.textContent=query||filters.length?'نتیجه‌ای برای فیلترهای انتخاب‌شده یافت نشد.':'اوراق سررسیدنشده‌ای ثبت نشده است.';tr.appendChild(td);fragment.appendChild(tr);}
@@ -68,6 +103,11 @@ async function load(){
 function report(error){status.textContent=error.message||'ارتباط با سرور برقرار نشد.';}
 function poll(){load().catch(error=>{report(error);if(syncLocked){overlayMessage.textContent='ارتباط با سرور قطع شد؛ در حال تلاش مجدد برای بررسی وضعیت…';pollTimer=setTimeout(poll,3000);}});}
 search.addEventListener('input',()=>{clearTimeout(searchTimer);searchTimer=setTimeout(render,120);});
+for(const button of sortButtons)button.addEventListener('click',()=>{
+  const key=button.dataset.bondSort;
+  if(sortKey===key)sortDirection=-sortDirection;else{sortKey=key;sortDirection=1;}
+  updateSortHeaders();render();
+});
 for(const input of filterInputs)input.addEventListener(input.tagName==='SELECT'?'change':'input',()=>{clearTimeout(searchTimer);searchTimer=setTimeout(render,input.tagName==='SELECT'?0:120);});
 document.getElementById('bondRepoClearFilters').addEventListener('click',()=>{clearTimeout(searchTimer);search.value='';for(const input of filterInputs)input.value='';render();search.focus();});
 document.querySelector('[data-tab="bond-repository"]').addEventListener('click',()=>{if(renderPending)render();});

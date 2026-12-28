@@ -10,10 +10,10 @@
 <link href="https://cdn.jsdelivr.net/gh/rastikerdar/vazirmatn@v33.003/Vazirmatn-font-face.css" rel="stylesheet">
 <link rel="icon" type="image/svg+xml" href="fintelmp-logo.svg?v=palette-green-v1">
 <link rel="stylesheet" href="style.css?v=archive-v2">
-<link rel="stylesheet" href="fjord-jade.css?v=repository-filters-v1">
+<link rel="stylesheet" href="fjord-jade.css?v=repository-sort-v1">
 <script src="script.js?v=design-freeze-v1" defer></script>
-<script src="ytm-calculator.js?v=transaction-fees-v2" defer></script>
-<script src="bond-database.js?v=repository-filters-v1" defer></script>
+<script src="ytm-calculator.js?v=transaction-fees-v3" defer></script>
+<script src="bond-database.js?v=repository-sort-v1" defer></script>
 <script src="calculator-messages.js?v=1" defer></script>
 <script src="shareholders.js?v=unique-bonds-v3" defer></script>
 <script src="tablo-watch.js?v=tablo-maturity-v2" defer></script>
@@ -111,16 +111,16 @@
 <p class="bond-freeze-help">با انتخاب «تثبیت»، مشخصات ذخیره‌شده در دریافت خودکار تغییر نمی‌کند؛ ویرایش دستی همچنان ممکن است. اطلاعات ثبت‌شده به‌صورت دستی جداگانه محافظت می‌شود.</p>
 <p class="bond-repository-filter-count" id="bondRepoFilterCount" role="status" aria-live="polite"></p>
 <div class="table-scroll bond-repository-table"><table><thead><tr>
-<th scope="col">نماد<input type="search" data-bond-filter="symbol" aria-label="فیلتر نماد" placeholder="فیلتر"></th>
-<th scope="col">نام اوراق<input type="search" data-bond-filter="name" aria-label="فیلتر نام اوراق" placeholder="فیلتر"></th>
-<th scope="col">تاریخ انتشار<input type="search" data-bond-filter="issueDate" aria-label="فیلتر تاریخ انتشار" placeholder="سال/ماه/روز" dir="ltr"></th>
-<th scope="col">تاریخ سررسید<input type="search" data-bond-filter="maturityDate" aria-label="فیلتر تاریخ سررسید" placeholder="سال/ماه/روز" dir="ltr"></th>
-<th scope="col">نرخ سود<input type="search" data-bond-filter="couponRate" aria-label="فیلتر نرخ سود" placeholder="فیلتر" inputmode="decimal"></th>
-<th scope="col">دوره پرداخت<input type="search" data-bond-filter="couponIntervalMonths" aria-label="فیلتر دوره پرداخت به ماه" placeholder="ماه" inputmode="numeric"></th>
-<th scope="col">ارزش اسمی (ریال)<input type="search" data-bond-filter="faceValue" aria-label="فیلتر ارزش اسمی" placeholder="فیلتر" inputmode="numeric"></th>
-<th scope="col">توضیحات<input type="search" data-bond-filter="description" aria-label="فیلتر توضیحات" placeholder="فیلتر"></th>
-<th scope="col">منبع اطلاعات<select data-bond-filter="source" aria-label="فیلتر منبع اطلاعات"><option value="">همه</option><option value="manual">دستی</option><option value="ifb">فرابورس</option></select></th>
-<th scope="col">تثبیت<select data-bond-filter="frozen" aria-label="فیلتر وضعیت تثبیت"><option value="">همه</option><option value="yes">تثبیت‌شده</option><option value="no">تثبیت‌نشده</option></select></th>
+<th scope="col"><button type="button" class="bond-repo-sort" data-bond-sort="symbol">نماد <span aria-hidden="true">↕</span></button><input type="search" data-bond-filter="symbol" aria-label="فیلتر نماد" placeholder="فیلتر"></th>
+<th scope="col"><button type="button" class="bond-repo-sort" data-bond-sort="name">نام اوراق <span aria-hidden="true">↕</span></button><input type="search" data-bond-filter="name" aria-label="فیلتر نام اوراق" placeholder="فیلتر"></th>
+<th scope="col"><button type="button" class="bond-repo-sort" data-bond-sort="issueDate">تاریخ انتشار <span aria-hidden="true">↕</span></button><input type="search" data-bond-filter="issueDate" aria-label="فیلتر تاریخ انتشار" placeholder="سال/ماه/روز" dir="ltr"></th>
+<th scope="col"><button type="button" class="bond-repo-sort" data-bond-sort="maturityDate">تاریخ سررسید <span aria-hidden="true">↕</span></button><input type="search" data-bond-filter="maturityDate" aria-label="فیلتر تاریخ سررسید" placeholder="سال/ماه/روز" dir="ltr"></th>
+<th scope="col"><button type="button" class="bond-repo-sort" data-bond-sort="couponRate">نرخ سود <span aria-hidden="true">↕</span></button><input type="search" data-bond-filter="couponRate" aria-label="فیلتر نرخ سود" placeholder="فیلتر" inputmode="decimal"></th>
+<th scope="col"><button type="button" class="bond-repo-sort" data-bond-sort="couponIntervalMonths">دوره پرداخت <span aria-hidden="true">↕</span></button><input type="search" data-bond-filter="couponIntervalMonths" aria-label="فیلتر دوره پرداخت به ماه" placeholder="ماه" inputmode="numeric"></th>
+<th scope="col"><button type="button" class="bond-repo-sort" data-bond-sort="faceValue">ارزش اسمی (ریال) <span aria-hidden="true">↕</span></button><input type="search" data-bond-filter="faceValue" aria-label="فیلتر ارزش اسمی" placeholder="فیلتر" inputmode="numeric"></th>
+<th scope="col"><button type="button" class="bond-repo-sort" data-bond-sort="description">توضیحات <span aria-hidden="true">↕</span></button><input type="search" data-bond-filter="description" aria-label="فیلتر توضیحات" placeholder="فیلتر"></th>
+<th scope="col"><button type="button" class="bond-repo-sort" data-bond-sort="source">منبع اطلاعات <span aria-hidden="true">↕</span></button><select data-bond-filter="source" aria-label="فیلتر منبع اطلاعات"><option value="">همه</option><option value="manual">دستی</option><option value="ifb">فرابورس</option></select></th>
+<th scope="col"><button type="button" class="bond-repo-sort" data-bond-sort="frozen">تثبیت <span aria-hidden="true">↕</span></button><select data-bond-filter="frozen" aria-label="فیلتر وضعیت تثبیت"><option value="">همه</option><option value="yes">تثبیت‌شده</option><option value="no">تثبیت‌نشده</option></select></th>
 <th scope="col">عملیات</th></tr></thead><tbody id="bondRepoRows"></tbody></table></div>
 </section>
 <section class="glass card bond-repository-card" id="bondRepoEditor" hidden><h3 id="bondRepoFormTitle">ثبت مشخصات اوراق</h3><p>برای ویرایش اطلاعات فرابورس، فقط مقادیر دلخواه خود را وارد کنید. فیلد خالی از اطلاعات فرابورس استفاده می‌کند.</p>
