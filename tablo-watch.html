@@ -232,7 +232,7 @@ button{background:#256056!important;color:white!important;border-color:#256056!i
 :root[data-theme=dark] .tbl .buy,:root[data-theme=dark] .book .buy{color:#96ddba!important}:root[data-theme=dark] .tbl .sell,:root[data-theme=dark] .book .sell{color:#ffb7ae!important}
 }
 </style>
-<link rel="stylesheet" href="fjord-jade.css?v=1">
+<link rel="stylesheet" href="fjord-jade.css?v=yield-v1">
 </head>
 <body>
   <div class="wrap">
@@ -357,6 +357,7 @@ button{background:#256056!important;color:white!important;border-color:#256056!i
         <span><i class="lg buy"></i>تقاضا / خرید</span>
         <span><i class="lg sell"></i>عرضه / فروش</span>
         <span><i class="lg both"></i>دوطرفه</span>
+        <span class="muted">YTM بر اساس قیمت پاک، تاریخ امروز و مشخصات ثبت‌شده؛ بدون کارمزد و جریان ترجیحی است. «—» یعنی اطلاعات کافی نیست.</span>
         <span class="muted">روی عنوان ستون‌ها کلیک کنید تا بر اساس آن ستون مرتب شود</span>
       </div>
       <div id="results">
@@ -365,6 +366,7 @@ button{background:#256056!important;color:white!important;border-color:#256056!i
     </div>
   </div>
 
+<script src="/bond-yield.js?v=1"></script>
 <script>
 (() => {
   const $ = (id) => document.getElementById(id);
@@ -394,6 +396,32 @@ button{background:#256056!important;color:white!important;border-color:#256056!i
   let flashBannerTimer = null;
   const originalTitle = document.title;
   const keyOf = (r) => String(r.insCode || r.isin || r.queryIsin || r.query || '');
+  const normalizedSymbol = value => String(value || '').replace(/[۰-۹]/g, c => '۰۱۲۳۴۵۶۷۸۹'.indexOf(c)).replace(/[٠-٩]/g, c => '٠١٢٣٤٥٦٧٨٩'.indexOf(c)).replace(/ي/g, 'ی').replace(/ك/g, 'ک').replace(/[\s\u200c\u200f]/g, '').toLowerCase();
+  const quoteDayFormatter = new Intl.DateTimeFormat('en-CA', {timeZone:'Asia/Tehran',year:'numeric',month:'2-digit',day:'2-digit'});
+  let catalogSource = null, catalogByIsin = new Map(), catalogBySymbol = new Map(), preparedQuotes = new WeakMap(), quoteDay = '';
+  function catalogItem(row) {
+    const items = window.parent.bondDatabaseItems || [];
+    const currentDay = quoteDayFormatter.format(new Date());
+    if (items !== catalogSource || currentDay !== quoteDay) {
+      catalogSource = items; catalogByIsin = new Map(); catalogBySymbol = new Map(); preparedQuotes = new WeakMap();
+      quoteDay = currentDay;
+      for (const item of items) {
+        for (const isin of [item.isin, ...(Array.isArray(item.isins) ? item.isins : [])]) if (isin) catalogByIsin.set(String(isin).trim().toUpperCase(), item);
+        for (const symbol of [item.symbol, ...(Array.isArray(item.aliases) ? item.aliases : [])]) if (symbol) catalogBySymbol.set(normalizedSymbol(symbol), item);
+      }
+    }
+    const isin = String(row.isin || row.queryIsin || '').trim().toUpperCase();
+    return catalogByIsin.get(isin) || catalogBySymbol.get(normalizedSymbol(row.symbol)) || null;
+  }
+  function yieldMarkup(row, price, side) {
+    const item = catalogItem(row);
+    if (item && !preparedQuotes.has(item)) preparedQuotes.set(item, window.BondYield.prepare(item));
+    const result = item ? window.BondYield.quote(preparedQuotes.get(item), price) : null;
+    const text = result === null ? '—' : result.toLocaleString('fa-IR', {minimumFractionDigits:2, maximumFractionDigits:2}) + '٪';
+    const title = result === null ? 'مشخصات کامل اوراق یا قیمت در دسترس نیست؛ برای بررسی محاسبه‌گر را باز کنید.' : 'بازده تقریبی با قیمت پاک؛ باز کردن محاسبه‌گر';
+    return `<button type="button" class="yield-link" data-yield-key="${esc(keyOf(row))}" data-yield-side="${side}" title="${title}" aria-label="بازده ${side === 'buy' ? 'خرید' : 'فروش'} ${esc(row.symbol || '')}؛ باز کردن محاسبه‌گر"><span>YTM</span><b dir="ltr">${text}</b><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M14 4h6v6M20 4l-9 9M19 13v6H5V5h6"/></svg></button>`;
+  }
+  window.parent.addEventListener('bond-database-updated', () => { catalogSource = null; if (lastResults.length) render(lastResults); });
 
   function loadSettings() {
     try {
@@ -642,8 +670,8 @@ button{background:#256056!important;color:white!important;border-color:#256056!i
             <td class="c-sym">${symHtml}</td>
             <td class="num buy sep">${fmtNum(b.cBuy)}</td>
             <td class="num buy">${fmtNum(b.qBuy)}</td>
-            <td class="num buy price">${fmtNum(b.pBuy)}</td>
-            <td class="num sell price sep">${fmtNum(b.pSell)}</td>
+            <td class="num buy price"><div class="price-stack">${fmtNum(b.pBuy)}${yieldMarkup(r,b.pBuy,'buy')}</div></td>
+            <td class="num sell price sep"><div class="price-stack">${fmtNum(b.pSell)}${yieldMarkup(r,b.pSell,'sell')}</div></td>
             <td class="num sell">${fmtNum(b.qSell)}</td>
             <td class="num sell">${fmtNum(b.cSell)}</td>
             <td class="num sep" style="color:#344054;">${lastClose}</td>
@@ -714,8 +742,8 @@ button{background:#256056!important;color:white!important;border-color:#256056!i
               <tr>
                 <td class="num buy">${fmtNum(b.cBuy)}</td>
                 <td class="num buy">${fmtNum(b.qBuy)}</td>
-                <td class="num buy" style="font-weight:700;">${fmtNum(b.pBuy)}</td>
-                <td class="num sell" style="font-weight:700;">${fmtNum(b.pSell)}</td>
+                <td class="num buy" style="font-weight:700;"><div class="price-stack">${fmtNum(b.pBuy)}${yieldMarkup(r,b.pBuy,'buy')}</div></td>
+                <td class="num sell" style="font-weight:700;"><div class="price-stack">${fmtNum(b.pSell)}${yieldMarkup(r,b.pSell,'sell')}</div></td>
                 <td class="num sell">${fmtNum(b.qSell)}</td>
                 <td class="num sell">${fmtNum(b.cSell)}</td>
               </tr>
@@ -734,8 +762,7 @@ button{background:#256056!important;color:white!important;border-color:#256056!i
                 ${symbolCell}
               </div>
               <div class="card-meta">
-                <span class="ltr">ISIN: ${esc(r.isin || r.queryIsin || '-')}</span>
-                &nbsp;|&nbsp; آخرین: <span class="num">${lastClose}</span>
+                آخرین: <span class="num">${lastClose}</span>
                 &nbsp;|&nbsp; <span class="num ltr">${esc(timeStr)}</span>
               </div>
             </div>
@@ -891,6 +918,16 @@ button{background:#256056!important;color:white!important;border-color:#256056!i
   });
   els.customFilter.addEventListener('change', () => { saveSettings(); checkOnce(); });
   els.results.addEventListener('click', (e) => {
+    const yieldButton = e.target.closest ? e.target.closest('[data-yield-key]') : null;
+    if (yieldButton) {
+      const row = lastResults.find(item => keyOf(item) === yieldButton.dataset.yieldKey);
+      if (row && window.parent !== window) {
+        const prices = (row.bestLimits || [])[0] || {};
+        const price = yieldButton.dataset.yieldSide === 'buy' ? prices.pBuy : prices.pSell;
+        window.parent.dispatchEvent(new CustomEvent('tablo-open-calculator', {detail:{item:catalogItem(row), symbol:row.symbol || '', isin:row.isin || row.queryIsin || '', price:Number(price) || 0}}));
+      }
+      return;
+    }
     const th = e.target.closest ? e.target.closest('th.sortable') : null;
     if (!th) return;
     const key = th.getAttribute('data-sort');

@@ -9,14 +9,14 @@
 <link rel="preconnect" href="https://cdn.jsdelivr.net" crossorigin>
 <link href="https://cdn.jsdelivr.net/gh/rastikerdar/vazirmatn@v33.003/Vazirmatn-font-face.css" rel="stylesheet">
 <link rel="icon" type="image/svg+xml" href="fintelmp-logo.svg?v=palette-green-v1">
-<link rel="stylesheet" href="style.css?v=palette-v1">
-<link rel="stylesheet" href="fjord-jade.css?v=sidebar-v2">
-<script src="script.js?v=unique-bonds-v3" defer></script>
-<script src="ytm-calculator.js?v=lazy-v2" defer></script>
-<script src="bond-database.js?v=performance-v1" defer></script>
+<link rel="stylesheet" href="style.css?v=archive-v2">
+<link rel="stylesheet" href="fjord-jade.css?v=radial-nav-v1">
+<script src="script.js?v=radial-nav-v1" defer></script>
+<script src="ytm-calculator.js?v=yield-v1" defer></script>
+<script src="bond-database.js?v=maturity-filter-v1" defer></script>
 <script src="calculator-messages.js?v=1" defer></script>
 <script src="shareholders.js?v=unique-bonds-v3" defer></script>
-<script src="tablo-watch.js?v=filter-v2" defer></script>
+<script src="tablo-watch.js?v=yield-v1" defer></script>
 </head>
 <body>
 <div class="bg-blob blob-1"></div>
@@ -34,12 +34,12 @@
 <button id="headerLogoutBtn" class="btn-soft header-logout" type="button" hidden>خروج</button>
 </div>
 </header>
-<button id="sidebarToggle" class="sidebar-toggle" type="button" aria-controls="mainNavigation" aria-expanded="false" aria-label="باز کردن فهرست" title="باز کردن فهرست"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg><span>اوراق بدهی</span></button>
-<nav id="mainNavigation" class="glass tabs sidebar" aria-label="فهرست بخش‌های سایت" aria-hidden="false"><div class="sidebar-topbar"><span>اوراق بدهی</span><button id="sidebarClose" class="sidebar-close" type="button" aria-label="جمع کردن فهرست" title="جمع کردن فهرست"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m6 6 12 12M18 6 6 18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg></button></div>
+<button id="sidebarToggle" class="sidebar-toggle" type="button" aria-controls="mainNavigation" aria-expanded="false" aria-label="باز کردن فهرست اوراق بدهی" title="فهرست اوراق بدهی"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 4h10a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2Zm2 4h6m-6 4h6m-6 4h4" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg><span>اوراق بدهی</span></button>
+<div id="sidebarBackdrop" class="sidebar-backdrop" hidden></div>
+<nav id="mainNavigation" class="glass tabs sidebar is-collapsed" aria-label="فهرست بخش‌های سایت" aria-hidden="true" inert><div class="sidebar-topbar"><span>اوراق بدهی</span><button id="sidebarClose" class="sidebar-close" type="button" aria-label="جمع کردن فهرست" title="جمع کردن فهرست"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m6 6 12 12M18 6 6 18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg></button></div>
 <button class="tab active" data-tab="dashboard" aria-label="بازار" title="بازار"><svg class="nav-icon" viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="3" width="8" height="8" rx="2"/><rect x="13" y="3" width="8" height="5" rx="2"/><rect x="13" y="10" width="8" height="11" rx="2"/><rect x="3" y="13" width="8" height="8" rx="2"/></svg><span class="nav-label">بازار</span></button>
 <button class="tab" data-tab="tablo" aria-label="تابلو" title="تابلو"><svg class="nav-icon" viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="M3 9h18M9 9v11m5-7h4m-4 3h4M5.5 13h1M5.5 16h1"/></svg><span class="nav-label">تابلو</span></button>
 <button class="tab" data-tab="database" aria-label="اوراق" title="اوراق"><svg class="nav-icon" viewBox="0 0 24 24" aria-hidden="true"><rect x="5" y="3" width="14" height="18" rx="2.5"/><path d="M8.5 8h7M8.5 12h7M8.5 16h4"/></svg><span class="nav-label">اوراق</span></button>
-<button class="tab" data-tab="daily-profit" aria-label="سود روزانه" title="سود روزانه"><svg class="nav-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 18V6m0 12h16M7 15l4-4 3 2 6-7"/><path d="M16 6h4v4"/></svg><span class="nav-label">سود روزانه</span></button>
 <button class="tab" data-tab="history" aria-label="سابقه" title="سابقه"><svg class="nav-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 12a9 9 0 1 0 2.6-6.4L3 8"/><path d="M3 3v5h5M12 7v5l3 2"/></svg><span class="nav-label">سابقه</span></button>
 <button class="tab" data-tab="shareholders" aria-label="سهامداران" title="سهامداران"><svg class="nav-icon" viewBox="0 0 24 24" aria-hidden="true"><circle cx="8" cy="8" r="3"/><circle cx="17" cy="9" r="2.5"/><path d="M2.5 20c.4-4 2.1-6 5.5-6s5.1 2 5.5 6M14 15c3.8-.8 6.5 1.3 7 5" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"/></svg><span class="nav-label">سهامداران</span></button>
 <button class="tab" data-tab="bond-repository" aria-label="پایگاه داده اوراق" title="پایگاه داده اوراق"><svg class="nav-icon" viewBox="0 0 24 24" aria-hidden="true"><ellipse cx="12" cy="5" rx="8" ry="3"/><path d="M4 5v12c0 1.7 3.6 3 8 3s8-1.3 8-3V5M4 11c0 1.7 3.6 3 8 3s8-1.3 8-3"/></svg><span class="nav-label">پایگاه داده</span></button>
@@ -182,38 +182,6 @@
 </div>
 </section>
 
-<section id="daily-profit" class="page">
-<div class="daily-profit-heading">
-<div><span class="eyebrow">مدیریت داده‌های مالی</span><h2>ثبت سود روزانه</h2></div>
-<div class="daily-profit-stats">
-<div class="daily-profit-stat-card daily-profit-record-stat"><span class="daily-profit-stat-icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M8 4h9a2 2 0 0 1 2 2v13H7a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2h1z"/><path d="M9 9h7M9 13h7M9 17h4"/></svg></span><div class="daily-profit-stat-copy"><span>رکوردهای ثبت‌شده</span><b id="dailyProfitCount">۰</b></div></div>
-<div class="daily-profit-stat-card daily-profit-symbol-stat"><span class="daily-profit-stat-icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="9" cy="8" r="3"/><path d="M3.5 19v-1a5.5 5.5 0 0 1 11 0v1z"/><circle cx="17" cy="9" r="2.2"/><path d="M16.2 14.7a4.2 4.2 0 0 1 4.3 4.3"/></svg></span><div class="daily-profit-stat-copy"><span>نمادهای یکتا</span><b id="dailyProfitSymbols">۰</b></div></div>
-
-</div>
-</div>
-<section class="glass card daily-profit-import-card">
-<div class="daily-profit-card-heading"><div><span class="eyebrow">ورود اطلاعات</span><h3>بارگذاری فایل اکسل</h3></div><span class="daily-profit-format">XLSX · XLS</span></div>
-
-<div class="daily-profit-import-actions">
-<input type="file" id="dailyProfitExcel" class="file-input daily-profit-file-input" accept=".xlsx,.xls" aria-label="انتخاب فایل اکسل" onchange="uploadDailyProfitExcel(this)">
-<label class="daily-profit-file-label" for="dailyProfitExcel">انتخاب فایل اکسل</label>
-<span id="dailyProfitFileName" class="daily-profit-file-name">فایلی انتخاب نشده</span>
-<button type="button" class="btn-soft" onclick="downloadDailyProfitTemplate()">دانلود قالب اکسل</button>
-</div>
-
-<div id="dailyProfitImportReport" class="result daily-profit-report" aria-live="polite" hidden></div>
-</section>
-<section class="glass card daily-profit-history-card">
-<div class="daily-profit-card-heading">
-<div><span class="eyebrow">سوابق بارگذاری‌شده</span><h3 id="dailyProfitHistoryTitle">نمادهای بارگذاری‌شده</h3></div>
-<div class="daily-profit-history-controls"><label class="daily-profit-search"><input id="dailyProfitSearch" type="search" aria-label="جست‌وجوی سوابق سود روزانه" placeholder="جست‌وجوی نماد یا ISIN…" oninput="renderDailyProfitTable()"></label></div>
-</div>
-<div id="dailyProfitFilterState" class="daily-profit-filter-state" hidden></div>
-<div class="table-scroll daily-profit-table-wrap">
-<table class="daily-profit-table"><thead><tr id="dailyProfitHeadRow"><th>ISIN</th><th>نام نماد</th><th>آخرین تاریخ ثبت</th><th>سود روز جاری</th><th>عملیات</th></tr></thead><tbody id="dailyProfitTable"><tr><td colspan="5">هنوز رکوردی بارگذاری نشده است.</td></tr></tbody></table>
-</div>
-</section>
-</section>
 <section id="history" class="page">
 <div class="market-history-heading">
 <div><span class="eyebrow">گزارش پایان روز</span><h2>آرشیو معاملات</h2><p>یک تصویر کامل از بازار در ساعت <b id="marketHistoryCutoffDisplay">۲۱:۰۰</b> به وقت تهران ذخیره می‌شود.</p></div>
@@ -223,7 +191,7 @@
 <p id="marketHistoryStatus" class="market-history-status" aria-live="polite">در حال دریافت فهرست روزها…</p>
 <div class="market-history-layout">
 <aside class="glass card market-history-days-card" aria-label="روزهای دارای سابقه">
-<div class="market-history-card-heading"><h3>روزهای ثبت‌شده</h3><span>تاریخ شمسی</span></div>
+<div class="market-history-card-heading"><div><h3>روزهای ثبت‌شده</h3><span>انتخاب روز برای مشاهده گزارش</span></div><span id="marketHistoryDaysCount" class="market-history-days-count">۰ روز</span></div>
 <div id="marketHistoryDays" class="market-history-days"><div class="market-history-empty">در حال بارگذاری…</div></div>
 </aside>
 <section class="glass card market-history-detail-card" aria-label="جزئیات روز انتخاب‌شده">

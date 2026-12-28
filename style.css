@@ -2682,3 +2682,28 @@ html body :is(.market-universe-table th,.bond-repository-table th,.market-histor
 :is(.market-universe-table,.bond-repository-table,.market-history-table,.daily-profit-table) td{border-color:var(--palette-border)}
 :is(.market-search input,.market-sort select,.search-select input,.card input:not([type="checkbox"]),.card select,.card textarea){background:var(--palette-raised);border-color:var(--palette-border);color:var(--palette-text)}
 :is(input,textarea)::placeholder{color:var(--palette-muted);opacity:.8}
+
+#history .market-history-layout{grid-template-columns:minmax(250px,310px) minmax(0,1fr);align-items:start}
+#history .market-history-card-heading{align-items:flex-start;margin-bottom:16px}
+#history .market-history-card-heading h3{margin:0 0 5px;font-size:15px}
+#history .market-history-card-heading span{color:var(--fj-secondary);font-size:11px}
+#history .market-history-card-heading .market-history-days-count{flex:none;padding:5px 9px;border:1px solid var(--fj-border);border-radius:8px;background:var(--fj-background);color:var(--fj-text);font-weight:700;white-space:nowrap}
+#history .market-history-days{gap:8px;max-height:68vh;padding:2px}
+#history .market-history-day{display:flex;align-items:center;min-width:0;border:1px solid var(--fj-border);border-radius:12px;background:var(--fj-surface);transition:border-color .18s ease,background-color .18s ease}
+#history .market-history-day:hover,#history .market-history-day.is-selected{border-color:var(--fj-accent);background:var(--fj-background)}
+#history .market-history-day-button{display:flex;justify-content:flex-start;flex:1;min-width:0;gap:11px;padding:11px;border:0;background:transparent;color:var(--fj-text)}
+#history .market-history-day-button:hover,#history .market-history-day-button.is-selected{background:transparent}
+#history .market-history-day-icon{display:grid;flex:0 0 38px;width:38px;height:38px;place-items:center;border:1px solid var(--fj-border);border-radius:10px;background:var(--fj-background);color:var(--fj-accent)}
+#history .market-history-day-icon svg,#history .market-history-day-delete svg{width:18px;height:18px}
+#history .market-history-day-info{display:grid;min-width:0;gap:4px;text-align:start}
+#history .market-history-day-info b{font-size:13px;font-variant-numeric:tabular-nums}
+#history .market-history-day-info small{color:var(--fj-secondary);font-size:11px;white-space:nowrap}
+#history .market-history-day-delete{display:grid;flex:0 0 38px;width:38px;height:38px;margin-inline-end:7px;place-items:center;border:1px solid transparent;border-radius:9px;background:transparent;color:var(--fj-secondary);cursor:pointer}
+#history .market-history-day-delete:hover{border-color:var(--fj-border);background:var(--fj-surface);color:var(--fj-text)}
+#history .market-history-day-delete:disabled{opacity:.5;cursor:wait}
+#history .market-history-stats{grid-template-columns:repeat(4,minmax(0,1fr))}
+#history .market-history-stat{min-height:78px;background:var(--fj-background);border-color:var(--fj-border)}
+#history .market-history-status-pill,#history .market-history-status-pill.is-final{background:var(--fj-background);border-color:var(--fj-border);color:var(--fj-accent)}
+@media(max-width:1100px){#history .market-history-stats{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media(max-width:900px){#history .market-history-layout{grid-template-columns:1fr}#history .market-history-days{grid-template-columns:repeat(2,minmax(0,1fr));max-height:260px}}
+@media(max-width:560px){#history .market-history-days{grid-template-columns:1fr}#history .market-history-stats{grid-template-columns:repeat(2,minmax(0,1fr))}}

@@ -245,7 +245,7 @@ body.locked>:not(#loginBox),#loginBox[hidden],body:not(.manager) #headerSettings
   #bondSearchStatus{display:block;line-height:1.8;color:var(--muted);font-size:13px;margin-top:7px}#views button{display:inline-flex;align-items:center;justify-content:center;gap:8px}#views button svg{width:18px;height:18px;flex:none;stroke:currentColor;fill:none;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
 }
 </style>
-<link rel="stylesheet" href="fjord-jade.css?v=1">
+<link rel="stylesheet" href="fjord-jade.css?v=yield-v1">
 </head>
 <body class="manager">
 
@@ -1302,6 +1302,19 @@ async function selectBond(item){
  }
  if(request!==bondSelection)return;const missing=missingBondFields();bondSearchStatus.textContent=missing.length?'اطلاعات موجود ثبت شد؛ '+missing.join('، ')+' در دسترس نیست. لطفاً دستی وارد کنید.':'مشخصات '+item.symbol+' دریافت شد؛ پیش از محاسبه آنها را بررسی کنید.';
 }
+window.loadTabloQuote = async function(quote){
+ const symbol=String(quote?.symbol||'').trim(), item=quote?.item||{symbol};
+ const todayParts=new Intl.DateTimeFormat('en-US',{timeZone:'Asia/Tehran',year:'numeric',month:'numeric',day:'numeric'}).formatToParts(new Date());
+ const datePart=key=>Number(todayParts.find(part=>part.type===key).value);
+ const purchase=dateText(Date.UTC(datePart('year'),datePart('month')-1,datePart('day')));
+ const price=Number(quote?.price)>0?String(quote.price):'';
+ field('purchase').value=purchase;field('price').value=price;field('priceType').value='clean';
+ field('includePreferredInYTM').checked=false;
+ view(0);
+ await selectBond(item);
+ if(field('purchase').value===purchase&&field('price').value===price&&price&&!bondEdited.size&&!missingBondFields().length)build();
+ if(!price)bondSearchStatus.textContent+=' قیمت این سمت تابلو موجود نیست؛ قیمت را دستی وارد کنید.';
+};
 for(const id of ['issue','maturity','face','rate','months','hasCoupon'])field(id).addEventListener('input',()=>bondEdited.add(id));
 bondTitle.addEventListener('input',async()=>{++bondSelection;if(bondDetailController)bondDetailController.abort();if(bondSelected){bondSelected=false;for(const id of ['issue','accrualStart','maturity','face','rate','months'])field(id).value='';field('hasCoupon').checked=true;field('rate').disabled=false;field('months').disabled=false;resetBook();}bondSearchStatus.textContent='';if(!bondTitle.value.trim()){closeBondSuggestions();return;}try{await loadBondCatalog();if(bondTitle.value.trim()&&!bondSelected)renderBondSuggestions();}catch{closeBondSuggestions();bondSearchStatus.textContent='دریافت فهرست اوراق ممکن نیست؛ مشخصات را دستی وارد کنید.';}});
 bondTitle.addEventListener('focus',()=>{if(bondTitle.value.trim()&&!bondSelected&&bondItems.length)renderBondSuggestions();});

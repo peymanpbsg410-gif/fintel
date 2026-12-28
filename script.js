@@ -7,13 +7,9 @@ let bonds=[
 {s:"گام 0512",cat:"گام",code:"709812",isin:"IRO6G7098121",last:920500,close:919800,vol:62300,val:57.3,coupon:0,face:1000000,mat:"2027-01-25",issue:"2024-01-25",pub:"بانک تجارت",period:"تنزیلی",ytmIfb:32.5},
 {s:"اجاد 42",cat:"اجاد",code:"711042",isin:"IRO6J7110421",last:945000,close:943500,vol:28400,val:26.8,coupon:12,face:1000000,mat:"2027-07-12",issue:"2023-07-12",pub:"شرکت صنعتی",period:"سالانه",ytmIfb:31.8}
 ];
-let profits=[];try{profits=JSON.parse(localStorage.getItem("profits")||"[]");}catch(e){profits=[];}
-let dailyProfitRecords=[];let dailyProfitSelectedIsin="";try{const savedDailyProfits=JSON.parse(localStorage.getItem("fintelmp_daily_profit_v1")||"[]");if(Array.isArray(savedDailyProfits))dailyProfitRecords=savedDailyProfits;}catch(e){dailyProfitRecords=[];}
-
-try{let v2=JSON.parse(localStorage.getItem("profits_v2")||"[]");if(v2.length&&!profits.length){profits=v2;localStorage.setItem("profits",JSON.stringify(profits));}}catch(e){}
 let currentBond=bonds[0].s, filterCat="all", charts={},liveUpdateTime=null,liveRequestActive=false,debtMarketRows=[],debtMarketDisplayedRows=[],debtMarketCategoryFilter="all",ifbMarketRows=[],ifbMarketMap=new Map(),ifbDetailRequest=0,marketSortColumn="symbol",marketSortDirection="asc",relativeMarketScores=new WeakMap(),debtMarketChartsSignature="",currentAuthUser=null;
 let marketHistoryDays=[],selectedMarketHistoryDate="",marketHistoryLoadActive=false,marketArchiveViewData=null,marketArchiveIfbRows=[],marketArchiveIfbMap=new Map(),marketHistorySettings={backupTime:"21:00"},liveMarketStale=false,liveRetryTimer=0;
-const marketHistoryArchiveCache=new Map();
+const marketHistoryArchiveCache=new Map();let marketHistoryCacheRevision=0;
 let selectedBondDetailCache=new Map(),selectedBondHolderCache=new Map();
 const LIVE_REFRESH_MS=60000;
 const MARKET_TABLE_PAGE_SIZE = 100;
@@ -44,7 +40,6 @@ function ensureXlsxLoaded() {
 }
 
 bonds.forEach(b=>{b.live=false;});
-function saveP(){localStorage.setItem("profits",JSON.stringify(profits));}
 function div(a,b){return Math.floor(a/b);}function mod(a,b){return a-Math.floor(a/b)*b;}
 function jalCal(jy){var breaks=[-61,9,38,199,426,686,756,818,1111,1181,1210,1635,2060,2097,2192,2262,2324,2394,2456,3178],bl=breaks.length,gy=jy+621,leapJ=-14,jp=breaks[0],jm,jump,leap,leapG,march,n,i;for(i=1;i<bl;i++){jm=breaks[i];jump=jm-jp;if(jy<jm)break;leapJ=leapJ+div(jump,33)*8+div(mod(jump,33),4);jp=jm;}n=jy-jp;leapJ=leapJ+div(n,33)*8+div(mod(n,33)+3,4);if(mod(jump,33)===4&&jump-n===4)leapJ+=1;leapG=div(gy,4)-div((div(gy,100)+1)*3,4)-150;march=20+leapJ-leapG;if(jump-n<6)n=n-jump+div(jump+4,33)*33;leap=mod(mod(n+1,33)-1,4);if(leap===-1)leap=4;return{leap:leap,gy:gy,march:march};}
 function g2d(gy,gm,gd){var d=div((gy+div(gm-8,6)+100100)*1461,4)+div(153*mod(gm+9,12)+2,5)+gd-34840408;d=d-div(div(gy+100100+div(gm-8,6),100)*3,4)+752;return d;}
@@ -115,20 +110,22 @@ setInterval(updateHeaderDateTime,1000);
 const sidebarNav=document.getElementById("mainNavigation");
 const sidebarToggle=document.getElementById("sidebarToggle");
 const sidebarClose=document.getElementById("sidebarClose");
+const sidebarBackdrop=document.getElementById("sidebarBackdrop");
 function setSidebarCollapsed(collapsed){
   if(!sidebarNav||!sidebarToggle)return;
-  const desktop=window.matchMedia("(min-width: 1101px)").matches;
-  sidebarNav.classList.toggle("is-compact",desktop&&collapsed);
-  sidebarNav.classList.toggle("is-collapsed",!desktop&&collapsed);
-  sidebarNav.setAttribute("aria-hidden",String(!desktop&&collapsed));
+  sidebarNav.classList.toggle("is-collapsed",collapsed);
+  sidebarNav.inert=collapsed;
+  sidebarNav.setAttribute("aria-hidden",String(collapsed));
   sidebarToggle.setAttribute("aria-expanded",String(!collapsed));
-  sidebarToggle.setAttribute("aria-label",collapsed?"باز کردن فهرست":"جمع کردن فهرست");
-  sidebarToggle.setAttribute("title",collapsed?"باز کردن فهرست":"جمع کردن فهرست");
+  sidebarToggle.setAttribute("aria-label",collapsed?"باز کردن فهرست اوراق بدهی":"بستن فهرست اوراق بدهی");
+  sidebarToggle.setAttribute("title",collapsed?"باز کردن فهرست اوراق بدهی":"بستن فهرست اوراق بدهی");
+  if(sidebarBackdrop)sidebarBackdrop.hidden=collapsed;
   document.body.classList.toggle("sidebar-collapsed",collapsed);
-  document.body.classList.toggle("sidebar-compact",desktop&&collapsed);
 }
-if(sidebarToggle)sidebarToggle.addEventListener("click",()=>{const collapsed=sidebarNav.classList.contains("is-collapsed")||sidebarNav.classList.contains("is-compact");setSidebarCollapsed(!collapsed);if(collapsed){const active=sidebarNav.querySelector(".tab.active");if(active)active.focus({preventScroll:true});}else sidebarToggle.focus({preventScroll:true});});
+if(sidebarToggle)sidebarToggle.addEventListener("click",()=>{const collapsed=sidebarNav.classList.contains("is-collapsed");setSidebarCollapsed(!collapsed);if(collapsed){const active=sidebarNav.querySelector(".tab.active");if(active)active.focus({preventScroll:true});}});
 if(sidebarClose)sidebarClose.addEventListener("click",()=>{setSidebarCollapsed(true);sidebarToggle.focus({preventScroll:true});});
+if(sidebarBackdrop)sidebarBackdrop.addEventListener("click",()=>{setSidebarCollapsed(true);sidebarToggle.focus({preventScroll:true});});
+document.addEventListener("keydown",event=>{if(event.key==="Escape"&&sidebarNav&&!sidebarNav.classList.contains("is-collapsed")){setSidebarCollapsed(true);sidebarToggle.focus({preventScroll:true});}});
 setSidebarCollapsed(true);
 document.querySelectorAll(".tab").forEach(b=>b.onclick=()=>{
   document.querySelectorAll(".tab").forEach(x=>x.classList.remove("active"));
@@ -136,7 +133,7 @@ document.querySelectorAll(".tab").forEach(b=>b.onclick=()=>{
   b.classList.add("active");
   document.getElementById(b.dataset.tab).classList.add("active");
   if(b.dataset.tab==="history")loadMarketHistoryDays();
-  if(window.matchMedia("(max-width: 1100px)").matches)setSidebarCollapsed(true);
+  if(!sidebarNav.classList.contains("is-collapsed")){setSidebarCollapsed(true);sidebarToggle.focus({preventScroll:true});}
 });
 document.querySelectorAll("[data-settings-section]").forEach(button=>button.addEventListener("click",()=>{const target=button.dataset.settingsSection;document.querySelectorAll("[data-settings-section]").forEach(item=>{const active=item===button;item.classList.toggle("active",active);item.setAttribute("aria-pressed",String(active));});document.querySelectorAll(".settings-panel").forEach(panel=>{const active=panel.id==="settings-"+target+"-panel";panel.hidden=!active;panel.classList.toggle("active",active);});}));
 const reportPreferencesForm=document.getElementById("reportPreferencesForm");
@@ -382,7 +379,6 @@ function renderBondInfo(){
     <div class="pro-card"><span>کوپن باقی‌مانده</span><b>${futureCoupons.length?faNum(futureCoupons.length):schedule.length?"۰":"—"}</b><small>دوره تا سررسید</small></div>
     <div class="pro-card"><span>پرداخت بعدی</span><b>${paymentText}</b></div>
     <div class="pro-card"><span>جمع کوپن سالانه</span><b>${annualCoupon==null?"—":Math.round(annualCoupon).toLocaleString("fa-IR")}</b><small>ریال به ازای هر ورقه</small></div>
-    <div class="pro-card"><span>سوابق سود روزانه</span><b>${faNum(profits.filter(p=>p.s===currentBond).length)}</b><small>رکورد ثبت‌شده</small></div>
   </div>`;
   document.getElementById("nextCouponBadge").textContent="پرداخت بعدی: "+paymentText;
   renderCouponsPerBond();
@@ -571,8 +567,8 @@ function marketHistoryTime(value){if(!value)return"—";const parsed=new Date(va
 function marketHistoryPercent(value){const number=Number(value);if(!Number.isFinite(number))return"—";return`${number>0?"+":""}${number.toLocaleString("fa-IR",{maximumFractionDigits:2})}٪`;}
 function marketDetailsKey(row){const code=String(apiField(row,["insCode","inscode"])||"").trim();if(code)return code;const symbol=String(apiField(row,["symbol","lVal18AFC","lva"])||"").trim();return symbol?"symbol:"+normalizedKey(symbol):"";}
 function marketRowMatchesDetailsKey(row,key){const value=String(key||"");if(value.startsWith("symbol:"))return normalizedKey(apiField(row,["symbol","lVal18AFC","lva"])||"")===value.slice(7);return String(apiField(row,["insCode","inscode"])||"")===value;}
-function marketHistoryDayButtonLabel(day){const state=day.status==="finalized"?"نهایی‌شده":day.status==="no_data"?"بدون داده":"در انتظار ثبت";return`<button type="button" class="market-history-day-button${day.date===selectedMarketHistoryDate?" is-selected":""}" data-market-history-date="${escapeHtml(day.date)}" aria-pressed="${day.date===selectedMarketHistoryDate}"><span><b>${escapeHtml(formatJalali(day.date))}</b><small>${escapeHtml(state)}</small></span><span class="market-history-day-count">${day.status==="no_data"?"۰":"۱"} تصویر</span></button>`;}
-function renderMarketHistoryDays(){const container=document.getElementById("marketHistoryDays");if(!container)return;if(!marketHistoryDays.length){container.innerHTML='<div class="market-history-empty">هنوز سابقه‌ای ثبت نشده است. نخستین ثبت پس از استقرار نسخهٔ جدید انجام می‌شود.</div>';return;}container.innerHTML=marketHistoryDays.map(marketHistoryDayButtonLabel).join("");}
+function marketHistoryDayButtonLabel(day){const state=day.status==="finalized"?"نهایی‌شده":day.status==="no_data"?"بدون داده":"در انتظار ثبت",date=escapeHtml(day.date),label=escapeHtml(faNum(formatJalali(day.date))),count=faNum(Number(day.captureCount)||0),selected=day.date===selectedMarketHistoryDate;return`<div class="market-history-day${selected?" is-selected":""}"><button type="button" class="market-history-day-button${selected?" is-selected":""}" data-market-history-date="${date}" aria-pressed="${selected}"><span class="market-history-day-icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><rect x="3" y="5" width="18" height="16" rx="3"/><path d="M7 3v4M17 3v4M3 10h18"/></svg></span><span class="market-history-day-info"><b>${label}</b><small>${escapeHtml(state)} <span aria-hidden="true">·</span> ${count} تصویر</small></span></button>${currentAuthUser?.role==="admin"?`<button type="button" class="market-history-day-delete" data-delete-market-history-date="${date}" aria-label="حذف سابقه ${label}" title="حذف سابقه این روز"><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13M10 11v5M14 11v5"/></svg></button>`:""}</div>`;}
+function renderMarketHistoryDays(){const container=document.getElementById("marketHistoryDays"),count=document.getElementById("marketHistoryDaysCount");if(count)count.textContent=faNum(marketHistoryDays.length)+" روز";if(!container)return;if(!marketHistoryDays.length){container.innerHTML='<div class="market-history-empty">هنوز سابقه‌ای ثبت نشده است.</div>';return;}container.innerHTML=marketHistoryDays.map(marketHistoryDayButtonLabel).join("");}
 function marketHistoryStat(label,value,detail=""){return`<div class="market-history-stat"><span>${escapeHtml(label)}</span><b>${value}</b>${detail?`<small>${escapeHtml(detail)}</small>`:""}</div>`;}
 function renderMarketHistoryDay(archive){
   const target=document.getElementById("marketHistoryDetail");if(!target)return;
@@ -588,19 +584,31 @@ function renderMarketHistoryDay(archive){
   target.innerHTML=`<div class="market-history-day-head"><div><span class="eyebrow">${escapeHtml(state)}</span><h3>${escapeHtml(formatJalali(archive.date))}</h3><p>${isScheduled?`ثبت در ساعت ${faNum(backupTime)} به وقت تهران`:"زمان آخرین تصویر سابقهٔ قبلی"} · ${escapeHtml(time)}</p></div><span class="market-history-status-pill${archive.status==="finalized"?" is-final":""}">${escapeHtml(archive.status==="finalized"?"نهایی‌شده":"ثبت‌شده")}</span></div><div class="market-history-stats">${marketHistoryStat("نمادهای معامله‌شده",faNum(tradedRows.length))}${marketHistoryStat("حجم معامله‌شده",formatMarketNumber(totalVolume))}${marketHistoryStat("ارزش معامله‌شده (میلیون تومان)",formatMarketNumber(totalValue/10000000,1))}${marketHistoryStat("کل نمادهای دریافت‌شده",faNum((latest.snapshot&&latest.snapshot.count)||allRows.length))}</div><section class="market-history-section"><div class="market-history-section-heading"><h4>همهٔ نمادهای معامله‌شده در نمای کامل بازار</h4><span>${faNum(tradedRows.length)} نماد · همان فیلتر بازار زنده</span></div><div class="table-scroll market-history-table-scroll"><table class="market-history-table"><thead><tr><th>نماد</th><th>جزئیات</th><th>تابلو</th><th>دستهٔ اوراق</th><th>آخرین قیمت</th><th>قیمت پایانی</th><th>تغییر روز</th><th>حجم معامله</th><th>تاریخ و زمان معامله</th><th>سررسید</th><th>YTM</th><th>امتیاز</th></tr></thead><tbody>${tableRows||'<tr><td colspan="12">برای این روز نماد معامله‌شده‌ای در تصویر ذخیره‌شده وجود ندارد.</td></tr>'}</tbody></table></div></section><p class="market-history-footnote">گزارش بر اساس داده‌های تجمیعی بازار است و ریز هر اجرای سفارش منفرد را نمایش نمی‌دهد.</p>`;
 }async function fetchMarketHistoryArchive(dayKey){
   if(marketHistoryArchiveCache.has(dayKey)){const cached=marketHistoryArchiveCache.get(dayKey);marketHistoryArchiveCache.delete(dayKey);marketHistoryArchiveCache.set(dayKey,cached);return cached;}
+  const revision=marketHistoryCacheRevision;
   const response=await fetch("/api/market-history/day?date="+encodeURIComponent(dayKey),{cache:"no-store"}),payload=await response.json();
   if(!response.ok||!payload.success||!payload.day)throw new Error(payload.message||"سابقهٔ این روز دریافت نشد.");
+  if(revision!==marketHistoryCacheRevision)throw new Error("فهرست آرشیو تغییر کرده است.");
   marketHistoryArchiveCache.set(dayKey,payload.day);while(marketHistoryArchiveCache.size>10)marketHistoryArchiveCache.delete(marketHistoryArchiveCache.keys().next().value);return payload.day;
 }
 async function loadMarketHistoryDay(dayKey){
   const status=document.getElementById("marketHistoryStatus"),detail=document.getElementById("marketHistoryDetail");if(!dayKey)return;
   selectedMarketHistoryDate=dayKey;renderMarketHistoryDays();if(status)status.textContent="در حال خواندن سابقهٔ "+formatJalali(dayKey)+"…";
   if(detail)detail.innerHTML='<div class="market-history-empty">در حال بارگذاری گزارش روز…</div>';
-  try{const archive=await fetchMarketHistoryArchive(dayKey);applyMarketArchiveView(archive);if(status)status.textContent="گزارش بازار به‌روزرسانی شد.";}
-  catch(error){if(status)status.textContent=error.message||"اتصال به سابقهٔ بازار برقرار نشد.";if(detail)detail.innerHTML='<div class="market-history-empty">بارگذاری گزارش انجام نشد؛ دوباره تازه‌سازی کنید.</div>';}
+  try{const archive=await fetchMarketHistoryArchive(dayKey);if(selectedMarketHistoryDate!==dayKey)return;applyMarketArchiveView(archive);if(status)status.textContent="گزارش بازار به‌روزرسانی شد.";}
+  catch(error){if(selectedMarketHistoryDate!==dayKey)return;if(status)status.textContent=error.message||"اتصال به سابقهٔ بازار برقرار نشد.";if(detail)detail.innerHTML='<div class="market-history-empty">بارگذاری گزارش انجام نشد؛ دوباره تازه‌سازی کنید.</div>';}
 }
-async function loadMarketHistoryDays(){if(marketHistoryLoadActive)return;marketHistoryLoadActive=true;const status=document.getElementById("marketHistoryStatus");if(status)status.textContent="در حال دریافت فهرست روزهای ثبت‌شده…";try{const response=await fetch("/api/market-history/days",{cache:"no-store"});const payload=await response.json();if(!response.ok||!payload.success)throw new Error(payload.message||"فهرست سابقه دریافت نشد.");marketHistoryDays=Array.isArray(payload.days)?payload.days:[];if(!marketHistoryDays.some(day=>day.date===selectedMarketHistoryDate))selectedMarketHistoryDate=marketHistoryDays.length?marketHistoryDays[0].date:"";renderMarketHistoryDays();renderMarketHistoryDateOptions();if(selectedMarketHistoryDate&&document.getElementById("history")?.classList.contains("active"))await loadMarketHistoryDay(selectedMarketHistoryDate);else{const detail=document.getElementById("marketHistoryDetail");if(detail)detail.innerHTML='<div class="market-history-empty">برای دیدن گزارش، یک تاریخ را از فهرست یا نمای کامل بازار انتخاب کنید.</div>';if(status)status.textContent=marketHistoryDays.length?"برای مشاهدهٔ یک روز، تاریخ را انتخاب کنید.":"روزهای بازار از زمان استقرار نسخهٔ جدید ثبت می‌شوند.";}}catch(error){if(status)status.textContent=error.message||"اتصال به سرویس سابقه برقرار نشد.";}finally{marketHistoryLoadActive=false;}}
-const marketHistoryDaysNode=document.getElementById("marketHistoryDays");if(marketHistoryDaysNode)marketHistoryDaysNode.addEventListener("click",event=>{const button=event.target.closest("[data-market-history-date]");if(button)loadMarketHistoryDay(button.dataset.marketHistoryDate);});
+async function loadMarketHistoryDays(){if(marketHistoryLoadActive)return;marketHistoryLoadActive=true;const revision=marketHistoryCacheRevision,status=document.getElementById("marketHistoryStatus");if(status)status.textContent="در حال دریافت فهرست روزهای ثبت‌شده…";try{const response=await fetch("/api/market-history/days",{cache:"no-store"});const payload=await response.json();if(!response.ok||!payload.success)throw new Error(payload.message||"فهرست سابقه دریافت نشد.");if(revision!==marketHistoryCacheRevision)return;marketHistoryDays=Array.isArray(payload.days)?payload.days:[];if(!marketHistoryDays.some(day=>day.date===selectedMarketHistoryDate))selectedMarketHistoryDate=marketHistoryDays.length?marketHistoryDays[0].date:"";renderMarketHistoryDays();renderMarketHistoryDateOptions();if(selectedMarketHistoryDate&&document.getElementById("history")?.classList.contains("active"))await loadMarketHistoryDay(selectedMarketHistoryDate);else{const detail=document.getElementById("marketHistoryDetail");if(detail)detail.innerHTML='<div class="market-history-empty">برای دیدن گزارش، یک تاریخ را از فهرست یا نمای کامل بازار انتخاب کنید.</div>';if(status)status.textContent=marketHistoryDays.length?"برای مشاهدهٔ یک روز، تاریخ را انتخاب کنید.":"روزهای بازار از زمان استقرار نسخهٔ جدید ثبت می‌شوند.";}}catch(error){if(revision===marketHistoryCacheRevision&&status)status.textContent=error.message||"اتصال به سرویس سابقه برقرار نشد.";}finally{marketHistoryLoadActive=false;}}
+async function deleteMarketHistoryDay(dayKey,button){
+  if(!window.confirm(`سابقهٔ بازار ${faNum(formatJalali(dayKey))} حذف شود؟ این کار برگشت‌پذیر نیست.`))return;
+  const status=document.getElementById("marketHistoryStatus");button.disabled=true;
+  try{const response=await fetch("/api/market-history/delete",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({date:dayKey})}),payload=await response.json();if(!response.ok||!payload.success)throw new Error(payload.message||"حذف سابقه انجام نشد.");
+    marketHistoryCacheRevision++;marketHistoryArchiveCache.delete(dayKey);marketHistoryDays=marketHistoryDays.filter(day=>day.date!==dayKey);
+    if(marketArchiveViewData?.date===dayKey)returnToLiveMarket();
+    if(selectedMarketHistoryDate===dayKey){selectedMarketHistoryDate="";const detail=document.getElementById("marketHistoryDetail");if(detail)detail.innerHTML='<div class="market-history-empty">برای دیدن گزارش، یک تاریخ را انتخاب کنید.</div>';}
+    renderMarketHistoryDays();renderMarketHistoryDateOptions();if(status)status.textContent=`سابقهٔ ${faNum(formatJalali(dayKey))} حذف شد.`;
+  }catch(error){if(status)status.textContent=error.message||"ارتباط با سرور برقرار نشد.";button.disabled=false;}
+}
+const marketHistoryDaysNode=document.getElementById("marketHistoryDays");if(marketHistoryDaysNode)marketHistoryDaysNode.addEventListener("click",event=>{const remove=event.target.closest("[data-delete-market-history-date]");if(remove){deleteMarketHistoryDay(remove.dataset.deleteMarketHistoryDate,remove);return;}const button=event.target.closest("[data-market-history-date]");if(button)loadMarketHistoryDay(button.dataset.marketHistoryDate);});
 const marketHistoryRefreshButton=document.getElementById("marketHistoryRefresh");if(marketHistoryRefreshButton)marketHistoryRefreshButton.addEventListener("click",loadMarketHistoryDays);
 function invalidateMarketViewCaches(){relativeScoreRowsCache=null;relativeScoreIfbCache=null;marketChartRowsCache=null;marketChartIfbCache=null;marketSummaryRowsCache=null;marketSummaryIfbCache=null;}
 function renderMarketHistoryDateOptions(){
@@ -1272,216 +1280,8 @@ async function openDebtMarketDetails(insCode) {
   })();
   await Promise.all([infoTask, holdersTask]);
 }
-function dailyProfitHeaderKey(value){
-  const header=faToEn(String(value==null?"":value)).toLowerCase().replace(/ي/g,"ی").replace(/ك/g,"ک").replace(/[\s_\-().:]/g,"");
-  if(header==="isin"||header.includes("isin")||header==="شناسهبینالمللی")return "isin";
-  if(["symbol","symbolname","bondname","instrumentname","نماد","نامنماد","ناماوراق","نامورقه"].includes(header))return "symbol";
-  if(header==="date"||header.includes("date")||header.includes("تاریخ"))return "date";
-  if(header==="profit"||header==="dailyprofit"||header.includes("dailyprofit")||header.includes("سودروزانه"))return "profit";
-  return "";
-}
-function normalizeDailyProfitIsin(value){
-  const isin=faToEn(String(value==null?"":value)).trim().replace(/\s+/g,"").toUpperCase();
-  const match=(window.bondDatabaseItems||[]).find(item=>[item.isin,...(item.isins||[])].some(code=>String(code||'').trim().toUpperCase()===isin));
-  return match&&match.isin?String(match.isin).trim().toUpperCase():isin;
-}
-function parseDailyProfitDate(value){
-  const date=normDate(value);
-  if(!/^\d{4}-\d{2}-\d{2}$/.test(date))return "";
-  const parts=date.split("-").map(Number),check=new Date(Date.UTC(parts[0],parts[1]-1,parts[2]));
-  return check.getUTCFullYear()===parts[0]&&check.getUTCMonth()===parts[1]-1&&check.getUTCDate()===parts[2]?date:"";
-}
-function reportDailyProfitImport(message,isError){
-  const report=document.getElementById("dailyProfitImportReport");
-  if(!report)return;
-  report.textContent=message;
-  report.hidden=false;
-  report.classList.toggle("is-error",Boolean(isError));
-}
-function renderDailyProfitTable(){
-  const body=document.getElementById("dailyProfitTable");
-  if(!body)return;
-  const query=normalizedKey((document.getElementById("dailyProfitSearch")||{}).value||"");
-  let selectedIsin=normalizeDailyProfitIsin(dailyProfitSelectedIsin);
-  let selectedRecord=selectedIsin?dailyProfitRecords.find(record=>normalizeDailyProfitIsin(record.isin)===selectedIsin):null;
-  if(selectedIsin&&!selectedRecord){dailyProfitSelectedIsin="";selectedIsin="";}
-  const count=document.getElementById("dailyProfitCount");
-  const symbolsCount=document.getElementById("dailyProfitSymbols");
-
-  const filterState=document.getElementById("dailyProfitFilterState");
-  const tableHead=document.getElementById("dailyProfitHeadRow");
-
-  const historyTitle=document.getElementById("dailyProfitHistoryTitle");
-  const historyCard=document.querySelector(".daily-profit-history-card");
-  const importCard=document.querySelector(".daily-profit-import-card");
-  const pageHeading=document.querySelector(".daily-profit-heading");
-
-  if(count)count.textContent=faNum(dailyProfitRecords.length);
-  if(symbolsCount)symbolsCount.textContent=faNum(new Set(dailyProfitRecords.map(record=>normalizeDailyProfitIsin(record.isin))).size);
-
-  if(filterState){
-    filterState.hidden=!selectedRecord;
-    filterState.innerHTML=selectedRecord?'<span>جدول سود روزانهٔ نماد <b>'+escapeHtml(selectedRecord.symbol||"—")+'</b></span><button type="button" onclick="clearDailyProfitSymbolFilter()">بازگشت به فهرست نمادها</button>':"";
-  }
-  if(historyTitle)historyTitle.textContent=selectedRecord?"جدول سود روزانهٔ "+(selectedRecord.symbol||"نماد"):"نمادهای بارگذاری‌شده";
-  const detailView=Boolean(selectedRecord);
-  if(historyCard)historyCard.classList.toggle("is-detail-view",detailView);
-  if(importCard)importCard.classList.toggle("is-hidden",detailView);
-  if(pageHeading)pageHeading.classList.toggle("is-detail-view",detailView);
-  const profitText=value=>{
-    if(value==null||value==="")return "—";
-    const profit=Number(value);
-    return Number.isFinite(profit)?profit.toLocaleString("fa-IR",{maximumFractionDigits:4}):"—";
-  };
-  if(selectedIsin){
-    if(tableHead)tableHead.innerHTML="<th>تاریخ</th><th>سود روزانه (ریال)</th><th>عملیات</th>";
-    const rows=dailyProfitRecords.map((record,index)=>({record,index})).filter(item=>{
-      if(normalizeDailyProfitIsin(item.record.isin)!==selectedIsin)return false;
-      const values=[item.record.isin,canonicalBondSymbol(item.record),item.record.date];
-      return !query||values.some(value=>normalizedKey(value||"").includes(query));
-    }).sort((a,b)=>String(b.record.date||"").localeCompare(String(a.record.date||"")));
-    body.innerHTML=rows.map(item=>{
-      const record=item.record;
-      return '<tr><td>'+escapeHtml(record.date?formatJalali(record.date):"—")+'</td><td class="daily-profit-value">'+profitText(record.profit)+'</td><td><button type="button" class="daily-profit-delete" onclick="removeDailyProfitRecord('+item.index+')" aria-label="حذف رکورد سود روزانه">حذف</button></td></tr>';
-    }).join("")||'<tr><td colspan="3" class="daily-profit-empty">رکوردی برای این نماد پیدا نشد.</td></tr>';
-    return;
-  }
-  if(tableHead)tableHead.innerHTML="<th>ISIN</th><th>نام نماد</th><th>آخرین تاریخ ثبت</th><th>سود روز جاری (ریال)</th><th>عملیات</th>";
-  const todayIso=parseDailyProfitDate(jalToday());
-  const symbolMap=new Map();
-  dailyProfitRecords.forEach(record=>{
-    const isin=normalizeDailyProfitIsin(record.isin);
-    if(!isin)return;
-    let item=symbolMap.get(isin);
-    if(!item){item={isin:isin,symbol:canonicalBondSymbol(record)||"—",latestRecord:record,todayRecord:null};symbolMap.set(isin,item);}
-    if(String(record.date||"")>=String(item.latestRecord.date||"")){item.latestRecord=record;item.symbol=canonicalBondSymbol(record)||item.symbol;}
-    if(String(record.date||"")===todayIso)item.todayRecord=record;
-  });
-
-
-  const items=Array.from(symbolMap.values()).filter(item=>{
-
-    const values=[item.isin,item.symbol];
-    return !query||values.some(value=>normalizedKey(value||"").includes(query));
-  }).sort((a,b)=>String(a.symbol||"").localeCompare(String(b.symbol||""),"fa"));
-  body.innerHTML=items.map(item=>{
-
-
-
-    return '<tr><td class="daily-profit-is-in" dir="ltr">'+escapeHtml(item.isin)+'</td><td><button type="button" class="daily-profit-symbol-button" data-daily-profit-symbol="'+escapeHtml(item.isin)+'" aria-label="نمایش جدول سود روزانه '+escapeHtml(item.symbol)+'">'+escapeHtml(item.symbol)+'</button></td><td>'+escapeHtml(item.latestRecord.date?formatJalali(item.latestRecord.date):"—")+'</td><td class="daily-profit-value">'+profitText(item.todayRecord?item.todayRecord.profit:null)+'</td><td><button type="button" class="daily-profit-symbol-delete" data-delete-daily-profit-symbol="'+escapeHtml(item.isin)+'" aria-label="حذف همهٔ سوابق نماد '+escapeHtml(item.symbol)+'" title="حذف کامل نماد">حذف نماد</button></td></tr>';
-  }).join("")||(dailyProfitRecords.length?'<tr><td colspan="5" class="daily-profit-empty">نمادی با این جست‌وجو پیدا نشد.</td></tr>':'<tr><td colspan="5" class="daily-profit-empty">هنوز نمادی بارگذاری نشده است.</td></tr>');
-}
-function selectDailyProfitSymbol(isin){
-  dailyProfitSelectedIsin=normalizeDailyProfitIsin(isin);
-  const search=document.getElementById("dailyProfitSearch");
-  if(search)search.value="";
-  renderDailyProfitTable();
-  const filterState=document.getElementById("dailyProfitFilterState");
-  if(filterState&&!filterState.hidden)filterState.scrollIntoView({behavior:"smooth",block:"nearest"});
-}
-function clearDailyProfitSymbolFilter(){
-  dailyProfitSelectedIsin="";
-  renderDailyProfitTable();
-}
-function removeDailyProfitRecord(index){
-  index=Number(index);
-  if(!Number.isInteger(index)||index<0||index>=dailyProfitRecords.length)return;
-  const next=dailyProfitRecords.slice();
-  next.splice(index,1);
-  try{localStorage.setItem("fintelmp_daily_profit_v1",JSON.stringify(next));}
-  catch(error){reportDailyProfitImport("ذخیرهٔ تغییر در مرورگر انجام نشد.",true);return;}
-  dailyProfitRecords=next;
-  renderDailyProfitTable();
-}
-function removeDailyProfitSymbol(isin){
-  const normalizedIsin=normalizeDailyProfitIsin(isin);
-  if(!normalizedIsin)return;
-  const record=dailyProfitRecords.find(item=>normalizeDailyProfitIsin(item.isin)===normalizedIsin);
-  if(!record)return;
-  const symbol=record.symbol||normalizedIsin;
-  const removedCount=dailyProfitRecords.filter(item=>normalizeDailyProfitIsin(item.isin)===normalizedIsin).length;
-  const confirmation="تمام "+faNum(removedCount)+" سابقهٔ سود روزانهٔ نماد "+symbol+" به‌طور کامل از حافظهٔ این مرورگر حذف شود؟ این کار برگشت‌پذیر نیست.";
-  if(!window.confirm(confirmation))return;
-  const next=dailyProfitRecords.filter(item=>normalizeDailyProfitIsin(item.isin)!==normalizedIsin);
-  let remainingArchived=[];
-  try{
-    const savedArchives=JSON.parse(localStorage.getItem("fintelmp_daily_profit_archived_v1")||"[]");
-    if(Array.isArray(savedArchives))remainingArchived=savedArchives.filter(value=>normalizeDailyProfitIsin(value)!==normalizedIsin);
-  }catch(error){}
-  try{
-    if(remainingArchived.length)localStorage.setItem("fintelmp_daily_profit_archived_v1",JSON.stringify(remainingArchived));
-    else localStorage.removeItem("fintelmp_daily_profit_archived_v1");
-    localStorage.setItem("fintelmp_daily_profit_v1",JSON.stringify(next));
-  }catch(error){reportDailyProfitImport("ذخیرهٔ تغییر در مرورگر انجام نشد.",true);return;}
-  dailyProfitRecords=next;
-  if(normalizeDailyProfitIsin(dailyProfitSelectedIsin)===normalizedIsin)dailyProfitSelectedIsin="";
-  renderDailyProfitTable();
-  reportDailyProfitImport("تمام سوابق نماد "+symbol+" از حافظهٔ مرورگر حذف شد.",false);
-}
-async function downloadDailyProfitTemplate(){
-  try { await ensureXlsxLoaded(); } catch (error) { reportDailyProfitImport("بارگذاری ابزار اکسل انجام نشد. اتصال اینترنت را بررسی و دوباره تلاش کنید.", true); return; }
-  if(typeof XLSX==="undefined"){reportDailyProfitImport("کتابخانهٔ اکسل بارگذاری نشده است.",true);return;}
-  const sheet=XLSX.utils.aoa_to_sheet([["ISIN","نام نماد","تاریخ","سود روزانه"]]);
-  sheet["!cols"]=[{wch:22},{wch:22},{wch:16},{wch:18}];
-  const workbook=XLSX.utils.book_new();
-  XLSX.utils.book_append_sheet(workbook,sheet,"سود روزانه");
-  XLSX.writeFile(workbook,"Fintelmp-daily-profit-template.xlsx");
-}
-async function uploadDailyProfitExcel(input){
-  const file=input&&input.files&&input.files[0];
-  if(!file)return;
-  const fileName=document.getElementById("dailyProfitFileName");
-  if(fileName)fileName.textContent=file.name;
-  try { await ensureXlsxLoaded(); } catch (error) { reportDailyProfitImport("بارگذاری ابزار اکسل انجام نشد. اتصال اینترنت را بررسی و دوباره تلاش کنید.", true); input.value=""; return; }
-  if(typeof XLSX==="undefined"){reportDailyProfitImport("کتابخانهٔ اکسل بارگذاری نشده است. اتصال اینترنت را بررسی کنید.",true);input.value="";return;}
-  const reader=new FileReader();
-  reader.onload=function(event){
-    try{
-      const workbook=XLSX.read(event.target.result,{type:"array"});
-      const sheetName=workbook.SheetNames[0];
-      if(!sheetName)throw new Error("برگه‌ای در فایل پیدا نشد.");
-      const data=XLSX.utils.sheet_to_json(workbook.Sheets[sheetName],{header:1,defval:"",raw:true});
-      let headerIndex=-1,columns={};
-      for(let rowIndex=0;rowIndex<Math.min(data.length,10);rowIndex++){
-        const candidate={};
-        (data[rowIndex]||[]).forEach((cell,columnIndex)=>{const key=dailyProfitHeaderKey(cell);if(key&&candidate[key]===undefined)candidate[key]=columnIndex;});
-        if(["isin","symbol","date","profit"].every(key=>candidate[key]!==undefined)){headerIndex=rowIndex;columns=candidate;break;}
-      }
-      if(headerIndex<0){reportDailyProfitImport("ستون‌های لازم پیدا نشد. فایل باید شامل ISIN، نام نماد، تاریخ و سود روزانه باشد.",true);return;}
-      const next=dailyProfitRecords.slice(),indexByKey=new Map(next.map((record,index)=>[normalizeDailyProfitIsin(record.isin)+"|"+record.date,index]));
-      let added=0,updated=0,invalid=0;
-      for(let rowIndex=headerIndex+1;rowIndex<data.length;rowIndex++){
-        const row=data[rowIndex]||[];
-        if(row.every(value=>String(value==null?"":value).trim()===""))continue;
-        const isin=String(row[columns.isin]==null?"":row[columns.isin]).trim();
-        const symbol=String(row[columns.symbol]==null?"":row[columns.symbol]).trim();
-        const date=parseDailyProfitDate(row[columns.date]);
-        const rawProfit=faToEn(String(row[columns.profit]==null?"":row[columns.profit])).replace(/[٬،,]/g,"").replace(/\s/g,"");
-        const profit=rawProfit===""?NaN:Number(rawProfit);
-        if(!isin||!symbol||!date||!Number.isFinite(profit)){invalid++;continue;}
-        const normalizedIsin=normalizeDailyProfitIsin(isin),key=normalizedIsin+"|"+date,existing=indexByKey.get(key);
-        const record={isin:normalizedIsin,symbol:symbol,date:date,profit:profit,updatedAt:jalToday()};
-        if(existing!==undefined){next[existing]=record;updated++;}
-        else{indexByKey.set(key,next.length);next.push(record);added++;}
-      }
-      if(added+updated===0){reportDailyProfitImport("رکورد معتبری برای ثبت پیدا نشد. ردیف‌های نامعتبر: "+faNum(invalid),true);return;}
-      try{localStorage.setItem("fintelmp_daily_profit_v1",JSON.stringify(next));}
-      catch(error){reportDailyProfitImport("ذخیرهٔ اطلاعات در مرورگر انجام نشد. فضای ذخیره‌سازی مرورگر را بررسی کنید.",true);return;}
-      dailyProfitRecords=next;
-      dailyProfitSelectedIsin="";
-      const dailyProfitSearch=document.getElementById("dailyProfitSearch");if(dailyProfitSearch)dailyProfitSearch.value="";
-      renderDailyProfitTable();
-      reportDailyProfitImport("بارگذاری تجمعی انجام شد؛ سوابق قبلی حفظ شدند. رکورد جدید: "+faNum(added)+"، به‌روزرسانی‌شده: "+faNum(updated)+"، نامعتبر: "+faNum(invalid),false);
-    }catch(error){reportDailyProfitImport("خواندن فایل اکسل انجام نشد: "+(error&&error.message?error.message:"ساختار فایل نامعتبر است."),true);}
-  };
-  reader.onerror=function(){reportDailyProfitImport("خواندن فایل اکسل انجام نشد.",true);};
-  reader.readAsArrayBuffer(file);
-  input.value="";
-}
-const dailyProfitTableBody=document.getElementById("dailyProfitTable");
-if(dailyProfitTableBody)dailyProfitTableBody.addEventListener("click",event=>{const deleteButton=event.target.closest("[data-delete-daily-profit-symbol]");if(deleteButton){removeDailyProfitSymbol(deleteButton.dataset.deleteDailyProfitSymbol);return;}const button=event.target.closest("[data-daily-profit-symbol]");if(button)selectDailyProfitSymbol(button.dataset.dailyProfitSymbol);});
-window.addEventListener('bond-database-updated',()=>{invalidateMarketViewCaches();renderBondDropIfOpen();renderBondInfo();renderTable();renderDebtMarketTable();renderDailyProfitTable();});
-loadAuthSettings();initBondSelect();renderBondInfo();renderTable();renderDebtMarketTable();renderDailyProfitTable();
+window.addEventListener('bond-database-updated',()=>{invalidateMarketViewCaches();renderBondDropIfOpen();renderBondInfo();renderTable();renderDebtMarketTable();});
+loadAuthSettings().then(renderMarketHistoryDays);initBondSelect();renderBondInfo();renderTable();renderDebtMarketTable();
 loadMarketHistoryDays();
 setMarketStatus("idle","قیمت‌های اولیه نمونه هستند");
 refreshLivePrices(false);

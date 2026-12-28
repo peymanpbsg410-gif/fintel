@@ -48,7 +48,7 @@ AUTH_PBKDF2_ROUNDS = 310_000
 MIN_PASSWORD_LENGTH = 12
 AUTH_LOGIN_WINDOW_SECONDS = 15 * 60
 AUTH_LOGIN_MAX_ATTEMPTS = 10
-STATIC_ASSET_PATHS = frozenset({"/", "/index.html", "/script.js", "/shareholders.js", "/ytm-calculator.js", "/bond-calculator.html", "/tablo-watch.html", "/tablo-watch.js", "/bond-database.js", "/calculator-messages.js", "/style.css", "/fjord-jade.css", "/fintelmp-logo.svg", "/market-symbols.svg"})
+STATIC_ASSET_PATHS = frozenset({"/", "/index.html", "/script.js", "/shareholders.js", "/ytm-calculator.js", "/bond-calculator.html", "/tablo-watch.html", "/tablo-watch.js", "/bond-yield.js", "/bond-database.js", "/calculator-messages.js", "/style.css", "/fjord-jade.css", "/fintelmp-logo.svg", "/market-symbols.svg"})
 _auth_lock = threading.Lock()
 _auth_sessions: dict[str, tuple[str, str, float]] = {}
 _auth_login_failures: dict[str, list[float]] = {}
@@ -719,6 +719,13 @@ _bond_sync_status = {"running": False, "message": ""}
 _bond_fields = ("name", "issueDate", "maturityDate", "couponRate", "couponIntervalMonths", "faceValue", "description", "firstCouponDate")
 
 
+def _bond_matured(value, today):
+    match = re.fullmatch(r"(1[2-5]\d\d)/(0[1-9]|1[0-2])/(0[1-9]|[12]\d|3[01])", _ifb_date(value))
+    if not match or (int(match[2]) > 6 and int(match[3]) > 30):
+        return False
+    return "".join(match.groups()) <= today
+
+
 def _bond_board_alias_pair(first, second):
     first, second = normalized_symbol(first), normalized_symbol(second)
     short, long = sorted((first, second), key=len)
@@ -997,7 +1004,8 @@ def start_bond_database_sync():
     def worker():
         try:
             result = _refresh_reference_data(require_ifb=True)
-            message = f"دریافت فرابورس پایان یافت؛ {result['count']} نماد بررسی شد."
+            message = (f"دریافت فرابورس پایان یافت؛ {result['count']} نماد بررسی شد، "
+                       f"{result['cached']} نماد از اطلاعات ذخیره‌شده استفاده کردند.")
         except Exception as exc:
             message = "دریافت فرابورس ناموفق بود: " + str(exc)
         with _bond_sync_lock:
@@ -1017,25 +1025,59 @@ def _refresh_reference_data(require_ifb: bool = False) -> dict:
         with _ifb_cache_lock:
             catalog = _ifb_catalog_cache[1] if _ifb_catalog_cache else {"data": []}
     catalog_by_symbol = {normalized_symbol(row.get("symbol")): row for row in catalog.get("data", [])}
+    saved_by_symbol = {}
+    manual_maturity_by_symbol = {}
+    for item in _get_reference_map(include_inactive=True).values():
+        key = normalized_symbol(item.get("symbol"))
+        if key:
+            saved_by_symbol.setdefault(key, {}).update({
+                field: value for field, value in item.items()
+                if field not in ("insCode", "isin", "symbol", "name", "category") and value not in (None, "")
+            })
+    for item in get_bond_database():
+        for symbol in (item.get("symbol"), *item.get("aliases", [])):
+            key = normalized_symbol(symbol)
+            if key:
+                saved = saved_by_symbol.setdefault(key, {})
+                saved.update({field: item[field] for field in _bond_fields if item.get(field) not in (None, "")})
+                if item.get("manual", {}).get("maturityDate"):
+                    manual_maturity_by_symbol[key] = item["manual"]["maturityDate"]
     try:
         makers = get_ifb_market_makers()
     except Exception:
         makers = {}
     now = datetime.now(TEHRAN_TZ).isoformat(timespec="seconds")
-    records = []
-    def make_record(target):
-        symbol = target["symbol"]
-        detail = dict(catalog_by_symbol.get(normalized_symbol(symbol), {}))
-        detail["marketMaker"] = makers.get(normalized_symbol(symbol))
-        if detail.get("ifbId"):
+    today = _jalali_day_key(datetime.now(TEHRAN_TZ).date())
+    def make_detail(symbol):
+        key = normalized_symbol(symbol)
+        current = catalog_by_symbol.get(key, {})
+        saved = saved_by_symbol.get(key, {})
+        if saved.get("ifbId") and current.get("ifbId") and str(saved["ifbId"]) != str(current["ifbId"]):
+            saved = {}
+        detail = dict(saved)
+        detail.update({field: value for field, value in current.items() if value not in (None, "")})
+        detail["marketMaker"] = makers.get(key) or detail.get("marketMaker")
+        rate = _number(detail.get("couponRate"))
+        complete = (all(detail.get(field) not in (None, "") for field in ("issueDate", "maturityDate"))
+                    and (_number(detail.get("faceValue")) or 0) > 0 and rate is not None
+                    and (rate == 0 or (_number(detail.get("couponIntervalMonths")) or 0) > 0))
+        maturity = manual_maturity_by_symbol.get(key) or detail.get("maturityDate")
+        if current.get("ifbId") and not complete and not _bond_matured(maturity, today):
             try:
-                detail.update(get_ifb_instrument_details(symbol))
+                detail.update({field: value for field, value in get_ifb_instrument_details(symbol).items() if value not in (None, "")})
             except Exception:
                 pass
-        return (target["insCode"], target.get("isin") or None, symbol, target.get("name"),
-                target.get("category") or "اوراق بدهی", json.dumps(detail, ensure_ascii=False, separators=(",", ":")), now)
+        return detail, bool(current.get("ifbId") and complete)
+    symbols = {normalized_symbol(target["symbol"]): target["symbol"] for target in targets}
     with ThreadPoolExecutor(max_workers=6) as executor:
-        records = list(executor.map(make_record, targets))
+        details = dict(zip(symbols, executor.map(make_detail, symbols.values())))
+    records = []
+    for target in targets:
+        symbol = target["symbol"]
+        detail, _ = details[normalized_symbol(symbol)]
+        records.append((target["insCode"], target.get("isin") or None, symbol, target.get("name"),
+                target.get("category") or "اوراق بدهی", json.dumps(detail, ensure_ascii=False, separators=(",", ":")), now)
+        )
     with _reference_db() as connection:
         connection.execute("UPDATE instruments SET active=0")
         connection.executemany("""INSERT INTO instruments
@@ -1044,7 +1086,7 @@ def _refresh_reference_data(require_ifb: bool = False) -> dict:
             name=excluded.name,category=excluded.category,static_json=excluded.static_json,
             active=1,updated_at=excluded.updated_at""", records)
     _bond_database_upsert_official(catalog, records)
-    return {"count": len(records), "updatedAt": now}
+    return {"count": len(records), "cached": sum(cached for _, cached in details.values()), "updatedAt": now}
 
 
 def _reference_data_collector() -> None:
@@ -1662,6 +1704,10 @@ def _history_archive_path(day_key: str) -> Path:
     return MARKET_HISTORY_DIR / f"{day_key}.json.gz"
 
 
+def _history_deleted_path(day_key: str) -> Path:
+    return MARKET_HISTORY_DIR / f"{day_key}.deleted"
+
+
 def _load_market_history_archive(day_key: str) -> dict | None:
     global _market_history_current_date, _market_history_current_archive
     if _market_history_current_date == day_key and _market_history_current_archive is not None:
@@ -1742,6 +1788,8 @@ def _record_market_history_snapshot(snapshot: dict, captured_at: datetime | None
     day_key = now.date().isoformat()
     captured_at_text = now.isoformat(timespec="seconds")
     with _market_history_lock:
+        if _history_deleted_path(day_key).exists():
+            return False
         archive = _load_market_history_archive(day_key)
         if archive and archive.get("status") in ("finalized", "no_data"):
             return False
@@ -1787,6 +1835,8 @@ def _finalize_market_history_day(day: date) -> None:
     day_key = day.isoformat()
     now_text = datetime.now(TEHRAN_TZ).isoformat(timespec="seconds")
     with _market_history_lock:
+        if _history_deleted_path(day_key).exists():
+            return
         archive = _load_market_history_archive(day_key)
         if archive is None:
             archive = {
@@ -2397,7 +2447,7 @@ def _market_history_collector() -> None:
                 try:
                     with _market_history_lock:
                         day_archive = _load_market_history_archive(now.date().isoformat())
-                    if not day_archive or day_archive.get("status") not in ("finalized", "no_data"):
+                    if not _history_deleted_path(now.date().isoformat()).exists() and (not day_archive or day_archive.get("status") not in ("finalized", "no_data")):
                         _schedule_market_history_capture(now)
                 except Exception as exc:
                     print(f"Could not schedule end-of-day history: {exc}")
@@ -2431,6 +2481,44 @@ def get_market_history_days() -> list[dict]:
                 except (OSError, ValueError):
                     continue
         return sorted(days, key=lambda item: item["date"], reverse=True)
+
+
+def delete_market_history_day(day_key: str) -> bool:
+    global _market_history_current_date, _market_history_current_archive
+    if not re.fullmatch(r"\d{4}-\d{2}-\d{2}", day_key):
+        raise ValueError("تاریخ انتخاب‌شده معتبر نیست.")
+    try:
+        requested_day = date.fromisoformat(day_key)
+    except ValueError:
+        raise ValueError("تاریخ انتخاب‌شده معتبر نیست.")
+    if requested_day < MARKET_HISTORY_START_DATE:
+        raise ValueError("تاریخ انتخاب‌شده معتبر نیست.")
+    with _market_history_lock:
+        days = get_market_history_days()
+        path = _history_archive_path(day_key)
+        if not path.is_file() and not any(item.get("date") == day_key for item in days):
+            return False
+        MARKET_HISTORY_DIR.mkdir(parents=True, exist_ok=True)
+        marker = _history_deleted_path(day_key)
+        marker.touch()
+        try:
+            path.unlink(missing_ok=True)
+        except OSError:
+            marker.unlink(missing_ok=True)
+            raise
+        if _market_history_current_date == day_key:
+            _market_history_current_date = None
+            _market_history_current_archive = None
+        index_path = MARKET_HISTORY_DIR / "index.json"
+        temporary = index_path.with_name(index_path.name + ".tmp")
+        try:
+            with temporary.open("w", encoding="utf-8", newline="\n") as index_file:
+                json.dump([item for item in days if item.get("date") != day_key], index_file, ensure_ascii=False, separators=(",", ":"))
+            os.replace(temporary, index_path)
+        except OSError:
+            index_path.unlink(missing_ok=True)
+            temporary.unlink(missing_ok=True)
+    return True
 
 
 def get_market_history_day(day_key: str) -> dict | None:
@@ -2622,7 +2710,7 @@ button{{background:var(--accent);border-color:var(--accent);color:var(--button-t
 
     def do_POST(self):
         parsed = urlsplit(self.path)
-        if parsed.path not in ("/api/auth/setup", "/api/auth/login", "/api/auth/logout", "/api/auth/users", "/api/auth/users/update", "/api/auth/account", "/api/market-history/settings", "/api/shareholders/settings", "/api/shareholders/history/capture", "/api/bond-database", "/api/bond-database/sync", "/api/calculator-message/settings", "/api/calculator-message/send", "/api/shared-fee-settings", "/api/tablo/market", "/api/tablo/check"):
+        if parsed.path not in ("/api/auth/setup", "/api/auth/login", "/api/auth/logout", "/api/auth/users", "/api/auth/users/update", "/api/auth/account", "/api/market-history/settings", "/api/market-history/delete", "/api/shareholders/settings", "/api/shareholders/history/capture", "/api/bond-database", "/api/bond-database/sync", "/api/calculator-message/settings", "/api/calculator-message/send", "/api/shared-fee-settings", "/api/tablo/market", "/api/tablo/check"):
             return self.send_json(404, {"success": False, "message": "مسیر پیدا نشد."})
         if parsed.path == "/api/auth/setup" and os.environ.get("FINTELMP_ALLOW_WEB_SETUP", "1") != "1":
             return self.send_json(404, {"success": False, "message": "راه‌اندازی حساب از طریق مرورگر غیرفعال است."})
@@ -2763,6 +2851,17 @@ button{{background:var(--accent);border-color:var(--accent);color:var(--button-t
             if not started:
                 return self.send_json(409, {"success": False, "message": "یک دریافت در حال اجراست یا برای همین دقیقه تصویری ثبت شده است."})
             return self.send_json(202, {"success": True, "message": "دریافت تصویر سهامداران آغاز شد."})
+        if parsed.path == "/api/market-history/delete":
+            if current_user["role"] != "admin":
+                return self.send_json(403, {"success": False, "message": "فقط مدیر می‌تواند سابقهٔ بازار را حذف کند."})
+            try:
+                if not delete_market_history_day(str(payload.get("date") or "")):
+                    return self.send_json(404, {"success": False, "message": "سابقهٔ این روز پیدا نشد."})
+                return self.send_json(200, {"success": True})
+            except ValueError as exc:
+                return self.send_json(400, {"success": False, "message": str(exc)})
+            except OSError:
+                return self.send_json(500, {"success": False, "message": "حذف سابقه انجام نشد؛ دوباره تلاش کنید."})
         if parsed.path == "/api/market-history/settings":
             if current_user["role"] != "admin":
                 return self.send_json(403, {"success": False, "message": "فقط مدیر می‌تواند ساعت ثبت سابقه را تغییر دهد."})
@@ -2917,7 +3016,9 @@ button{{background:var(--accent);border-color:var(--accent);color:var(--button-t
         if parsed.path == "/api/bond-database":
             with _bond_sync_lock:
                 sync = dict(_bond_sync_status)
-            return self.send_json(200, {"success": True, "data": get_bond_database(), "sync": sync})
+            today = _jalali_day_key(datetime.now(TEHRAN_TZ).date())
+            data = [{**item, "isMatured": _bond_matured(item.get("maturityDate"), today)} for item in get_bond_database()]
+            return self.send_json(200, {"success": True, "data": data, "sync": sync})
         if parsed.path == "/api/shareholders/status":
             return self.send_json(200, {"success": True, **get_shareholder_history_status()})
         if parsed.path == "/api/market-history/settings":

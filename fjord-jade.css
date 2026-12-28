@@ -100,3 +100,94 @@
   .tabs.sidebar .tab { min-height: 48px; }
   .tabs.sidebar .nav-icon { flex-shrink: 0; }
 }
+
+@media screen {
+  html body .sidebar-backdrop { position: fixed; inset: 0; z-index: 1490; background: rgba(13, 28, 36, .22); }
+  html body .sidebar-backdrop[hidden] { display: none; }
+  html body #sidebarToggle, html body.sidebar-collapsed #sidebarToggle {
+    position: fixed; z-index: 1510; top: 50%; right: 14px; bottom: auto;
+    display: flex; flex-direction: column; justify-content: center; gap: 4px;
+    width: 68px; min-height: 68px; padding: 7px; transform: translateY(-50%);
+    visibility: visible; opacity: 1; pointer-events: auto; border-radius: 50%;
+    box-shadow: var(--fj-shadow); font-size: 9px; line-height: 1.3;
+  }
+  html body #sidebarToggle svg { width: 22px; height: 22px; flex: 0 0 22px; }
+  html body #sidebarToggle span { display: block; white-space: nowrap; }
+  html body #mainNavigation {
+    position: fixed; z-index: 1500; top: 50%; right: 48px; bottom: auto; left: auto;
+    display: block; width: 0; height: 0; max-height: none; margin: 0; padding: 0;
+    overflow: visible; transform: none; border: 0 !important; border-radius: 0;
+    background: transparent !important; box-shadow: none !important;
+    visibility: visible; opacity: 1; pointer-events: none;
+  }
+  html body #mainNavigation.is-collapsed { display: none; visibility: hidden; opacity: 0; }
+  html body #mainNavigation .sidebar-topbar { display: none; }
+  html body #mainNavigation .tab {
+    position: absolute; right: var(--nav-x); top: var(--nav-y);
+    display: flex; align-items: center; justify-content: flex-start; gap: 9px;
+    width: 150px; min-height: 48px; padding: 7px 9px; transform: translateY(-50%);
+    border: 1px solid var(--fj-border); border-radius: 13px; background: var(--fj-surface);
+    color: var(--fj-text); box-shadow: var(--fj-shadow); font-size: 12px; font-weight: 700;
+    text-align: start; white-space: nowrap; pointer-events: auto;
+  }
+  html body #mainNavigation .tab:hover { transform: translateY(-50%); border-color: var(--fj-accent); }
+  html body #mainNavigation .tab .nav-icon {
+    display: block; width: 32px; height: 32px; flex: 0 0 32px; padding: 6px;
+    border-radius: 9px; background: var(--fj-background); color: var(--fj-accent);
+    fill: none; stroke: currentColor; stroke-width: 1.7; stroke-linecap: round; stroke-linejoin: round;
+  }
+  html body #mainNavigation .tab.active .nav-icon { background: transparent; color: var(--fj-button-text); }
+  html body #mainNavigation .nav-label { position: static; display: inline; width: auto; height: auto; margin: 0; overflow: visible; clip: auto; font-size: inherit; }
+  #mainNavigation .tab:nth-of-type(1) { --nav-x: 0px; --nav-y: -210px; }
+  #mainNavigation .tab:nth-of-type(2) { --nav-x: 75px; --nav-y: -150px; }
+  #mainNavigation .tab:nth-of-type(3) { --nav-x: 125px; --nav-y: -90px; }
+  #mainNavigation .tab:nth-of-type(4) { --nav-x: 150px; --nav-y: -30px; }
+  #mainNavigation .tab:nth-of-type(5) { --nav-x: 150px; --nav-y: 30px; }
+  #mainNavigation .tab:nth-of-type(6) { --nav-x: 125px; --nav-y: 90px; }
+  #mainNavigation .tab:nth-of-type(7) { --nav-x: 75px; --nav-y: 150px; }
+  #mainNavigation .tab:nth-of-type(8) { --nav-x: 0px; --nav-y: 210px; }
+}
+
+@media (min-width: 1101px) {
+  body { --fintelmp-sidebar-space: 90px; }
+}
+
+@media (max-width: 700px), (max-height: 600px) {
+  html body #sidebarToggle, html body.sidebar-collapsed #sidebarToggle { top: auto; right: 16px; bottom: 16px; transform: none; }
+  html body #mainNavigation {
+    top: auto; right: 16px; bottom: 96px; left: 16px; display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px;
+    width: auto; height: auto; max-height: calc(100dvh - 112px); padding: 12px;
+    overflow: auto; border: 1px solid var(--fj-border) !important; border-radius: 16px;
+    background: var(--fj-surface) !important; box-shadow: var(--fj-shadow) !important; pointer-events: auto;
+  }
+  html body #mainNavigation .tab, html body #mainNavigation .tab:hover { position: static; width: 100%; transform: none; }
+}
+
+@media screen {
+  .calculator-page body #overview { gap: 10px; padding: 12px; background: var(--fj-surface); border: 1px solid var(--fj-border); box-shadow: var(--fj-shadow); }
+  .calculator-page body #overview > div { min-width: 0; padding: 12px 14px; background: var(--fj-background); border: 1px solid var(--fj-border); border-radius: 10px; }
+  .calculator-page body #overview > div:nth-child(4) { border-color: var(--fj-accent); }
+  .calculator-page body #overview > div span { display: block; color: var(--fj-secondary); font-weight: 600; }
+  .calculator-page body #overview > div strong, .calculator-page body #overview > div:last-child strong { color: var(--fj-text); font-variant-numeric: tabular-nums; }
+  .calculator-page body #overview > div:nth-child(4) strong { color: var(--fj-accent); }
+  .calculator-page body .metric, .calculator-page body .metric:first-child, .calculator-page body .metric:last-child { background: var(--fj-background); border-color: var(--fj-border); }
+  .calculator-page body .metric span { color: var(--fj-secondary); }
+  .calculator-page body .metric strong, .calculator-page body .metric:last-child strong { background: transparent; color: var(--fj-text); }
+  .calculator-page body #couponSwitch { color: var(--fj-text); }
+  .calculator-page body #views { background: var(--fj-surface); border: 1px solid var(--fj-border); }
+  .calculator-page body #views button { color: var(--fj-secondary); }
+  .calculator-page body #views button[aria-pressed=true] { background: var(--fj-background); color: var(--fj-accent); }
+  .tablo-page body .sym-cell, .tablo-page body .symbol-col { text-align: start; }
+  .tablo-page body :is(.sym-main,.sym-tags) { display: flex; align-items: center; flex-wrap: wrap; gap: 5px; }
+  .tablo-page body :is(.sym-name,.symbol) { color: var(--fj-text) !important; font-weight: 800; text-decoration: none; }
+  .tablo-page body :is(a.sym-name,a.symbol):hover { color: var(--fj-accent) !important; text-decoration: underline; }
+  .tablo-page body .sym-meta { display: flex; align-items: center; gap: 6px; margin-top: 5px; color: var(--fj-secondary) !important; }
+  .tablo-page body .sym-meta .lbl { font-size: 10px; font-weight: 700; letter-spacing: .04em; }
+  .tablo-page body .sym-meta .isin { direction: ltr; unicode-bidi: isolate; color: var(--fj-secondary); font-family: ui-monospace, monospace; font-size: 11px; }
+  .tablo-page body .price-stack { display: flex; flex-direction: column; align-items: center; gap: 4px; }
+  .tablo-page body button.yield-link { display: inline-flex; align-items: center; gap: 4px; padding: 3px 6px; min-height: 28px; border: 1px solid var(--fj-border) !important; border-radius: 7px; background: var(--fj-surface) !important; color: var(--fj-accent) !important; font: inherit; font-size: 11px; line-height: 1.3; white-space: nowrap; }
+  .tablo-page body button.yield-link:hover { border-color: var(--fj-accent) !important; background: var(--fj-background) !important; }
+  .tablo-page body .yield-link b { color: var(--fj-text); font-variant-numeric: tabular-nums; }
+  .tablo-page body .yield-link svg { width: 12px; height: 12px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
+}

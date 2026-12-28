@@ -21,7 +21,7 @@ function render(){
   if(!document.getElementById('bond-repository').classList.contains('active')){renderPending=true;return;}
   renderPending=false;
   const query=normalizedKey(search.value);
-  const filtered=items.filter(item=>!query||normalizedKey(item.symbol).includes(query)||normalizedKey(item.name).includes(query)||(item.aliases||[]).some(alias=>normalizedKey(alias).includes(query)));
+  const filtered=items.filter(item=>!item.isMatured&&(!query||normalizedKey(item.symbol).includes(query)||normalizedKey(item.name).includes(query)||(item.aliases||[]).some(alias=>normalizedKey(alias).includes(query))));
   const fragment=document.createDocumentFragment();
   for(const item of filtered){
     const tr=document.createElement('tr');
@@ -30,7 +30,7 @@ function render(){
     const sourceCell=document.createElement('td'),badge=document.createElement('span');badge.className='bond-source'+(item.isManual?' manual':'');badge.textContent=item.isManual?'دستی':'فرابورس';sourceCell.appendChild(badge);tr.appendChild(sourceCell);
     const td=document.createElement('td'),button=document.createElement('button');button.type='button';button.className='btn-soft';button.textContent='ویرایش';button.addEventListener('click',()=>edit(item));td.appendChild(button);tr.appendChild(td);fragment.appendChild(tr);
   }
-  if(!filtered.length){const tr=document.createElement('tr'),td=document.createElement('td');td.colSpan=10;td.textContent=items.length?'نتیجه‌ای یافت نشد.':'هنوز اطلاعاتی ثبت نشده است.';tr.appendChild(td);fragment.appendChild(tr);}
+  if(!filtered.length){const tr=document.createElement('tr'),td=document.createElement('td');td.colSpan=10;td.textContent=query?'نتیجه‌ای یافت نشد.':'اوراق سررسیدنشده‌ای ثبت نشده است.';tr.appendChild(td);fragment.appendChild(tr);}
   rows.replaceChildren(fragment);
 }
 function edit(item){
@@ -46,7 +46,7 @@ async function load(){
   const nextItems=Array.isArray(data.data)?data.data:[],signature=JSON.stringify(nextItems);
   if(signature!==itemsSignature){items=nextItems;itemsSignature=signature;window.bondDatabaseItems=items;window.dispatchEvent(new Event('bond-database-updated'));render();}
   const running=!!data.sync?.running;setSyncLocked(running,data.sync?.message||'لطفاً تا پایان دریافت اطلاعات فرابورس منتظر بمانید.');
-  status.textContent=data.sync?.message||`${items.length.toLocaleString('fa-IR')} نماد در پایگاه داده`;
+  status.textContent=data.sync?.message||`${items.filter(item=>!item.isMatured).length.toLocaleString('fa-IR')} نماد سررسیدنشده در پایگاه داده`;
   clearTimeout(pollTimer);if(running)pollTimer=setTimeout(poll,3000);
 }
 function report(error){status.textContent=error.message||'ارتباط با سرور برقرار نشد.';}
@@ -64,7 +64,7 @@ document.getElementById('bondRepoExport').addEventListener('click',async()=>{
   try{
     const XLSX=await ensureXlsxLoaded();
     const header=['نماد','نام اوراق','تاریخ انتشار','تاریخ سررسید','نرخ سود (درصد)','دوره پرداخت سود (ماه)','ارزش اسمی (ریال)','توضیحات','منبع اطلاعات'];
-    const data=items.map(item=>[item.symbol||'',item.name||'',item.issueDate||'',item.maturityDate||'',item.couponRate??'',item.couponIntervalMonths??'',item.faceValue??'',item.description||'',item.isManual?'دستی':'فرابورس']);
+    const data=items.filter(item=>!item.isMatured).map(item=>[item.symbol||'',item.name||'',item.issueDate||'',item.maturityDate||'',item.couponRate??'',item.couponIntervalMonths??'',item.faceValue??'',item.description||'',item.isManual?'دستی':'فرابورس']);
     const sheet=XLSX.utils.aoa_to_sheet([header,...data]);sheet['!cols']=[{wch:17},{wch:38},{wch:18},{wch:18},{wch:18},{wch:24},{wch:22},{wch:45},{wch:18}];sheet['!autofilter']={ref:XLSX.utils.encode_range({s:{r:0,c:0},e:{r:data.length,c:header.length-1}})};
     const workbook=XLSX.utils.book_new();workbook.Workbook={Views:[{RTL:true}]};XLSX.utils.book_append_sheet(workbook,sheet,'پایگاه داده اوراق');XLSX.writeFile(workbook,'Fintelmp-bond-database.xlsx');
   }catch(error){report(Error('خروجی اکسل آماده نشد؛ اتصال اینترنت و بارگذاری کتابخانه اکسل را بررسی کنید.'));}
