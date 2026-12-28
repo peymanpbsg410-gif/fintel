@@ -974,7 +974,7 @@ function drawDebtMarketCharts(rows) {
   const chartTop = chartRows.slice(0, 15);
   const smallCohort=chartTop.length<=4;
   const statusText = chartRows.length
-    ? "نمایش " + faNum(chartTop.length) + " از " + faNum(chartRows.length) + " نماد؛ خط فیروزه‌ای YTM و خط ارغوانی امتیاز را نشان می‌دهد. روی هر نقطه مکث کنید تا مشخصات نماد را ببینید."
+    ? "نمایش " + faNum(chartTop.length) + " از " + faNum(chartRows.length) + " نماد؛ خط آبی YTM و خط بنفش امتیاز را نشان می‌دهد. روی هر نقطه مکث کنید تا مشخصات نماد را ببینید."
     : "برای این دسته، نمادی با YTM و امتیاز معتبر هم‌زمان وجود ندارد.";
   const chartStatus = document.getElementById("debtMarketCombinedStatus");
   if (chartStatus) chartStatus.textContent = statusText;

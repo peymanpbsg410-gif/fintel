@@ -674,6 +674,8 @@ def _reference_db():
                     if "manual_lock" not in bond_columns:
                         initial.execute("ALTER TABLE bond_database ADD COLUMN manual_lock INTEGER NOT NULL DEFAULT 0")
                         initial.execute("UPDATE bond_database SET manual_lock=1 WHERE manual_json NOT IN ('{}', '') OR official_json IN ('{}', '')")
+                    if "freeze_updates" not in bond_columns:
+                        initial.execute("ALTER TABLE bond_database ADD COLUMN freeze_updates INTEGER NOT NULL DEFAULT 0")
                     initial.execute("""CREATE TABLE IF NOT EXISTS shared_fee_settings (
                         id INTEGER PRIMARY KEY CHECK(id=1), rows_json TEXT NOT NULL,
                         revision INTEGER NOT NULL, updated_at TEXT NOT NULL)""")
@@ -758,7 +760,7 @@ def _bond_database_upsert_official(catalog, records):
         item.update({field: detail[field] for field in _bond_fields if detail.get(field) not in (None, "")})
     updated = datetime.now(TEHRAN_TZ).isoformat(timespec="seconds")
     with _reference_db() as connection:
-        locked = connection.execute("SELECT symbol_key,official_json FROM bond_database WHERE manual_lock=1").fetchall()
+        locked = connection.execute("SELECT symbol_key,official_json FROM bond_database WHERE manual_lock=1 OR freeze_updates=1").fetchall()
         isins = {}
         for record in records:
             key = normalized_symbol(record[2])
@@ -781,9 +783,10 @@ def _bond_database_upsert_official(catalog, records):
             if known & protected_isins:
                 protected.add(key)
         for key in list(protected):
-            for candidate in by_symbol:
-                if _bond_board_alias_pair(key, candidate):
-                    protected.add(candidate)
+            if re.fullmatch(r"اراد\d{3}", key):
+                protected.update(key + board for board in "1234" if key + board in by_symbol)
+            elif re.fullmatch(r"اراد\d{3}[1-4]", key) and key[:-1] in by_symbol:
+                protected.add(key[:-1])
         for key, item in by_symbol.items():
             if key in protected or _normalize_shareholder_isin(item.get("isin")) in protected_isins:
                 continue
@@ -820,7 +823,7 @@ def get_bond_database():
             isin = next(iter(candidates))
         identity = "isin:" + isin if isin else "symbol:" + row["symbol_key"]
         item = {**official, **manual, "symbol": row["symbol"], "isin": isin,
-                "manual": manual, "isManual": bool(row["manual_lock"]), "updatedAt": row["updated_at"],
+                "manual": manual, "isManual": bool(row["manual_lock"]), "isFrozen": bool(row["freeze_updates"]), "updatedAt": row["updated_at"],
                 "storageKey": row["symbol_key"], "storageSymbol": row["symbol"]}
         grouped.setdefault(identity, []).append(item)
     symbols = {normalized_symbol(item["symbol"]): identity for identity, entries in grouped.items() for item in entries}
@@ -851,8 +854,26 @@ def get_bond_database():
             if chosen.get(field) in (None, ""):
                 chosen[field] = next((item[field] for item in entries if item.get(field) not in (None, "")), None)
         chosen["aliases"] = list(dict.fromkeys(item["symbol"] for item in entries))
+        chosen["storageKeys"] = [item["storageKey"] for item in entries]
+        chosen["isFrozen"] = any(item["isFrozen"] for item in entries)
         result.append(chosen)
     return sorted(result, key=lambda item: normalized_symbol(item["symbol"]))
+
+
+def set_bond_updates_frozen(payload):
+    key = payload.get("storageKey")
+    frozen = payload.get("frozen")
+    if not isinstance(key, str) or not key or not isinstance(frozen, bool):
+        raise ValueError("درخواست تثبیت اوراق معتبر نیست.")
+    with _bond_sync_lock:
+        if _bond_sync_status["running"]:
+            raise RuntimeError("پس از پایان به‌روزرسانی، دوباره تلاش کنید.")
+        item = next((entry for entry in get_bond_database() if key in entry["storageKeys"]), None)
+        if not item:
+            raise ValueError("اوراق انتخاب‌شده در پایگاه داده پیدا نشد.")
+        with _reference_db() as connection:
+            connection.executemany("UPDATE bond_database SET freeze_updates=? WHERE symbol_key=?",
+                                   [(int(frozen), storage_key) for storage_key in item["storageKeys"]])
 
 
 def save_bond_database(payload):
@@ -1035,6 +1056,8 @@ def _refresh_reference_data(require_ifb: bool = False) -> dict:
     catalog_by_symbol = {normalized_symbol(row.get("symbol")): row for row in catalog.get("data", [])}
     saved_by_symbol = {}
     manual_maturity_by_symbol = {}
+    frozen_by_symbol = {}
+    frozen_by_isin = {}
     for item in _get_reference_map(include_inactive=True).values():
         key = normalized_symbol(item.get("symbol"))
         if key:
@@ -1043,6 +1066,9 @@ def _refresh_reference_data(require_ifb: bool = False) -> dict:
                 if field not in ("insCode", "isin", "symbol", "name", "category") and value not in (None, "")
             })
     for item in get_bond_database():
+        if item.get("isFrozen"):
+            for isin in item.get("isins", []):
+                frozen_by_isin[isin] = item
         for symbol in (item.get("symbol"), *item.get("aliases", [])):
             key = normalized_symbol(symbol)
             if key:
@@ -1050,6 +1076,19 @@ def _refresh_reference_data(require_ifb: bool = False) -> dict:
                 saved.update({field: item[field] for field in _bond_fields if item.get(field) not in (None, "")})
                 if item.get("manual", {}).get("maturityDate"):
                     manual_maturity_by_symbol[key] = item["manual"]["maturityDate"]
+                if item.get("isFrozen"):
+                    frozen_by_symbol[key] = item
+    for key, item in list(frozen_by_symbol.items()):
+        if re.fullmatch(r"اراد\d{3}", key):
+            for board in "1234":
+                frozen_by_symbol.setdefault(key + board, item)
+        elif re.fullmatch(r"اراد\d{3}[1-4]", key):
+            frozen_by_symbol.setdefault(key[:-1], item)
+    for target in targets:
+        key = normalized_symbol(target.get("symbol"))
+        item = frozen_by_isin.get(_normalize_shareholder_isin(target.get("isin")))
+        if item:
+            frozen_by_symbol[key] = item
     try:
         makers = get_ifb_market_makers()
     except Exception:
@@ -1058,6 +1097,9 @@ def _refresh_reference_data(require_ifb: bool = False) -> dict:
     today = _jalali_day_key(datetime.now(TEHRAN_TZ).date())
     def make_detail(symbol):
         key = normalized_symbol(symbol)
+        if key in frozen_by_symbol:
+            item = frozen_by_symbol[key]
+            return {field: item[field] for field in (*_bond_fields, "ifbId", "ifbUrl", "marketMaker") if item.get(field) not in (None, "")}, True
         current = catalog_by_symbol.get(key, {})
         saved = saved_by_symbol.get(key, {})
         if saved.get("ifbId") and current.get("ifbId") and str(saved["ifbId"]) != str(current["ifbId"]):
@@ -2718,7 +2760,7 @@ button{{background:var(--accent);border-color:var(--accent);color:var(--button-t
 
     def do_POST(self):
         parsed = urlsplit(self.path)
-        if parsed.path not in ("/api/auth/setup", "/api/auth/login", "/api/auth/logout", "/api/auth/users", "/api/auth/users/update", "/api/auth/account", "/api/market-history/settings", "/api/market-history/delete", "/api/shareholders/settings", "/api/shareholders/history/capture", "/api/bond-database", "/api/bond-database/sync", "/api/calculator-message/settings", "/api/calculator-message/send", "/api/shared-fee-settings", "/api/tablo/market", "/api/tablo/check"):
+        if parsed.path not in ("/api/auth/setup", "/api/auth/login", "/api/auth/logout", "/api/auth/users", "/api/auth/users/update", "/api/auth/account", "/api/market-history/settings", "/api/market-history/delete", "/api/shareholders/settings", "/api/shareholders/history/capture", "/api/bond-database", "/api/bond-database/freeze", "/api/bond-database/sync", "/api/calculator-message/settings", "/api/calculator-message/send", "/api/shared-fee-settings", "/api/tablo/market", "/api/tablo/check"):
             return self.send_json(404, {"success": False, "message": "مسیر پیدا نشد."})
         if parsed.path == "/api/auth/setup" and os.environ.get("FINTELMP_ALLOW_WEB_SETUP", "1") != "1":
             return self.send_json(404, {"success": False, "message": "راه‌اندازی حساب از طریق مرورگر غیرفعال است."})
@@ -2840,6 +2882,16 @@ button{{background:var(--accent);border-color:var(--accent);color:var(--button-t
                 return self.send_json(400, {"success": False, "message": str(exc)})
             except sqlite3.Error:
                 return self.send_json(500, {"success": False, "message": "ذخیره در پایگاه داده انجام نشد."})
+        if parsed.path == "/api/bond-database/freeze":
+            try:
+                set_bond_updates_frozen(payload)
+                return self.send_json(200, {"success": True})
+            except ValueError as exc:
+                return self.send_json(400, {"success": False, "message": str(exc)})
+            except RuntimeError as exc:
+                return self.send_json(409, {"success": False, "message": str(exc)})
+            except sqlite3.Error:
+                return self.send_json(500, {"success": False, "message": "تثبیت اوراق در پایگاه داده انجام نشد."})
         if parsed.path == "/api/bond-database/sync":
             if not start_bond_database_sync():
                 return self.send_json(409, {"success": False, "message": "دریافت دیگری در حال انجام است."})

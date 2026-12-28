@@ -10,13 +10,13 @@
 <link href="https://cdn.jsdelivr.net/gh/rastikerdar/vazirmatn@v33.003/Vazirmatn-font-face.css" rel="stylesheet">
 <link rel="icon" type="image/svg+xml" href="fintelmp-logo.svg?v=palette-green-v1">
 <link rel="stylesheet" href="style.css?v=archive-v2">
-<link rel="stylesheet" href="fjord-jade.css?v=readability-v1">
-<script src="script.js?v=logo-navigation-v2" defer></script>
-<script src="ytm-calculator.js?v=semantic-colors-v1" defer></script>
-<script src="bond-database.js?v=maturity-filter-v1" defer></script>
+<link rel="stylesheet" href="fjord-jade.css?v=design-freeze-v1">
+<script src="script.js?v=design-freeze-v1" defer></script>
+<script src="ytm-calculator.js?v=design-freeze-v1" defer></script>
+<script src="bond-database.js?v=freeze-updates-v1" defer></script>
 <script src="calculator-messages.js?v=1" defer></script>
 <script src="shareholders.js?v=unique-bonds-v3" defer></script>
-<script src="tablo-watch.js?v=readability-v1" defer></script>
+<script src="tablo-watch.js?v=design-freeze-v1" defer></script>
 </head>
 <body>
 <div class="bg-blob blob-1"></div>
@@ -108,7 +108,8 @@
 <section class="glass card bond-repository-card">
 <div class="bond-repository-toolbar"><label>جست‌وجوی اوراق<input id="bondRepoSearch" type="search" placeholder="نماد یا نام اوراق"></label><div class="bond-repository-actions"><button class="btn-primary" id="bondRepoSync" type="button" title="دریافت آخرین اطلاعات اوراق از فرابورس">به‌روزرسانی اطلاعات از فرابورس</button><button class="btn-soft" id="bondRepoExport" type="button">خروجی اکسل</button><button class="btn-soft" id="bondRepoNew" type="button">ثبت اوراق جدید</button></div></div>
 <p class="bond-repository-status" id="bondRepoStatus" role="status" aria-live="polite">در حال دریافت اطلاعات…</p>
-<div class="table-scroll bond-repository-table"><table><thead><tr><th>نماد</th><th>نام اوراق</th><th>تاریخ انتشار</th><th>تاریخ سررسید</th><th>نرخ سود</th><th>دوره پرداخت</th><th>ارزش اسمی (ریال)</th><th>توضیحات</th><th>منبع اطلاعات</th><th>عملیات</th></tr></thead><tbody id="bondRepoRows"></tbody></table></div>
+<p class="bond-freeze-help">با انتخاب «تثبیت»، مشخصات ذخیره‌شده در دریافت خودکار تغییر نمی‌کند؛ ویرایش دستی همچنان ممکن است. اطلاعات ثبت‌شده به‌صورت دستی جداگانه محافظت می‌شود.</p>
+<div class="table-scroll bond-repository-table"><table><thead><tr><th>نماد</th><th>نام اوراق</th><th>تاریخ انتشار</th><th>تاریخ سررسید</th><th>نرخ سود</th><th>دوره پرداخت</th><th>ارزش اسمی (ریال)</th><th>توضیحات</th><th>منبع اطلاعات</th><th>تثبیت</th><th>عملیات</th></tr></thead><tbody id="bondRepoRows"></tbody></table></div>
 </section>
 <section class="glass card bond-repository-card" id="bondRepoEditor" hidden><h3 id="bondRepoFormTitle">ثبت مشخصات اوراق</h3><p>برای ویرایش اطلاعات فرابورس، فقط مقادیر دلخواه خود را وارد کنید. فیلد خالی از اطلاعات فرابورس استفاده می‌کند.</p>
 <form id="bondRepoForm"><div class="bond-repository-grid">

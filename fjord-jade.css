@@ -1,4 +1,5 @@
 :root {
+  --fj-font: Vazirmatn, "Segoe UI", Tahoma, sans-serif;
   --fj-background: #EFF5F5;
   --fj-surface: #FBFEFE;
   --fj-text: #112F3A;
@@ -71,6 +72,23 @@
 }
 
 @media screen {
+  html body, html body :is(button,input,select,textarea,table,th,td,p,label,span,small,b,strong,a,h1,h2,h3,h4,h5,h6) { font-family: var(--fj-font) !important; font-variant-numeric: tabular-nums; }
+  html body :is(code,pre,kbd,samp,.isin,.isin-cell) { font-family: ui-monospace, Consolas, monospace !important; }
+  html body { line-height: 1.7; }
+  html body :is(.bond-freeze-help,.shareholder-search-hint,.shareholder-search-status,.market-chart-status) { color: var(--fj-secondary); font-size: 12px; line-height: 1.8; }
+  html body .bond-freeze-control { display: inline-flex; align-items: center; gap: 7px; min-height: 36px; white-space: nowrap; color: var(--fj-text); font-size: 13px; font-weight: 600; cursor: pointer; }
+  html body .bond-freeze-control input { width: 18px; height: 18px; margin: 0; accent-color: var(--fj-accent); }
+  html body .bond-freeze-control input:disabled { cursor: wait; }
+  html[data-theme] body :is(.market-universe-table td,.bond-repository-table td,.market-history-table td,.shareholder-table td,.market-detail-section td,.market-detail-item b,.stat b,.market-symbol-wrap b) { color: var(--fj-text) !important; }
+  html[data-theme] body :is(.market-universe-table th,.bond-repository-table th,.market-history-table th,.shareholder-table th,.market-detail-section th) { background: var(--fj-background) !important; color: var(--fj-text) !important; border-color: var(--fj-border) !important; }
+  html[data-theme] body :is(.market-universe-table th button,.market-history-table th button,.shareholder-table th button) { color: var(--fj-text) !important; }
+  html[data-theme] body :is(.btn-primary,.market-detail-button,.sidebar-toggle,.market-category.active,.tabs .tab.active) { background: var(--fj-accent) !important; color: var(--fj-button-text) !important; border-color: var(--fj-accent) !important; }
+  html[data-theme] body :is(.btn-primary,.market-detail-button,.sidebar-toggle,.market-category.active,.tabs .tab.active) * { color: var(--fj-button-text) !important; }
+  html[data-theme] body :is(.btn-primary,.market-detail-button,.sidebar-toggle):hover:not(:disabled) { background: var(--fj-hover) !important; }
+  html[data-theme] body .market-chart-tooltip { background: var(--fj-surface) !important; color: var(--fj-text) !important; border-color: var(--fj-border) !important; box-shadow: var(--fj-shadow) !important; backdrop-filter: none !important; }
+  html[data-theme] body :is(.market-tooltip-name,.market-tooltip-grid small,.market-tooltip-foot) { color: var(--fj-secondary) !important; }
+  html[data-theme] body :is(.market-tooltip-grid b,.market-tooltip-head span) { color: var(--fj-text) !important; }
+  html[data-theme] body :is(.market-tooltip-grid > div,.market-tooltip-head small) { background: var(--fj-background) !important; border-color: var(--fj-border) !important; color: var(--fj-text) !important; }
   html body, html[data-theme] body { background: var(--fj-background) !important; color: var(--fj-text) !important; }
   .bg-blob { display: none; }
   html body :is(.glass,.glass-soft,.tabs.sidebar,.market-universe,.market-live-panel,.market-stat,.modal-box,.market-chart-card,.report-channel-card,.bond-sync-dialog) {
