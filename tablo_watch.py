@@ -453,7 +453,7 @@ def filter_market_results(results: list[dict], categories=None, custom_filter: s
     return out
 
 
-def expand_four_tablos(results: list[dict], site_base: str) -> tuple[list[dict], dict]:
+def expand_four_tablos(results: list[dict], site_base: str, allow_network: bool = True) -> tuple[list[dict], dict]:
     """برای هر گروه انتخاب‌شده، هر چهار تابلو (insCode/insCode2/insCode3/insCode4) را پوشش می‌دهد."""
     info = {"checked": False, "groups": 0, "completed": 0, "pending": 0, "extra": 0, "pendingOrders": 0, "failed": 0, "failedOrders": 0}
     api_base = build_api_bases(site_base)[0]
@@ -508,13 +508,14 @@ def expand_four_tablos(results: list[dict], site_base: str) -> tuple[list[dict],
                 base_codes[base] = cached[1]
             else:
                 unchecked.append(base)
-    batch = unchecked[:4]
-    with ThreadPoolExecutor(max_workers=max(1, len(batch))) as ex:
-        futs = {ex.submit(_fetch_codes, base): base for base in batch}
-        for fut in as_completed(futs):
-            result = fut.result()
-            if result is not _RATE_LIMITED:
-                base_codes[futs[fut]] = result
+    batch = unchecked[:4] if allow_network else []
+    if batch:
+        with ThreadPoolExecutor(max_workers=len(batch)) as ex:
+            futs = {ex.submit(_fetch_codes, base): base for base in batch}
+            for fut in as_completed(futs):
+                result = fut.result()
+                if result is not _RATE_LIMITED:
+                    base_codes[futs[fut]] = result
     info["completed"] = sum(codes is not None for codes in base_codes.values())
     info["pending"] = len(groups) - len(base_codes)
     info["failed"] = sum(codes is None for codes in base_codes.values())
@@ -530,7 +531,7 @@ def expand_four_tablos(results: list[dict], site_base: str) -> tuple[list[dict],
         return results, info
     with cache_lock:
         cached_orders = {code: extra_order_cache.get((site_base, code)) for code, _, _ in to_check}
-    selected = sorted(to_check, key=lambda task: cached_orders[task[0]][0] if cached_orders[task[0]] else 0)[:8]
+    selected = sorted(to_check, key=lambda task: cached_orders[task[0]][0] if cached_orders[task[0]] else 0)[:8] if allow_network else []
 
     def _fetch_extra(task):
         code, idx, rep = task
@@ -570,8 +571,10 @@ def expand_four_tablos(results: list[dict], site_base: str) -> tuple[list[dict],
         except Exception:
             return None
 
-    with ThreadPoolExecutor(max_workers=min(4, max(1, len(selected)))) as ex:
-        fetched = list(ex.map(_fetch_extra, selected))
+    fetched = []
+    if selected:
+        with ThreadPoolExecutor(max_workers=min(4, len(selected))) as ex:
+            fetched = list(ex.map(_fetch_extra, selected))
     fetched_at = time.monotonic()
     with cache_lock:
         for task, item in zip(selected, fetched):
@@ -877,6 +880,28 @@ def build_status(code: str, site_base: str, symbol_hint: str = "") -> dict:
 
 
 _request_lock = threading.Lock()
+_expansion_lock = threading.Lock()
+
+
+def schedule_tablo_expansion(results: list[dict], site_base: str) -> None:
+    if not results or tsetmc_rate_limit_remaining() or not _expansion_lock.acquire(blocking=False):
+        return
+
+    def refresh():
+        try:
+            deadline = time.monotonic() + 20
+            for _ in range(3):
+                _, coverage = expand_four_tablos(results, site_base)
+                if not (coverage["pending"] or coverage["pendingOrders"]) or tsetmc_rate_limit_remaining() or time.monotonic() >= deadline:
+                    break
+        finally:
+            _expansion_lock.release()
+
+    try:
+        threading.Thread(target=refresh, daemon=True).start()
+    except Exception:
+        _expansion_lock.release()
+        raise
 
 
 def handle_request(mode: str, payload: dict) -> dict:
@@ -898,7 +923,10 @@ def handle_request(mode: str, payload: dict) -> dict:
                 terms = re.split(r"[\s,;،]+", custom_filter.strip())
                 expanded_terms = terms + [term[:-1] for term in terms if len(term) > 1 and term[-1] in "234۲۳۴٢٣٤"]
                 results = filter_market_results(results, None, ",".join(expanded_terms))
-            results, coverage = expand_four_tablos(results, site_base)
+            base_results = results
+            results, coverage = expand_four_tablos(base_results, site_base, allow_network=False)
+            if coverage["pending"] or coverage["extra"]:
+                schedule_tablo_expansion(base_results, site_base)
             coverage["retryAfter"] = tsetmc_rate_limit_remaining()
             results = filter_market_results(results, categories, custom_filter)
             if payload.get("onlyNumeric", True):

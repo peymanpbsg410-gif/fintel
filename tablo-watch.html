@@ -232,7 +232,7 @@ button{background:#256056!important;color:white!important;border-color:#256056!i
 :root[data-theme=dark] .tbl .buy,:root[data-theme=dark] .book .buy{color:#96ddba!important}:root[data-theme=dark] .tbl .sell,:root[data-theme=dark] .book .sell{color:#ffb7ae!important}
 }
 </style>
-<link rel="stylesheet" href="fjord-jade.css?v=tablo-yield-columns-v1">
+<link rel="stylesheet" href="fjord-jade.css?v=semantic-colors-v1">
 </head>
 <body>
   <div class="wrap">
@@ -394,12 +394,13 @@ button{background:#256056!important;color:white!important;border-color:#256056!i
   const keyOf = (r) => String(r.insCode || r.isin || r.queryIsin || r.query || '');
   const normalizedSymbol = value => String(value || '').replace(/[۰-۹]/g, c => '۰۱۲۳۴۵۶۷۸۹'.indexOf(c)).replace(/[٠-٩]/g, c => '٠١٢٣٤٥٦٧٨٩'.indexOf(c)).replace(/ي/g, 'ی').replace(/ك/g, 'ک').replace(/[\s\u200c\u200f]/g, '').toLowerCase();
   const quoteDayFormatter = new Intl.DateTimeFormat('en-CA', {timeZone:'Asia/Tehran',year:'numeric',month:'2-digit',day:'2-digit'});
-  let catalogSource = null, catalogByIsin = new Map(), catalogBySymbol = new Map(), preparedQuotes = new WeakMap(), quoteDay = '';
+  const emptyCatalog = [];
+  let catalogSource = null, catalogByIsin = new Map(), catalogBySymbol = new Map(), preparedQuotes = new WeakMap(), cachedYields = new WeakMap(), quoteDay = '';
   function catalogItem(row) {
-    const items = window.parent.bondDatabaseItems || [];
+    const items = window.parent.bondDatabaseItems || emptyCatalog;
     const currentDay = quoteDayFormatter.format(new Date());
     if (items !== catalogSource || currentDay !== quoteDay) {
-      catalogSource = items; catalogByIsin = new Map(); catalogBySymbol = new Map(); preparedQuotes = new WeakMap();
+      catalogSource = items; catalogByIsin = new Map(); catalogBySymbol = new Map(); preparedQuotes = new WeakMap(); cachedYields = new WeakMap();
       quoteDay = currentDay;
       for (const item of items) {
         for (const isin of [item.isin, ...(Array.isArray(item.isins) ? item.isins : [])]) if (isin) catalogByIsin.set(String(isin).trim().toUpperCase(), item);
@@ -411,8 +412,16 @@ button{background:#256056!important;color:white!important;border-color:#256056!i
   }
   function yieldValue(row, price) {
     const item = catalogItem(row);
-    if (item && window.BondYield && !preparedQuotes.has(item)) preparedQuotes.set(item, window.BondYield.prepare(item));
-    return item && window.BondYield ? window.BondYield.quote(preparedQuotes.get(item), price) : null;
+    if (!item || !window.BondYield) return null;
+    if (!preparedQuotes.has(item)) preparedQuotes.set(item, window.BondYield.prepare(item));
+    let values = cachedYields.get(item);
+    if (!values) { values = new Map(); cachedYields.set(item, values); }
+    const key = String(price ?? '');
+    if (!values.has(key)) {
+      if (values.size >= 16) values.clear();
+      values.set(key, window.BondYield.quote(preparedQuotes.get(item), price));
+    }
+    return values.get(key);
   }
   function yieldMarkup(row, side, result) {
     const text = result === null ? '—' : result.toLocaleString('fa-IR', {minimumFractionDigits:2, maximumFractionDigits:2}) + '٪';

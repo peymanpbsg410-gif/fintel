@@ -7,6 +7,20 @@
   --fj-button-text: #FFFFFF;
   --fj-border: #D5E3E3;
   --fj-hover: #00574F;
+  --fj-royal-blue: #3478C8;
+  --fj-amber-gold: #C47A00;
+  --fj-coral: #D65A4A;
+  --fj-royal-purple: #7956B3;
+  --fj-magenta: #C04F85;
+  --fj-steel-gray: #64748B;
+  --fj-info-text: #275C9B;
+  --fj-profit-text: #895600;
+  --fj-risk-text: #A13C30;
+  --fj-score-text: #69499F;
+  --fj-secondary-category-text: #963660;
+  --fj-history-text: #52647B;
+  --fj-buy: #176D50;
+  --fj-sell: #A32E3B;
   --fj-shadow: 0 8px 24px rgba(17, 47, 58, .07);
   color-scheme: light;
 }
@@ -20,11 +34,28 @@
   --fj-button-text: #0D1C24;
   --fj-border: #29434C;
   --fj-hover: #8DE1CF;
+  --fj-royal-blue: #78B7FF;
+  --fj-amber-gold: #F5B942;
+  --fj-coral: #FF8A78;
+  --fj-royal-purple: #B69AE8;
+  --fj-magenta: #F08AB5;
+  --fj-steel-gray: #A9B8C9;
+  --fj-info-text: var(--fj-royal-blue);
+  --fj-profit-text: var(--fj-amber-gold);
+  --fj-risk-text: var(--fj-coral);
+  --fj-score-text: var(--fj-royal-purple);
+  --fj-secondary-category-text: var(--fj-magenta);
+  --fj-history-text: var(--fj-steel-gray);
+  --fj-buy: #92DDBB;
+  --fj-sell: #FFB4BA;
   --fj-shadow: 0 8px 24px rgba(0, 0, 0, .16);
   color-scheme: dark;
 }
 
 :root, html[data-theme="light"], html[data-theme="dark"] {
+  --fj-positive: var(--fj-accent); --fj-negative: var(--fj-coral);
+  --fj-ytm: var(--fj-royal-blue); --fj-score: var(--fj-royal-purple);
+  --fj-maturity-risk: var(--fj-amber-gold); --fj-history: var(--fj-steel-gray);
   --cream: var(--fj-background); --ink: var(--fj-text); --muted: var(--fj-secondary);
   --card: var(--fj-surface); --stroke: var(--fj-border); --line: var(--fj-border);
   --teal: var(--fj-accent); --accent: var(--fj-accent); --surface: var(--fj-background);
@@ -83,10 +114,8 @@
   .tablo-page body button:is(.secondary,.ghost,.mini-btn,.chip-btn) { background: var(--fj-background) !important; color: var(--fj-text) !important; border-color: var(--fj-border) !important; }
   .tablo-page body :is(.tbl th,.book th,.band th,.labels th,.tbl tr:nth-child(even) td,.grp-row td,.badge,.pill) { background: var(--fj-background) !important; color: var(--fj-text) !important; border-color: var(--fj-border) !important; }
   .tablo-page body :is(.check-card,.chip) { background: var(--fj-surface) !important; border-color: var(--fj-border) !important; color: var(--fj-text) !important; }
-  html body :is(.tbl .buy,.book .buy,td.market-change-up,.diff-up) { color: #176D50 !important; }
-  html body :is(.tbl .sell,.book .sell,td.market-change-down,.diff-down) { color: #A32E3B !important; }
-  html[data-theme="dark"] body :is(.tbl .buy,.book .buy,td.market-change-up,.diff-up) { color: #92DDBB !important; }
-  html[data-theme="dark"] body :is(.tbl .sell,.book .sell,td.market-change-down,.diff-down) { color: #FFB4BA !important; }
+  html body :is(.tbl .buy,.book .buy) { color: var(--fj-buy) !important; }
+  html body :is(.tbl .sell,.book .sell) { color: var(--fj-sell) !important; }
   body, .glass, .card, button, input, select, textarea { transition: background-color .18s ease, color .18s ease, border-color .18s ease; }
 }
 
@@ -233,18 +262,53 @@
   .tablo-page body .book table { min-width: 680px; }
   html.tablo-page body .tbl tbody tr.data-row td.buy,
   html.tablo-page body .book td.buy,
-  html.tablo-page body :is(.tbl,.book) td.buy .yield-link b { color: #176D50 !important; }
+  html.tablo-page body :is(.tbl,.book) td.buy .yield-link b { color: var(--fj-buy) !important; }
   html.tablo-page body .tbl tbody tr.data-row td.sell,
   html.tablo-page body .book td.sell,
-  html.tablo-page body :is(.tbl,.book) td.sell .yield-link b { color: #A32E3B !important; }
+  html.tablo-page body :is(.tbl,.book) td.sell .yield-link b { color: var(--fj-sell) !important; }
   html[data-theme="dark"] body .tbl tbody tr.data-row td.buy,
   html[data-theme="dark"] body .book td.buy,
-  html[data-theme="dark"] body :is(.tbl,.book) td.buy .yield-link b { color: #92DDBB !important; }
+  html[data-theme="dark"] body :is(.tbl,.book) td.buy .yield-link b { color: var(--fj-buy) !important; }
   html[data-theme="dark"] body .tbl tbody tr.data-row td.sell,
   html[data-theme="dark"] body .book td.sell,
-  html[data-theme="dark"] body :is(.tbl,.book) td.sell .yield-link b { color: #FFB4BA !important; }
+  html[data-theme="dark"] body :is(.tbl,.book) td.sell .yield-link b { color: var(--fj-sell) !important; }
   @media (max-width: 700px) {
     .tablo-page body .tbl-wrap { max-height: 65vh; }
     .tablo-page body .tbl tbody td { padding-block: 10px; }
   }
+}
+
+@media screen {
+  html body :is(.market-universe-table td.market-ytm-value,#debtAradTotal) { color: var(--fj-info-text) !important; }
+  html body :is(.market-universe-table td.market-score-value,#debtMarketActive,.market-score-note b) { color: var(--fj-score-text) !important; }
+  html[data-theme] body :is(td.market-change-up,.diff-up) { color: var(--fj-accent) !important; }
+  html[data-theme] body :is(td.market-change-down,.diff-down) { color: var(--fj-risk-text) !important; }
+  html body :is(.market-change-flat,.diff-zero,.market-trade-time,.market-history-event time) { color: var(--fj-history-text) !important; }
+  html body :is(.market-type-badge,.badge.tablo) { color: var(--fj-secondary-category-text) !important; border-color: var(--fj-border) !important; background: var(--fj-background) !important; }
+  html body :is(.market-history-notice,.market-history-market-notice) { color: var(--fj-text); border-color: var(--fj-border); border-inline-start: 3px solid var(--fj-history); background: var(--fj-background); }
+  html body :is(.market-history-day-icon,.market-history-days-count) { color: var(--fj-history-text) !important; }
+  html[data-theme] body :is(.market-plot-ytm-line,.market-plot-score-line) { fill: none !important; filter: none; }
+  html[data-theme] body .market-plot-ytm-line { stroke: var(--fj-ytm) !important; }
+  html[data-theme] body .market-plot-score-line { stroke: var(--fj-score) !important; }
+  html[data-theme] body .market-plot-ytm-point { fill: var(--fj-ytm) !important; }
+  html[data-theme] body .market-plot-score-point { fill: var(--fj-score) !important; }
+  html[data-theme] body .market-plot-point { stroke: var(--fj-surface) !important; }
+  html[data-theme] body :is(.market-compare-legend i.is-ytm,.market-compare-legend i.is-ytm:after,.market-chart-fill.is-ytm) { background: var(--fj-ytm) !important; box-shadow: none; }
+  html[data-theme] body :is(.market-compare-legend i.is-score,.market-compare-legend i.is-score:after,.market-chart-fill.is-score) { background: var(--fj-score) !important; box-shadow: none; }
+  html[data-theme] body .market-chart-icon-ytm { color: var(--fj-info-text) !important; background: var(--fj-background) !important; }
+  html[data-theme] body .market-chart-icon-score { color: var(--fj-score-text) !important; background: var(--fj-background) !important; }
+  html[data-theme] body :is(.market-plot-axis-label,.market-plot-axis-title,.market-plot-symbol) { fill: var(--fj-secondary) !important; }
+  html[data-theme] body :is(.market-plot-grid line,.market-plot-axis) { stroke: var(--fj-border) !important; }
+  html.calculator-page body #overview > div:nth-child(4) { border-color: var(--fj-ytm); }
+  html.calculator-page body #overview > div:nth-child(4) strong { color: var(--fj-info-text); }
+  html.calculator-page body #overview > div:nth-child(2) strong { color: var(--fj-profit-text); }
+  html.calculator-page body :is(#accrued,#budgetAccrued,#budgetAccruedTotal,#cashflows tr:not(.selected) td:last-child,#daily tr:not(.selected) td:nth-child(2)) { color: var(--fj-profit-text) !important; }
+  html.calculator-page body :is(.error,[role="alert"],.result-head p) { color: var(--fj-risk-text); }
+  html.calculator-page body .error { background: var(--fj-background); border: 1px solid var(--fj-border); }
+  html.tablo-page body .topbar > div:first-child { color: var(--fj-text) !important; }
+  html.tablo-page body :is(.tbl,.book) td.yield-cell .yield-link b { color: var(--fj-info-text) !important; }
+  html.tablo-page body button.yield-link { color: var(--fj-info-text) !important; }
+  html body :is(button,input,select,textarea):disabled { color: var(--fj-secondary) !important; background: var(--fj-background) !important; border-color: var(--fj-border) !important; cursor: not-allowed; opacity: 1; }
+  html body :is(button,a,input,select,textarea,[tabindex]):focus-visible { outline-color: var(--fj-accent); }
+  html body :is(input[type="checkbox"],input[type="radio"]) { accent-color: var(--fj-accent); }
 }
