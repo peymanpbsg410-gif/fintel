@@ -79,6 +79,9 @@
   html body .bond-freeze-control { display: inline-flex; align-items: center; gap: 7px; min-height: 36px; white-space: nowrap; color: var(--fj-text); font-size: 13px; font-weight: 600; cursor: pointer; }
   html body .bond-freeze-control input { width: 18px; height: 18px; margin: 0; accent-color: var(--fj-accent); }
   html body .bond-freeze-control input:disabled { cursor: wait; }
+  html body .bond-repository-filter-count { color: var(--fj-secondary); font-size: 12px; margin: 8px 0; }
+  html body .bond-repository-table th input[data-bond-filter], html body .bond-repository-table th select[data-bond-filter] { display: block; width: 100%; min-width: 105px; min-height: 36px; margin-top: 7px; padding: 5px 8px; border: 1px solid var(--fj-border); border-radius: 7px; background: var(--fj-surface); color: var(--fj-text); font: inherit; font-size: 12px; }
+  html body .bond-repository-table th input[data-bond-filter]::placeholder { color: var(--fj-secondary); opacity: 1; }
   html[data-theme] body :is(.market-universe-table td,.bond-repository-table td,.market-history-table td,.shareholder-table td,.market-detail-section td,.market-detail-item b,.stat b,.market-symbol-wrap b) { color: var(--fj-text) !important; }
   html[data-theme] body :is(.market-universe-table th,.bond-repository-table th,.market-history-table th,.shareholder-table th,.market-detail-section th) { background: var(--fj-background) !important; color: var(--fj-text) !important; border-color: var(--fj-border) !important; }
   html[data-theme] body :is(.market-universe-table th button,.market-history-table th button,.shareholder-table th button) { color: var(--fj-text) !important; }
