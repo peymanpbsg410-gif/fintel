@@ -232,7 +232,7 @@ button{background:#256056!important;color:white!important;border-color:#256056!i
 :root[data-theme=dark] .tbl .buy,:root[data-theme=dark] .book .buy{color:#96ddba!important}:root[data-theme=dark] .tbl .sell,:root[data-theme=dark] .book .sell{color:#ffb7ae!important}
 }
 </style>
-<link rel="stylesheet" href="fjord-jade.css?v=semantic-colors-v1">
+<link rel="stylesheet" href="fjord-jade.css?v=readability-v1">
 </head>
 <body>
   <div class="wrap">
@@ -426,7 +426,7 @@ button{background:#256056!important;color:white!important;border-color:#256056!i
   function yieldMarkup(row, side, result) {
     const text = result === null ? '—' : result.toLocaleString('fa-IR', {minimumFractionDigits:2, maximumFractionDigits:2}) + '٪';
     const title = result === null ? 'مشخصات کامل اوراق یا قیمت در دسترس نیست؛ برای بررسی محاسبه‌گر را باز کنید.' : 'بازده تقریبی با قیمت پاک؛ باز کردن محاسبه‌گر';
-    return `<button type="button" class="yield-link" data-yield-key="${esc(keyOf(row))}" data-yield-side="${side}" title="${title}" aria-label="بازده ${side === 'buy' ? 'خرید' : 'فروش'} ${esc(row.symbol || '')}؛ باز کردن محاسبه‌گر"><span>YTM</span><b dir="ltr">${text}</b><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M14 4h6v6M20 4l-9 9M19 13v6H5V5h6"/></svg></button>`;
+    return `<button type="button" class="yield-link${result === null ? ' yield-empty' : ''}" data-yield-key="${esc(keyOf(row))}" data-yield-side="${side}" title="${title}" aria-label="بازده تا سررسید ${side === 'buy' ? 'خرید' : 'فروش'} ${esc(row.symbol || '')}، ${result === null ? 'ناموجود' : text}؛ باز کردن محاسبه‌گر"><b dir="ltr">${text}</b><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M14 4h6v6M20 4l-9 9M19 13v6H5V5h6"/></svg></button>`;
   }
   window.parent.addEventListener('bond-database-updated', () => { catalogSource = null; if (lastResults.length) render(lastResults); });
 
