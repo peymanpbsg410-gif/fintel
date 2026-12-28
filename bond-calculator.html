@@ -135,7 +135,7 @@ tr.selected{background:#cdf4e6;color:#004839;font-weight:bold}
   body { background: #fff !important; font-size: 12pt !important; color: #000 !important; }
   .shell { max-width: 100% !important; padding: 0 !important; margin: 0 !important; }
   .top, .intro, #exportPdfBtn, .button, .jump, .actions, .badge, .error, 
-  #calcBudget, #calcFee, #addPreferredRow, #removeLastPreferredRow,
+  #calcBudget, #addPreferredRow, #removeLastPreferredRow,
   #includePreferredInYTM, .no-print, [role="alert"] { display: none !important; }
   .card { box-shadow: none !important; border: 1px solid #ccc !important; 
     page-break-inside: avoid; margin-bottom: 12px !important; }
@@ -243,6 +243,8 @@ body.locked>:not(#loginBox),#loginBox[hidden],body:not(.manager) #headerSettings
   .bond-suggestions{position:absolute;z-index:30;top:calc(100% + 6px);right:0;left:0;max-height:260px;overflow:auto;border:1px solid var(--border);border-radius:12px;background:var(--card-surface);box-shadow:0 12px 28px #123b3630}.bond-suggestions[hidden]{display:none}
   .bond-option{display:flex;width:100%;align-items:center;justify-content:space-between;gap:12px;padding:11px 14px;border:0;background:transparent;color:var(--ink);font:inherit;text-align:right;cursor:pointer}.bond-option:hover,.bond-option[aria-selected="true"]{background:var(--card-alt)}.bond-option small{margin:0;color:var(--muted);font-size:12px}.bond-option-empty{padding:12px;color:var(--muted);font-size:13px}
   #bondSearchStatus{display:block;line-height:1.8;color:var(--muted);font-size:13px;margin-top:7px}#views button{display:inline-flex;align-items:center;justify-content:center;gap:8px}#views button svg{width:18px;height:18px;flex:none;stroke:currentColor;fill:none;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+  .capacity .transaction-fee-calculator{border-top:1px solid var(--border);padding-top:16px;margin-top:8px;min-width:0}
+  .transaction-fee-calculator .capacity-result{margin-top:14px}
 }
 </style>
 <link rel="stylesheet" href="fjord-jade.css?v=design-freeze-v1">
@@ -345,13 +347,20 @@ body.locked>:not(#loginBox),#loginBox[hidden],body:not(.manager) #headerSettings
 <div class="metric"><span>سود انباشته هر ورقه</span><strong id="budgetAccrued">—</strong></div>
 <div class="metric"><span>سود انباشته کل</span><strong id="budgetAccruedTotal">—</strong></div>
 <div class="metric"><span>هزینه هر ورقه</span><strong id="budgetUnit">—</strong></div>
+<div class="metric"><span>کارمزد خرید</span><strong id="budgetFee">—</strong></div>
 <div class="metric"><span>مبلغ مصرف‌شده</span><strong id="budgetUsed">—</strong></div>
 <div class="metric"><span>باقیمانده</span><strong id="budgetRemain">—</strong></div>
 </div>
 <p id="budgetMessage" class="status" role="status"></p>
 <div id="inverse"><h3 class="section-title">قیمت خرید بر اساس YTM هدف</h3>
 <div class="field"><label for="targetRate">بازده مؤثر سالانه هدف (درصد)</label><input class="ltr" id="targetRate" inputmode="decimal" placeholder="مثلاً ۳۲٫۵"></div>
-<button class="button" type="button" id="solve">محاسبه قیمت خرید</button><div id="targetInfo" role="status"></div><button class="button" type="button" id="applyTarget" hidden="">انتقال قیمت و تاریخ به بخش ۲ و محاسبه ظرفیت</button></div></section>
+<button class="button" type="button" id="solve">محاسبه قیمت خرید</button><div id="targetInfo" role="status"></div><button class="button" type="button" id="applyTarget" hidden="">انتقال قیمت و تاریخ به بخش ۲ و محاسبه ظرفیت</button></div>
+<div class="transaction-fee-calculator"><h3 class="section-title">محاسبه کارمزد معامله</h3>
+<p class="section-desc">کارمزد بر اساس تعداد و قیمت هر ورقه و تنظیمات ذخیره‌شده محاسبه می‌شود. قیمت واردشده مبنای معامله است؛ سود انباشته جداگانه اضافه نمی‌شود.</p>
+<div class="grid"><div class="field"><label for="feeQuantity">تعداد اوراق</label><input id="feeQuantity" class="ltr" inputmode="numeric" autocomplete="off"></div><div class="field"><label for="feePrice">قیمت هر ورقه (ریال)</label><input id="feePrice" class="ltr" inputmode="decimal" autocomplete="off"></div></div>
+<button type="button" id="calculateTransactionFee" class="button">محاسبه کارمزد خرید و فروش</button>
+<div class="capacity-result" aria-live="polite"><div class="metric"><span>مبلغ معامله</span><strong id="feeTradeValue">—</strong></div><div class="metric"><span>کارمزد خرید</span><strong id="feeBuyTotal">—</strong></div><div class="metric"><span>پرداختی خرید با کارمزد</span><strong id="feeBuyPayable">—</strong></div><div class="metric"><span>کارمزد فروش</span><strong id="feeSellTotal">—</strong></div><div class="metric"><span>خالص دریافتی فروش</span><strong id="feeSellNet">—</strong></div></div>
+<p id="transactionFeeMessage" class="status" role="status"></p></div></section>
 
 
 
@@ -373,59 +382,6 @@ let embedded={};
 try{embedded=JSON.parse(localStorage.getItem('fintel_reference_fees')||'{}')}catch{}
 
 
-function calcFee(){
-  try{
-    for(const id of ['brokerFee','exchangeFee','depositoryFee','techFee','totalFee'])field(id).textContent='—';
-    field('feeMessage').textContent='';
-    const budget=numberValue('budgetAmount');
-    if(!Number.isFinite(budget)||budget<=0)throw Error('ابتدا مبلغ را در بخش ۳ وارد کنید.');
-
-    function calcOne(prefix){
-      let rate=numberValue(prefix+'Rate');
-      if(!Number.isFinite(rate))rate=0;
-      let raw=rate/100*budget;
-      let cap=numberValue(prefix+'Cap');
-      if(Number.isFinite(cap)&&cap>0&&raw>cap)return{fee:cap,capped:true};
-      return{fee:raw,capped:false};
-    }
-
-    validateFees();
-    const broker=calcOne('broker');
-    const exchange=calcOne('exchange');
-    const depository=calcOne('depository');
-    const tech=calcOne('tech');
-
-    const total=broker.fee+exchange.fee+depository.fee+tech.fee;
-    field('brokerFee').textContent=money(broker.fee);
-    field('exchangeFee').textContent=money(exchange.fee);
-    field('depositoryFee').textContent=money(depository.fee);
-    field('techFee').textContent=money(tech.fee);
-    field('totalFee').textContent=money(total);
-
-    const sale=['broker','exchange','depository','tech'].reduce((sum,k)=>sum+calcOne('sell'+k).fee,0);
-    field('saleTotal').textContent=money(sale);
-    field('saleNet').textContent=money(budget-sale);
-    let msg='کارمزد خرید و فروش جداگانه محاسبه شد.';
-    const capped=[broker,exchange,depository,tech].filter(f=>f.capped).length;
-    if(capped)msg+=' ('+capped+' مورد سقف خورد)';
-    field('feeMessage').textContent=msg;
-    window.lastFee={total,broker:broker.fee,exchange:exchange.fee,depository:depository.fee,tech:tech.fee};
-
-    // Preview only; saved rates are applied when the dialog is confirmed.
-  }catch(error){
-    field('feeMessage').textContent=error.message;
-  }
-}
-
-function updateBudgetWithFee(){
-  try{
-    if(!window.lastBudgetResult)return;
-    const r=window.lastBudgetResult;
-    const fee=window.lastFee?window.lastFee.total:0;
-    field('budgetUsed').textContent=money(r.used+fee);
-    field('budgetRemain').textContent=money(r.budget-r.used-fee);
-  }catch(e){}
-}
 const formatter=new Intl.DateTimeFormat('en-US-u-ca-persian-nu-latn',{year:'numeric',month:'numeric',day:'numeric',timeZone:'UTC'});
 const dayMs=86400000;
 const field=id=>document.getElementById(id);
@@ -497,6 +453,32 @@ function dateText(timestamp){
   return persianParts(timestamp).map((value,index)=>index?String(value).padStart(2,'0'):value).join('/');
 }
 function money(value){return new Intl.NumberFormat('fa-IR',{maximumFractionDigits:2}).format(value)+' ریال';}
+function transactionFee(base,side){
+  return ['broker','exchange','depository','tech'].reduce((total,name)=>{
+    const prefix=(side==='sell'?'sell':'')+name,rate=numberValue(prefix+'Rate'),cap=numberValue(prefix+'Cap');
+    const fee=base*rate/100;
+    return total+(Number.isFinite(cap)&&cap>0?Math.min(fee,cap):fee);
+  },0);
+}
+function clearTransactionFee(){
+  for(const id of ['feeTradeValue','feeBuyTotal','feeBuyPayable','feeSellTotal','feeSellNet'])field(id).textContent='—';
+  field('transactionFeeMessage').textContent='';
+}
+function calculateTransactionFee(){
+  clearTransactionFee();
+  try{
+    validateFees();
+    const quantity=numberValue('feeQuantity'),price=numberValue('feePrice');
+    if(!Number.isSafeInteger(quantity)||quantity<=0)throw Error('تعداد اوراق باید عدد صحیح مثبت باشد.');
+    if(!Number.isFinite(price)||price<=0)throw Error('قیمت هر ورقه باید عدد مثبت باشد.');
+    const value=quantity*price;
+    if(!Number.isFinite(value)||value>Number.MAX_SAFE_INTEGER)throw Error('مبلغ معامله خارج از محدوده قابل محاسبه است.');
+    const buy=transactionFee(value,'buy'),sell=transactionFee(value,'sell');
+    field('feeTradeValue').textContent=money(value);field('feeBuyTotal').textContent=money(buy);
+    field('feeBuyPayable').textContent=money(value+buy);field('feeSellTotal').textContent=money(sell);
+    field('feeSellNet').textContent=money(value-sell);
+  }catch(error){field('transactionFeeMessage').textContent=error.message;}
+}
 
 function ledger(issue,end,face,rate,months,base=issue){
   if(base<issue||base>=end)throw Error('تاریخ شروع سود باید از تاریخ انتشار تا پیش از سررسید باشد.');
@@ -764,7 +746,7 @@ function resetBook(){
   }
   book=null;exportFlows=[];clearTrade();field('summary').replaceChildren();
   for(const id of ['daily','cashflows','scope','status','budgetMessage'])field(id).textContent='';
-  for(const id of ['budgetCount','budgetAccrued','budgetAccruedTotal','budgetUnit','budgetUsed','budgetRemain'])field(id).textContent='—';
+  for(const id of ['budgetCount','budgetAccrued','budgetAccruedTotal','budgetUnit','budgetFee','budgetUsed','budgetRemain'])field(id).textContent='—';
   field('error').style.display='none';
   field('message').textContent='ابتدا جدول‌ها را بسازید.';
 }
@@ -817,7 +799,7 @@ function exportExcel(){
   }
 }
 function calcBudget(){
-  for(const id of ['budgetCount','budgetAccrued','budgetAccruedTotal','budgetUnit','budgetUsed','budgetRemain'])field(id).textContent='—';
+  for(const id of ['budgetCount','budgetAccrued','budgetAccruedTotal','budgetUnit','budgetFee','budgetUsed','budgetRemain'])field(id).textContent='—';
   field('budgetMessage').textContent='';
   try{
     if(!book)throw Error('ابتدا جدول‌های اوراق را بسازید.');
@@ -828,6 +810,7 @@ function calcBudget(){
     if(!row||date>=book.end)throw Error('تاریخ خرید باید از انتشار تا قبل از سررسید باشد.');
     const budget=numberValue('budgetAmount');
     if(!Number.isFinite(budget)||budget<=0)throw Error('مبلغ در دسترس باید یک عدد مثبت باشد.');
+    validateFees();
     let accrued=row.balance,dirty;
     const price=numberValue('price');
     if(Number.isFinite(price)&&price>0){
@@ -840,50 +823,24 @@ function calcBudget(){
     }
     if(dirty<=0)throw Error('قیمت هر ورقه نامعتبر است.');
     const count=Math.floor(budget/dirty);
-    const used=count*dirty;
-
-    // Compute fees with individual caps
-    function calcOne(prefix,base){
-      let rate=numberValue(prefix+'Rate');
-      if(!Number.isFinite(rate))rate=0;
-      let raw=rate/100*base;
-      let cap=numberValue(prefix+'Cap');
-      if(Number.isFinite(cap)&&cap>0&&raw>cap)return{fee:cap,capped:true};
-      return{fee:raw,capped:false};
-    }
-
-    // Estimate fees on trade value first, then iterate once more
-    let broker=calcOne('broker',used);
-    let exchange=calcOne('exchange',used);
-    let dep=calcOne('depository',used);
-    let tech=calcOne('tech',used);
-    let totalFee=broker.fee+exchange.fee+dep.fee+tech.fee;
-    // Re-check: budget = used + fees → adjust count
     let adjusted=0,upper=count;
     if(!Number.isSafeInteger(count))throw Error('تعداد خارج از محدوده است.');
     while(adjusted<upper){
       const n=adjusted+Math.ceil((upper-adjusted)/2),base=n*dirty;
-      const cost=base+['broker','exchange','depository','tech'].reduce((s,k)=>s+calcOne(k,base).fee,0);
+      const cost=base+transactionFee(base,'buy');
       if(cost<=budget)adjusted=n;else upper=n-1;
     }
-    let adjUsed=adjusted*dirty;
-    broker=calcOne('broker',adjUsed);
-    exchange=calcOne('exchange',adjUsed);
-    dep=calcOne('depository',adjUsed);
-    tech=calcOne('tech',adjUsed);
-    totalFee=broker.fee+exchange.fee+dep.fee+tech.fee;
+    const adjUsed=adjusted*dirty,totalFee=transactionFee(adjUsed,'buy');
 
     const countFinal=adjusted;
     const usedFinal=adjUsed;
     const totalWithFee=usedFinal+totalFee;
 
-    window.lastBudgetResult={budget,used:usedFinal,count:countFinal};
-    window.lastFee={total:totalFee,broker:broker.fee,exchange:exchange.fee,depository:dep.fee,tech:tech.fee};
-
     field('budgetCount').textContent=new Intl.NumberFormat('fa-IR').format(countFinal)+' ورقه';
     field('budgetAccrued').textContent=fixed15(accrued)+' ریال';
     field('budgetAccruedTotal').textContent=money(countFinal*accrued);
     field('budgetUnit').textContent=money(dirty);
+    field('budgetFee').textContent=money(totalFee);
     field('budgetUsed').textContent=money(totalWithFee);
     field('budgetRemain').textContent=money(budget-totalWithFee);
     field('budgetMessage').textContent='محاسبه برای تاریخ '+dateText(date)+' انجام شد. نوع قیمت: '
@@ -903,6 +860,7 @@ field('hasCoupon').onchange=()=>{
 document.addEventListener('input',e=>{if(e.target.matches('#face,#repoCost,#repoPrice,.pref-amount,input[id$="Cap"]'))groupInput(e.target)},true);
 field('price').addEventListener('input',groupPriceInput);
 field('budgetAmount').addEventListener('input',()=>groupInput('budgetAmount'));
+for(const id of ['feeQuantity','feePrice'])field(id).addEventListener('input',()=>{groupInput(id);clearTransactionFee();});
 field('budgetDate').addEventListener('input',()=>{field('budgetMessage').textContent='';});
 field('terms').oninput=resetBook;
 field('terms').onsubmit=event=>{event.preventDefault();build();};
@@ -912,7 +870,7 @@ field('jump').onclick=()=>chosen?.scrollIntoView({block:'center'});
 field('excel').onclick=exportExcel;
 field('excelFlows').onclick=exportFlowsExcel;
 field('calcBudget').onclick=calcBudget;
-field('calcFee').onclick=calcFee;
+field('calculateTransactionFee').onclick=calculateTransactionFee;
 resetBook();
 
 /* Fee settings embedded in the downloaded document */
@@ -1192,7 +1150,7 @@ function initV7() {
 }
 
 let snapshot=null;
-function clearPreview(){for(const k of ['saleTotal','saleNet','brokerFee','exchangeFee','depositoryFee','techFee','totalFee','feeMessage'])field(k).textContent=''}
+function clearPreview(){field('feeMessage').textContent=''}
 function validateFees(){for(const id of SETTING_IDS){const n=numberValue(id),rate=id.endsWith('Rate');if(!rate&&!field(id).value.trim())continue;if(!Number.isFinite(n)||n<0||(rate?n>100:n===0))throw Error('نرخ باید بین صفر و ۱۰۰ درصد و سقف باید مثبت یا خالی باشد.')}}
 const fees=document.querySelector('.fee-grid'),table=document.createElement('table');
 table.innerHTML='<thead><tr><th>نوع کارمزد</th><th>نرخ خرید (%)</th><th>سقف خرید (ریال)</th><th>نرخ فروش (%)</th><th>سقف فروش (ریال)</th></tr></thead><tbody></tbody>';
@@ -1206,7 +1164,7 @@ for(const id of SETTING_IDS)if(embedded[id]!==undefined)field(id).value=embedded
 field('downloadSettings').onclick=()=>{if(!manager())return;try{
  validateFees();const values=Object.fromEntries(SETTING_IDS.map(k=>[k,field(k).value]));
  localStorage.setItem('fintel_reference_fees',JSON.stringify(values));
- snapshot=null;closeSettingsModal();if(field('budgetAmount').value)calcBudget();
+ snapshot=null;closeSettingsModal();if(field('budgetAmount').value)calcBudget();if(field('feeQuantity').value&&field('feePrice').value)calculateTransactionFee();
 }catch(e){field('feeMessage').textContent=e.message}};
 field('applyTarget').style.display='none';
 function resetTarget(){field('targetInfo').textContent='';field('applyTarget').style.display='none'}
@@ -1223,7 +1181,7 @@ function solve(apply=false){resetTarget();try{
  field('targetInfo').textContent=`تاریخ خرید: ${dateText(date)}\nارزش فعلی پرداخت‌های ترجیحی: ${enabled?money(extra):'غیرفعال'}\nسود انباشته هر ورقه: ${money(row.balance)}\nقیمت پاک: ${money(clean)}\nقیمت کثیف (با سود انباشته): ${money(dirty)}`+(apply?'\nقیمت و تاریخ به بخش ۲ منتقل شد.':'');
  field('applyTarget').hidden=false;field('applyTarget').style.display='inline-flex';
 }catch(e){field('targetInfo').textContent=e.message}}
-function clearBudget(){for(const id of ['budgetCount','budgetAccrued','budgetAccruedTotal','budgetUnit','budgetUsed','budgetRemain'])field(id).textContent='—';field('budgetMessage').textContent=''}
+function clearBudget(){for(const id of ['budgetCount','budgetAccrued','budgetAccruedTotal','budgetUnit','budgetFee','budgetUsed','budgetRemain'])field(id).textContent='—';field('budgetMessage').textContent=''}
 field('solve').onclick=()=>solve();field('applyTarget').onclick=()=>solve(true);
 document.addEventListener('input',e=>{const el=e.target;if(el.closest('#terms,#trade,#preferredFlowsBody,#includePreferredInYTM,#budgetDate,#targetRate'))resetTarget();if(el.closest('#trade,#budgetDate,#budgetAmount'))clearBudget();if(el.closest('#preferredFlowsBody,#includePreferredInYTM'))enhancedQuote()});
 window.removePreferredRow=i=>{removePreferredRow(i);resetTarget();enhancedQuote()};
@@ -1363,16 +1321,6 @@ const viewIcons=['<rect x="3" y="3" width="8" height="8" rx="2"/><rect x="13" y=
           <div class="field"><label>سقف (ریال)</label><input id="techCap" class="ltr" inputmode="decimal" value="۳۰۰,۰۰۰,۰۰۰" data-setting="techCap"><small>خالی = بدون سقف</small></div>
         </div>
       </div>
-    </div>
-    <button type="button" id="calcFee" class="button" style="margin-top:14px;width:auto;padding:0 28px">پیش‌نمایش با مبلغ بخش ۳</button>
-    <div class="capacity-result" style="margin-top:18px">
-      <div class="metric"><span>کارمزد کارگزاران</span><strong id="brokerFee">—</strong></div>
-      <div class="metric"><span>کارمزد بورس</span><strong id="exchangeFee">—</strong></div>
-      <div class="metric"><span>سپرده‌گذاری</span><strong id="depositoryFee">—</strong></div>
-      <div class="metric"><span>مدیریت فناوری</span><strong id="techFee">—</strong></div>
-      <div class="metric"><span>جمع کارمزد خرید</span><strong id="totalFee">—</strong></div>
-      <div class="metric"><span>جمع کارمزد فروش</span><strong id="saleTotal">—</strong></div>
-      <div class="metric"><span>خالص دریافتی فروش</span><strong id="saleNet">—</strong></div>
     </div>
     <p id="feeMessage" class="status" role="status"></p></section>
   </div>
