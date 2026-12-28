@@ -109,6 +109,7 @@ updateHeaderDateTime();
 setInterval(updateHeaderDateTime,1000);
 const sidebarNav=document.getElementById("mainNavigation");
 const sidebarToggle=document.getElementById("sidebarToggle");
+const headerMenuToggle=document.getElementById("headerMenuToggle");
 const sidebarClose=document.getElementById("sidebarClose");
 const sidebarBackdrop=document.getElementById("sidebarBackdrop");
 function setSidebarCollapsed(collapsed){
@@ -117,12 +118,12 @@ function setSidebarCollapsed(collapsed){
   sidebarNav.inert=collapsed;
   sidebarNav.setAttribute("aria-hidden",String(collapsed));
   sidebarToggle.setAttribute("aria-expanded",String(!collapsed));
-  sidebarToggle.setAttribute("aria-label",collapsed?"باز کردن فهرست اوراق بدهی":"بستن فهرست اوراق بدهی");
-  sidebarToggle.setAttribute("title",collapsed?"باز کردن فهرست اوراق بدهی":"بستن فهرست اوراق بدهی");
+  for(const toggle of [sidebarToggle,headerMenuToggle]){if(!toggle)continue;toggle.setAttribute("aria-expanded",String(!collapsed));toggle.setAttribute("aria-label",collapsed?"باز کردن فهرست بخش‌های سایت":"بستن فهرست بخش‌های سایت");toggle.setAttribute("title",collapsed?"باز کردن فهرست بخش‌های سایت":"بستن فهرست بخش‌های سایت");}
   if(sidebarBackdrop)sidebarBackdrop.hidden=collapsed;
   document.body.classList.toggle("sidebar-collapsed",collapsed);
 }
 if(sidebarToggle)sidebarToggle.addEventListener("click",()=>{const collapsed=sidebarNav.classList.contains("is-collapsed");setSidebarCollapsed(!collapsed);if(collapsed){const active=sidebarNav.querySelector(".tab.active");if(active)active.focus({preventScroll:true});}});
+if(headerMenuToggle)headerMenuToggle.addEventListener("click",()=>sidebarToggle.click());
 if(sidebarClose)sidebarClose.addEventListener("click",()=>{setSidebarCollapsed(true);sidebarToggle.focus({preventScroll:true});});
 if(sidebarBackdrop)sidebarBackdrop.addEventListener("click",()=>{setSidebarCollapsed(true);sidebarToggle.focus({preventScroll:true});});
 document.addEventListener("keydown",event=>{if(event.key==="Escape"&&sidebarNav&&!sidebarNav.classList.contains("is-collapsed")){setSidebarCollapsed(true);sidebarToggle.focus({preventScroll:true});}});

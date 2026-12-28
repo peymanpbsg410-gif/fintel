@@ -115,6 +115,7 @@ IFB_MARKET_MAKER_CACHE_SECONDS = 300
 IFB_DETAIL_CACHE_SECONDS = 21600
 IFB_REQUEST_TIMEOUT_SECONDS = 25
 _ifb_cache_lock = threading.Lock()
+_ifb_market_maker_lock = threading.Lock()
 _ifb_catalog_cache: tuple[float, dict] | None = None
 _ifb_market_maker_cache: tuple[float, dict] | None = None
 _ifb_detail_cache: dict[str, tuple[float, dict]] = {}
@@ -348,7 +349,7 @@ def get_ifb_catalog(force_refresh: bool = False) -> dict:
 def get_ifb_market_makers() -> dict[str, str]:
     global _ifb_market_maker_cache
     now = time.time()
-    with _ifb_cache_lock:
+    with _ifb_market_maker_lock:
         if _ifb_market_maker_cache and now - _ifb_market_maker_cache[0] < IFB_MARKET_MAKER_CACHE_SECONDS:
             return _ifb_market_maker_cache[1]
         try:
@@ -366,7 +367,7 @@ def get_ifb_market_makers() -> dict[str, str]:
         return makers
 
 
-def get_ifb_instrument_details(symbol: str) -> dict:
+def get_ifb_instrument_details(symbol: str, include_market_maker: bool = True) -> dict:
     requested_key = normalized_symbol(symbol)
     catalog = get_ifb_catalog()
     market_record = next(
@@ -383,8 +384,12 @@ def get_ifb_instrument_details(symbol: str) -> dict:
     now = time.time()
     with _ifb_cache_lock:
         cached = _ifb_detail_cache.get(instrument_id)
-        if cached and now - cached[0] < IFB_DETAIL_CACHE_SECONDS:
-            return cached[1]
+        cached_result = dict(cached[1]) if cached and now - cached[0] < IFB_DETAIL_CACHE_SECONDS else None
+
+    if cached_result is not None:
+        if include_market_maker:
+            cached_result["marketMaker"] = get_ifb_market_makers().get(requested_key)
+        return cached_result
 
     page = fetch_ifb_html(
         "https://www.ifb.ir/Instrumentsmfi.aspx?id=" + quote(instrument_id)
@@ -409,7 +414,6 @@ def get_ifb_instrument_details(symbol: str) -> dict:
 
     face_value = _ifb_money(fields.get("faceValue"))
     coupon_payments = _ifb_coupon_payments(page, face_value)
-    makers = get_ifb_market_makers()
     result = {
         "success": True,
         "symbol": market_record["symbol"],
@@ -429,10 +433,12 @@ def get_ifb_instrument_details(symbol: str) -> dict:
         "faceValue": face_value,
         "couponPayments": coupon_payments,
         "instrumentType": fields.get("instrumentType"),
-        "marketMaker": makers.get(requested_key),
+        "marketMaker": None,
     }
     with _ifb_cache_lock:
         _ifb_detail_cache[instrument_id] = (now, result)
+    if include_market_maker:
+        return {**result, "marketMaker": get_ifb_market_makers().get(requested_key)}
     return result
 
 def fetch_json(url: str) -> dict | list:
@@ -3081,11 +3087,13 @@ button{{background:var(--accent);border-color:var(--accent);color:var(--button-t
             except Exception as exc:
                 return self.send_json(502, {"success": False, "count": 0, "data": [], "message": str(exc) or "دریافت اطلاعات بازار از فرابورس ناموفق بود."})
         if parsed.path == "/api/ifb/instrument":
-            symbol = parse_qs(parsed.query).get("symbol", [""])[0].strip()
+            params = parse_qs(parsed.query)
+            symbol = params.get("symbol", [""])[0].strip()
             if not symbol:
                 return self.send_json(400, {"success": False, "message": "نماد برای دریافت جزئیات مشخص نشده است."})
             try:
-                return self.send_json(200, get_ifb_instrument_details(symbol))
+                include_market_maker = params.get("includeMarketMaker", ["1"])[0] != "0"
+                return self.send_json(200, get_ifb_instrument_details(symbol, include_market_maker=include_market_maker))
             except QuoteError as exc:
                 return self.send_json(404, {"success": False, "message": str(exc)})
             except Exception as exc:

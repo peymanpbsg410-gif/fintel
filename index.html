@@ -10,9 +10,9 @@
 <link href="https://cdn.jsdelivr.net/gh/rastikerdar/vazirmatn@v33.003/Vazirmatn-font-face.css" rel="stylesheet">
 <link rel="icon" type="image/svg+xml" href="fintelmp-logo.svg?v=palette-green-v1">
 <link rel="stylesheet" href="style.css?v=archive-v2">
-<link rel="stylesheet" href="fjord-jade.css?v=radial-nav-v1">
-<script src="script.js?v=radial-nav-v1" defer></script>
-<script src="ytm-calculator.js?v=yield-v1" defer></script>
+<link rel="stylesheet" href="fjord-jade.css?v=logo-navigation-v2">
+<script src="script.js?v=logo-navigation-v2" defer></script>
+<script src="ytm-calculator.js?v=ifb-details-v2" defer></script>
 <script src="bond-database.js?v=maturity-filter-v1" defer></script>
 <script src="calculator-messages.js?v=1" defer></script>
 <script src="shareholders.js?v=unique-bonds-v3" defer></script>
@@ -24,7 +24,7 @@
 <div class="bg-blob blob-3"></div>
 <header class="glass header">
 <div class="logo-wrap">
-<img class="logo-icon" src="fintelmp-logo.svg?v=palette-green-v1" alt="">
+<button id="headerMenuToggle" class="header-menu-toggle" type="button" aria-controls="mainNavigation" aria-expanded="false" aria-label="باز کردن فهرست بخش‌های سایت" title="فهرست بخش‌های سایت"><img class="logo-icon" src="fintelmp-logo.svg?v=palette-green-v1" alt=""></button>
 <div class="brand-copy"><h1>Fintelmp</h1><p>سامانه پایش و تحلیل بازار اوراق بدهی</p></div>
 </div>
 <div class="header-left">
@@ -34,7 +34,7 @@
 <button id="headerLogoutBtn" class="btn-soft header-logout" type="button" hidden>خروج</button>
 </div>
 </header>
-<button id="sidebarToggle" class="sidebar-toggle" type="button" aria-controls="mainNavigation" aria-expanded="false" aria-label="باز کردن فهرست اوراق بدهی" title="فهرست اوراق بدهی"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 4h10a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2Zm2 4h6m-6 4h6m-6 4h4" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg><span>اوراق بدهی</span></button>
+<button id="sidebarToggle" class="sidebar-toggle" type="button" aria-controls="mainNavigation" aria-expanded="false" aria-label="باز کردن فهرست بخش‌های سایت" title="فهرست بخش‌های سایت"><img src="fintelmp-logo.svg?v=palette-green-v1" alt=""><span>منو</span></button>
 <div id="sidebarBackdrop" class="sidebar-backdrop" hidden></div>
 <nav id="mainNavigation" class="glass tabs sidebar is-collapsed" aria-label="فهرست بخش‌های سایت" aria-hidden="true" inert><div class="sidebar-topbar"><span>اوراق بدهی</span><button id="sidebarClose" class="sidebar-close" type="button" aria-label="جمع کردن فهرست" title="جمع کردن فهرست"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m6 6 12 12M18 6 6 18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg></button></div>
 <button class="tab active" data-tab="dashboard" aria-label="بازار" title="بازار"><svg class="nav-icon" viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="3" width="8" height="8" rx="2"/><rect x="13" y="3" width="8" height="5" rx="2"/><rect x="13" y="10" width="8" height="11" rx="2"/><rect x="3" y="13" width="8" height="8" rx="2"/></svg><span class="nav-label">بازار</span></button>
