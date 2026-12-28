@@ -445,8 +445,10 @@ def fetch_json(url: str) -> dict | list:
         },
     )
     try:
-        with urlopen(request, timeout=REQUEST_TIMEOUT_SECONDS) as response:
+        with tablo_watch.tsetmc_urlopen(request, timeout=REQUEST_TIMEOUT_SECONDS) as response:
             return json.loads(response.read().decode("utf-8-sig"))
+    except tablo_watch.TsetmcRateLimited as exc:
+        raise QuoteError(str(exc)) from exc
     except HTTPError as exc:
         raise QuoteError(f"منبع بازار پاسخ HTTP {exc.code} برگرداند.") from exc
     except (URLError, TimeoutError, OSError) as exc:
@@ -2795,6 +2797,8 @@ button{{background:var(--accent);border-color:var(--accent);color:var(--button-t
         if parsed.path in ("/api/tablo/market", "/api/tablo/check"):
             try:
                 return self.send_json(200, tablo_watch.handle_request(parsed.path.rsplit("/", 1)[-1], payload))
+            except tablo_watch.TsetmcRateLimited as exc:
+                return self.send_json(429, {"error": str(exc), "retryAfter": exc.retry_after})
             except ValueError as exc:
                 return self.send_json(400, {"error": str(exc)})
             except RuntimeError as exc:

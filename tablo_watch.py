@@ -24,6 +24,7 @@ import threading
 import time
 import webbrowser
 from concurrent.futures import ThreadPoolExecutor, as_completed
+from email.utils import parsedate_to_datetime
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from urllib.error import HTTPError, URLError
 from urllib.parse import quote, urlparse
@@ -61,8 +62,55 @@ def build_api_bases(site_base: str) -> list[str]:
 # کش ساده برای تبدیل کد/ISIN به اطلاعات نماد
 isin_cache: dict[tuple[str, str], dict] = {}
 info_cache: dict[tuple[str, str], dict] = {}
-group_codes_cache: dict[tuple[str, str], tuple[float, list[tuple[int, str]]]] = {}
+group_codes_cache: dict[tuple[str, str], tuple[float, list[tuple[int, str]] | None]] = {}
+extra_order_cache: dict[tuple[str, str], tuple[float, dict | None]] = {}
 cache_lock = threading.Lock()
+_request_pace_lock = threading.Lock()
+_next_request_at = 0.0
+_rate_limited_until = 0.0
+_RATE_LIMITED = object()
+
+
+class TsetmcRateLimited(Exception):
+    def __init__(self, retry_after: int):
+        self.retry_after = max(1, int(retry_after))
+        super().__init__(f"TSETMC درخواست‌ها را موقتاً محدود کرده است؛ {self.retry_after} ثانیه دیگر دوباره تلاش کنید.")
+
+
+def tsetmc_rate_limit_remaining() -> int:
+    with _request_pace_lock:
+        return max(0, int(_rate_limited_until - time.monotonic() + 0.999))
+
+
+def tsetmc_urlopen(request: Request, timeout: int = 15):
+    global _next_request_at, _rate_limited_until
+    while True:
+        with _request_pace_lock:
+            now = time.monotonic()
+            if now < _rate_limited_until:
+                raise TsetmcRateLimited(int(_rate_limited_until - now + 0.999))
+            wait = _next_request_at - now
+            if wait <= 0:
+                _next_request_at = now + 0.25
+                break
+        time.sleep(min(wait, 0.25))
+    try:
+        return urlopen(request, timeout=timeout)
+    except HTTPError as exc:
+        if exc.code != 429:
+            raise
+        retry_after = exc.headers.get("Retry-After", "") if exc.headers else ""
+        try:
+            delay = float(retry_after)
+        except ValueError:
+            try:
+                delay = parsedate_to_datetime(retry_after).timestamp() - time.time()
+            except (TypeError, ValueError, OverflowError):
+                delay = 60
+        delay = max(1, delay)
+        with _request_pace_lock:
+            _rate_limited_until = max(_rate_limited_until, time.monotonic() + delay)
+        raise TsetmcRateLimited(int(delay + 0.999)) from exc
 
 
 def http_get_json(url: str, timeout: int = 15):
@@ -76,7 +124,7 @@ def http_get_json(url: str, timeout: int = 15):
             "Referer": DEFAULT_SITE_BASE + "/",
         },
     )
-    with urlopen(req, timeout=timeout) as resp:
+    with tsetmc_urlopen(req, timeout=timeout) as resp:
         raw = resp.read().decode("utf-8-sig", errors="replace")
         return json.loads(raw)
 
@@ -186,6 +234,8 @@ def resolve_isin(isin: str, site_base: str) -> dict:
                     with cache_lock:
                         isin_cache[(api_base, code)] = result
                     return result
+            except TsetmcRateLimited:
+                raise
             except HTTPError as e:
                 last_err = f"HTTP {e.code}"
             except URLError as e:
@@ -249,6 +299,8 @@ def get_market_watch(site_base: str) -> list[dict]:
             url = f"{api_base}/api/ClosingPrice/GetMarketWatch?market={market}&industrialGroup=&showTraded=false&withBestLimits=true"
             try:
                 data = http_get_json(url, timeout=45)
+            except TsetmcRateLimited:
+                raise
             except Exception as e:
                 last_err = e
                 continue
@@ -265,30 +317,13 @@ def get_market_watch(site_base: str) -> list[dict]:
 
 
 def _is_debt_instrument(x: dict) -> bool:
-    """تشخیص اوراق بدهی/اوراق با درآمد ثابت (تقریبی ولی کاربردی)."""
+    """تشخیص اوراق بازار بدهی با نوع و گروه معاملاتی TSETMC."""
     ins_id = str(x.get("insID") or x.get("instrumentID") or "").upper()
-    lva = _norm_fa(x.get("lva") or x.get("lVal18AFC") or "")
-    lvc = _norm_fa(x.get("lvc") or x.get("lVal30") or "")
-    csv = str(x.get("csv") or "").strip()
     cgr = str(x.get("cGrValCot") or "").strip().upper()
     yval = str(x.get("yVal") or x.get("yval") or "").strip()
-
-    if ins_id.startswith(("IRB", "IRT")):
-        return True
-    # برخی اوراق/صکوک در کدگذاری‌ها متفاوتند
-    if lva.startswith(("اراد", "افاد", "اجاد", "اخزا", "اسناد", "صکوک")):
-        return True
-    if any(k in lvc for k in ("مرابحه", "اجاره", "سلف", "مشارکت", "اسنادخزانه", "خزانه", "منفعت", "صکوک")):
-        return True
-    # گروه/نوع اوراق بدهی در TSETMC (69/N4/N2 و ... بسته به بازار)
-    if csv in {"69", "68"} and ins_id.startswith(("IRB", "IRT", "IRO7", "IRR7")):
-        return True
-    if cgr in {"N2", "N4"} and ins_id.startswith(("IRB", "IRT")):
-        return True
-    # yValهای رایج اوراق (ممکن است متفاوت باشد) - فقط وقتی شناسه اوراقی است
-    if yval in {"301", "306", "305"} and (ins_id.startswith("IR") and not ins_id.startswith("IRO1")):
-        return True
-    return False
+    if ins_id.startswith("IRT"):
+        return False
+    return yval in {"208", "306", "706"} or (ins_id.startswith("IRB") and cgr in {"N2", "N4"})
 
 
 def build_market_status(site_base: str, only_debt: bool = True) -> list[dict]:
@@ -362,7 +397,6 @@ CATEGORY_DEFS = [
     {"key": "اراد", "label": "اراد (مرابحه عام دولت)"},
     {"key": "اخزا", "label": "اخزا (اسناد خزانه)"},
     {"key": "صکوک", "label": "صکوک / اوراق تامین مالی"},
-    {"key": "صندوق", "label": "صندوق‌های درآمد ثابت"},
     {"key": "سایر", "label": "سایر اوراق بدهی"},
 ]
 CATEGORY_ORDER = {c["key"]: i for i, c in enumerate(CATEGORY_DEFS)}
@@ -372,13 +406,10 @@ def categorize_item(item: dict) -> str:
     """تعیین دسته اوراق بر اساس نماد / نام / ISIN."""
     nsym = _norm_fa(item.get("symbol"))
     nname = _norm_fa(item.get("name"))
-    nins = _norm_fa(item.get("isin"))
     if nsym.startswith("اراد") or "مرابحهعامدولت" in nname:
         return "اراد"
     if nsym.startswith("اخزا") or "اسنادخزانه" in nname:
         return "اخزا"
-    if nins.startswith("irt") or "صندوق" in nname:
-        return "صندوق"
     if nsym.startswith("ص") or any(k in nname for k in ("صکوک", "مرابحه", "اجاره", "سلف", "مشارکت")):
         return "صکوک"
     return "سایر"
@@ -424,7 +455,7 @@ def filter_market_results(results: list[dict], categories=None, custom_filter: s
 
 def expand_four_tablos(results: list[dict], site_base: str) -> tuple[list[dict], dict]:
     """برای هر گروه انتخاب‌شده، هر چهار تابلو (insCode/insCode2/insCode3/insCode4) را پوشش می‌دهد."""
-    info = {"checked": False, "groups": 0, "extra": 0, "failed": 0, "failedOrders": 0}
+    info = {"checked": False, "groups": 0, "completed": 0, "pending": 0, "extra": 0, "pendingOrders": 0, "failed": 0, "failedOrders": 0}
     api_base = build_api_bases(site_base)[0]
     existing = {str(r.get("insCode")) for r in results if r.get("insCode")}
     groups = {}
@@ -439,13 +470,13 @@ def expand_four_tablos(results: list[dict], site_base: str) -> tuple[list[dict],
 
     def _fetch_codes(base):
         cache_key = (site_base, _norm_fa(base))
-        with cache_lock:
-            cached = group_codes_cache.get(cache_key)
-            if cached and time.monotonic() - cached[0] < 600:
-                return cached[1]
         try:
-            data = http_get_json(f"{api_base}/api/Instrument/GetInstrumentSearch/{quote(base)}", timeout=20)
+            data = http_get_json(f"{api_base}/api/Instrument/GetInstrumentSearch/{quote(base)}", timeout=10)
+        except TsetmcRateLimited:
+            return _RATE_LIMITED
         except Exception:
+            with cache_lock:
+                group_codes_cache[cache_key] = (time.monotonic(), None)
             return None
         items = []
         if isinstance(data, dict):
@@ -463,13 +494,29 @@ def expand_four_tablos(results: list[dict], site_base: str) -> tuple[list[dict],
             with cache_lock:
                 group_codes_cache[cache_key] = (time.monotonic(), codes)
             return codes
+        with cache_lock:
+            group_codes_cache[cache_key] = (time.monotonic(), None)
         return None
 
     base_codes = {}
-    with ThreadPoolExecutor(max_workers=min(16, max(4, len(groups)))) as ex:
-        futs = {ex.submit(_fetch_codes, b): b for b in groups}
+    unchecked = []
+    now = time.monotonic()
+    with cache_lock:
+        for base in groups:
+            cached = group_codes_cache.get((site_base, _norm_fa(base)))
+            if cached and now - cached[0] < (21600 if cached[1] is not None else 600):
+                base_codes[base] = cached[1]
+            else:
+                unchecked.append(base)
+    batch = unchecked[:4]
+    with ThreadPoolExecutor(max_workers=max(1, len(batch))) as ex:
+        futs = {ex.submit(_fetch_codes, base): base for base in batch}
         for fut in as_completed(futs):
-            base_codes[futs[fut]] = fut.result()
+            result = fut.result()
+            if result is not _RATE_LIMITED:
+                base_codes[futs[fut]] = result
+    info["completed"] = sum(codes is not None for codes in base_codes.values())
+    info["pending"] = len(groups) - len(base_codes)
     info["failed"] = sum(codes is None for codes in base_codes.values())
 
     to_check = []
@@ -481,6 +528,9 @@ def expand_four_tablos(results: list[dict], site_base: str) -> tuple[list[dict],
                 existing.add(code)
     if not to_check:
         return results, info
+    with cache_lock:
+        cached_orders = {code: extra_order_cache.get((site_base, code)) for code, _, _ in to_check}
+    selected = sorted(to_check, key=lambda task: cached_orders[task[0]][0] if cached_orders[task[0]] else 0)[:8]
 
     def _fetch_extra(task):
         code, idx, rep = task
@@ -491,7 +541,7 @@ def expand_four_tablos(results: list[dict], site_base: str) -> tuple[list[dict],
             base = rep.get("groupSymbol") or group_base_symbol(rep)
             symbol = str(pick_first(ins_info, "lVal18AFC", "lVal18", default="") or (base + str(idx)))
             name = str(pick_first(ins_info, "lVal30", default="") or rep.get("name") or "")
-            isin = str(pick_first(ins_info, "instrumentID", "cIsin", default="") or rep.get("isin") or "")
+            isin = str(pick_first(ins_info, "instrumentID", "cIsin", default="") or "")
             it = {
                 "query": isin or code,
                 "queryIsin": isin,
@@ -505,6 +555,7 @@ def expand_four_tablos(results: list[dict], site_base: str) -> tuple[list[dict],
                 "category": rep.get("category") or categorize_item({"symbol": symbol, "name": name, "isin": isin}),
                 "tabloNo": idx,
                 "groupSymbol": base,
+                "supplemental": True,
                 "state": {
                     "symbol": symbol,
                     "name": name,
@@ -514,16 +565,40 @@ def expand_four_tablos(results: list[dict], site_base: str) -> tuple[list[dict],
                 },
             }
             return it
+        except TsetmcRateLimited:
+            return _RATE_LIMITED
         except Exception:
             return None
 
+    with ThreadPoolExecutor(max_workers=min(4, max(1, len(selected)))) as ex:
+        fetched = list(ex.map(_fetch_extra, selected))
+    fetched_at = time.monotonic()
+    with cache_lock:
+        for task, item in zip(selected, fetched):
+            if item is _RATE_LIMITED:
+                continue
+            entry = (fetched_at, item)
+            extra_order_cache[(site_base, task[0])] = entry
+            cached_orders[task[0]] = entry
     extras = []
-    with ThreadPoolExecutor(max_workers=min(20, max(4, len(to_check)))) as ex:
-        for item in ex.map(_fetch_extra, to_check):
-            if item:
-                extras.append(item)
+    for code, idx, rep in to_check:
+        cached = cached_orders[code]
+        if cached and cached[1] and fetched_at - cached[0] <= 90:
+            extras.append(cached[1])
+            continue
+        unavailable = bool(cached and cached[1] is None)
+        base = rep.get("groupSymbol") or group_base_symbol(rep)
+        extras.append({
+            "query": code, "queryIsin": "", "isin": "", "insCode": code,
+            "symbol": base + str(idx), "name": rep.get("name") or "",
+            "tabloNumeric": False, "bestLimits": [], "category": rep.get("category"),
+            "tabloNo": idx, "groupSymbol": base, "supplemental": True,
+            "orderPending": not unavailable, "orderUnavailable": unavailable,
+            "state": {},
+        })
+        info["pendingOrders"] += int(not unavailable)
+        info["failedOrders"] += int(unavailable)
     info["extra"] = len(extras)
-    info["failedOrders"] = len(to_check) - len(extras)
     if extras:
         results = list(results) + extras
     return results, info
@@ -538,6 +613,8 @@ def get_instrument_state(ins_code: str, api_base: str) -> dict:
     url = f"{api_base}/api/Instrument/GetInstrumentInfo/{ins_code}"
     try:
         data = http_get_json(url)
+    except TsetmcRateLimited:
+        raise
     except Exception:
         return {}
     obj = {}
@@ -601,6 +678,8 @@ def _search_candidates(symbol_hint: str, site_base: str) -> list[dict]:
             try:
                 # important: encode Persian text for URL
                 data = http_get_json(f"{api_base}/api/Instrument/GetInstrumentSearch/{quote(term)}")
+            except TsetmcRateLimited:
+                raise
             except Exception:
                 continue
             items = []
@@ -640,10 +719,13 @@ def _get_info_cached(ins_code: str, site_base: str) -> dict:
             if isinstance(candidate, dict) and candidate:
                 info = candidate
                 break
+        except TsetmcRateLimited:
+            raise
         except Exception:
             continue
-    with cache_lock:
-        info_cache[key] = info
+    if info:
+        with cache_lock:
+            info_cache[key] = info
     return info
 
 
@@ -767,6 +849,8 @@ def build_status(code: str, site_base: str, symbol_hint: str = "") -> dict:
             out["rowsCount"] = len(rows)
             got = True
             break
+        except TsetmcRateLimited:
+            raise
         except Exception as e:
             last_err = e
     if (not got) and last_err is not None:
@@ -784,6 +868,8 @@ def build_status(code: str, site_base: str, symbol_hint: str = "") -> dict:
                 out["symbol"] = st["symbol"]
             if st.get("name") and (not out.get("name") or out.get("name") == out.get("insCode")):
                 out["name"] = st["name"]
+    except TsetmcRateLimited:
+        raise
     except Exception:
         pass
 
@@ -806,13 +892,14 @@ def handle_request(mode: str, payload: dict) -> dict:
             if not isinstance(categories, list) or len(categories) > 10:
                 raise ValueError("دسته‌بندی نامعتبر است.")
             custom_filter = str(payload.get("customFilter") or "")[:500]
-            results = build_market_status(site_base, only_debt=bool(payload.get("onlyDebt", True)))
+            results = build_market_status(site_base, only_debt=True)
             results = filter_market_results(results, categories)
             if custom_filter:
                 terms = re.split(r"[\s,;،]+", custom_filter.strip())
                 expanded_terms = terms + [term[:-1] for term in terms if len(term) > 1 and term[-1] in "234۲۳۴٢٣٤"]
                 results = filter_market_results(results, None, ",".join(expanded_terms))
             results, coverage = expand_four_tablos(results, site_base)
+            coverage["retryAfter"] = tsetmc_rate_limit_remaining()
             results = filter_market_results(results, categories, custom_filter)
             if payload.get("onlyNumeric", True):
                 results = [row for row in results if row.get("tabloNumeric")]
@@ -839,9 +926,9 @@ def handle_request(mode: str, payload: dict) -> dict:
                 return build_status(code, site_base, symbol_hint=hint)
             except Exception as exc:
                 return {"queryIsin": code, "isin": code, "symbol": hint or None, "symbolHint": hint, "error": str(exc), "tabloNumeric": False, "bestLimits": []}
-        with ThreadPoolExecutor(max_workers=min(24, max(4, len(items)))) as executor:
+        with ThreadPoolExecutor(max_workers=min(4, max(1, len(items)))) as executor:
             results = list(executor.map(fetch_item, items))
-        return {"results": results, "siteBase": site_base, "count": len(results)}
+        return {"results": results, "siteBase": site_base, "count": len(results), "retryAfter": tsetmc_rate_limit_remaining()}
     finally:
         _request_lock.release()
 

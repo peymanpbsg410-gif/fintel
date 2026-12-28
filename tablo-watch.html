@@ -270,10 +270,7 @@ button{background:#256056!important;color:white!important;border-color:#256056!i
                 <option value="manual">لیست ISIN دستی</option>
               </select>
             </div>
-            <div class="field">
-              <label>گستره اوراق</label>
-              <label class="check-card"><input id="onlyDebt" type="checkbox" checked /> فقط اوراق بدهی / درآمد ثابت</label>
-            </div>
+            <div class="field"><label>گستره اوراق</label><div class="ctl">فقط اوراق بازار بدهی</div></div>
           </div>
 
           <div id="manualBox" style="display:none; margin-top:10px;">
@@ -285,13 +282,12 @@ button{background:#256056!important;color:white!important;border-color:#256056!i
 
           <div id="marketBox">
             <div class="field" style="margin-top:10px;">
-              <label>دسته‌بندی اوراق <span class="hint">هر چهار تابلو پوشش داده می‌شود</span></label>
+              <label>دسته‌بندی اوراق <span class="hint">شناسایی تابلوها به‌تدریج انجام می‌شود</span></label>
               <div class="cats" id="cats">
                 <label class="chip"><input type="checkbox" value="همه" id="catAll" checked /> همه</label>
                 <label class="chip"><input type="checkbox" value="اراد" /> اراد</label>
                 <label class="chip"><input type="checkbox" value="اخزا" /> اخزا</label>
                 <label class="chip"><input type="checkbox" value="صکوک" /> صکوک</label>
-                <label class="chip"><input type="checkbox" value="صندوق" /> صندوق درآمد ثابت</label>
                 <label class="chip"><input type="checkbox" value="سایر" /> سایر بدهی</label>
                 <button id="btnErads" class="chip-btn" type="button">فقط اراد + اخزا</button>
               </div>
@@ -334,7 +330,7 @@ button{background:#256056!important;color:white!important;border-color:#256056!i
           </div>
           <div class="toggle-grid" style="margin-top:10px;">
             <label class="check-card"><input id="notifyOn" type="checkbox" checked /> هشدار تابلو عددی <span class="hint">نور + صدا</span></label>
-            <label class="check-card"><input id="onlyNumeric" type="checkbox" checked /> فقط نمادهای دارای تابلو عددی</label>
+            <label class="check-card"><input id="onlyNumeric" type="checkbox" /> فقط نمادهای دارای تابلو عددی</label>
           </div>
           <div class="deck-note">
             داده‌ها از طریق سرور سایت دریافت می‌شوند؛ تنظیمات در مرورگر ذخیره می‌شود.
@@ -377,7 +373,7 @@ button{background:#256056!important;color:white!important;border-color:#256056!i
     results: $('results'), numericCount: $('numericCount'),
     notifyOn: $('notifyOn'), intervalLabel: $('intervalLabel'),
     viewMode: $('viewMode'), onlyNumeric: $('onlyNumeric'),
-    sourceMode: $('sourceMode'), onlyDebt: $('onlyDebt'),
+    sourceMode: $('sourceMode'),
     manualBox: $('manualBox'), marketBox: $('marketBox'),
     cats: $('cats'), catAll: $('catAll'), btnErads: $('btnErads'), customFilter: $('customFilter'),
     btnSiteReset: $('btnSiteReset'), flashBanner: $('flashBanner'), flashText: $('flashText')
@@ -415,8 +411,8 @@ button{background:#256056!important;color:white!important;border-color:#256056!i
   }
   function yieldMarkup(row, price, side) {
     const item = catalogItem(row);
-    if (item && !preparedQuotes.has(item)) preparedQuotes.set(item, window.BondYield.prepare(item));
-    const result = item ? window.BondYield.quote(preparedQuotes.get(item), price) : null;
+    if (item && window.BondYield && !preparedQuotes.has(item)) preparedQuotes.set(item, window.BondYield.prepare(item));
+    const result = item && window.BondYield ? window.BondYield.quote(preparedQuotes.get(item), price) : null;
     const text = result === null ? '—' : result.toLocaleString('fa-IR', {minimumFractionDigits:2, maximumFractionDigits:2}) + '٪';
     const title = result === null ? 'مشخصات کامل اوراق یا قیمت در دسترس نیست؛ برای بررسی محاسبه‌گر را باز کنید.' : 'بازده تقریبی با قیمت پاک؛ باز کردن محاسبه‌گر';
     return `<button type="button" class="yield-link" data-yield-key="${esc(keyOf(row))}" data-yield-side="${side}" title="${title}" aria-label="بازده ${side === 'buy' ? 'خرید' : 'فروش'} ${esc(row.symbol || '')}؛ باز کردن محاسبه‌گر"><span>YTM</span><b dir="ltr">${text}</b><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M14 4h6v6M20 4l-9 9M19 13v6H5V5h6"/></svg></button>`;
@@ -433,7 +429,6 @@ button{background:#256056!important;color:white!important;border-color:#256056!i
       if (s.viewMode) els.viewMode.value = s.viewMode;
       if (typeof s.onlyNumeric === 'boolean') els.onlyNumeric.checked = s.onlyNumeric;
       if (s.sourceMode) els.sourceMode.value = s.sourceMode;
-      if (typeof s.onlyDebt === 'boolean') els.onlyDebt.checked = s.onlyDebt;
       if (typeof s.customFilter === 'string') els.customFilter.value = s.customFilter;
       if (Array.isArray(s.categories) && s.categories.length) setCategories(s.categories);
     } catch (_) {}
@@ -444,7 +439,7 @@ button{background:#256056!important;color:white!important;border-color:#256056!i
       isins: els.isins.value, siteBase: els.siteBase.value,
       interval: els.interval.value, notifyOn: els.notifyOn.checked,
       viewMode: els.viewMode.value, onlyNumeric: els.onlyNumeric.checked,
-      sourceMode: els.sourceMode.value, onlyDebt: els.onlyDebt.checked,
+      sourceMode: els.sourceMode.value,
       categories: selectedCategories(), customFilter: els.customFilter.value
     };
     localStorage.setItem(STORAGE_KEY, JSON.stringify(s));
@@ -591,7 +586,8 @@ button{background:#256056!important;color:white!important;border-color:#256056!i
       const cat = r.category ? `<span class="badge">${esc(r.category)}</span>` : '';
       const tno = r.tabloNo && Number(r.tabloNo) > 1 ? `<span class="badge tablo">تابلو ${Number(r.tabloNo)}</span>` : '';
       const fresh = flashKeys.has(keyOf(r)) ? '<span class="badge new">جدید</span>' : '';
-      return cat + tno + fresh;
+      const quoteStatus = r.orderPending ? '<span class="badge">در انتظار دریافت</span>' : r.orderUnavailable ? '<span class="badge">دریافت ناموفق</span>' : r.supplemental && r.checkedAt ? `<span class="badge" title="زمان دریافت سفارش‌های این تابلو">دریافت ${esc(r.checkedAt)}</span>` : '';
+      return cat + tno + fresh + quoteStatus;
     };
     const symLink = (r) => {
       const symbol = r.symbol || r.insCode || r.isin || '(بدون نام)';
@@ -609,7 +605,7 @@ button{background:#256056!important;color:white!important;border-color:#256056!i
     } else if (!visible.length) {
       html += '<div class="muted" style="padding:10px 0;">موردی برای نمایش نیست.</div>';
     } else if (mode === 'table') {
-      const catOrder = ['اراد', 'اخزا', 'صکوک', 'صندوق', 'سایر'];
+      const catOrder = ['اراد', 'اخزا', 'صکوک', 'سایر'];
       const byCat = new Map();
       for (const r of visible) {
         const key = r.category || 'سایر';
@@ -650,7 +646,9 @@ button{background:#256056!important;color:white!important;border-color:#256056!i
           const has = hasTradeRow(r);
           const buy = Number(b.pBuy) > 0 || Number(b.qBuy) > 0;
           const sell = Number(b.pSell) > 0 || Number(b.qSell) > 0;
-          const stateBadge = (buy && sell) ? '<span class="st both">دوطرفه</span>'
+          const stateBadge = r.orderPending ? '<span class="st none">در انتظار</span>'
+            : r.orderUnavailable ? '<span class="st none">خطا</span>'
+            : (buy && sell) ? '<span class="st both">دوطرفه</span>'
             : buy ? '<span class="st bid">خرید</span>'
             : sell ? '<span class="st ask">فروش</span>'
             : '<span class="st none">-</span>';
@@ -719,7 +717,9 @@ button{background:#256056!important;color:white!important;border-color:#256056!i
         const c0 = rowOf(r);
         const bg = Number(c0.pBuy) > 0 || Number(c0.qBuy) > 0;
         const sg = Number(c0.pSell) > 0 || Number(c0.qSell) > 0;
-        const statusPill = (bg && sg) ? '<span class="st both">دوطرفه</span>'
+        const statusPill = r.orderPending ? '<span class="st none">در انتظار</span>'
+          : r.orderUnavailable ? '<span class="st none">خطا</span>'
+          : (bg && sg) ? '<span class="st both">دوطرفه</span>'
           : bg ? '<span class="st bid">خرید</span>'
           : sg ? '<span class="st ask">فروش</span>'
           : (r.error ? '<span class="st none">خطا</span>' : '<span class="st none">بدون سفارش</span>');
@@ -783,7 +783,9 @@ button{background:#256056!important;color:white!important;border-color:#256056!i
 
   let checking = false;
   let pendingCheck = false;
+  let rateLimitUntil = 0;
   async function checkOnce() {
+    if (Date.now() < rateLimitUntil) return;
     if (checking) { pendingCheck = true; return; }
     checking = true;
     saveSettings();
@@ -804,7 +806,6 @@ button{background:#256056!important;color:white!important;border-color:#256056!i
       const body = isMarket
         ? {
             siteBase: els.siteBase.value.replace(/\/$/, ''),
-            onlyDebt: els.onlyDebt.checked,
             onlyNumeric: false,
             categories: selectedCategories(),
             customFilter: els.customFilter.value.trim()
@@ -816,13 +817,14 @@ button{background:#256056!important;color:white!important;border-color:#256056!i
         body: JSON.stringify(body)
       });
       const data = await res.json();
+      const retryAfter = Number(data.retryAfter || data.coverage?.retryAfter || 0);
+      if (retryAfter > 0) rateLimitUntil = Date.now() + retryAfter * 1000;
       if (!res.ok) throw new Error(data.error || ('HTTP ' + res.status));
-      if (pendingCheck) return;
       const results = data.results || [];
       const cov = data.coverage;
       const covEl = $('coverageNote');
       if (covEl) covEl.textContent = (isMarket && cov && cov.checked)
-        ? `| ${cov.groups - (cov.failed || 0)} از ${cov.groups} گروه بررسی شد${cov.failed || cov.failedOrders ? '؛ اطلاعات برخی تابلوها در دسترس نبود' : ''}`
+        ? `| شناسایی ${cov.completed || 0} از ${cov.groups} گروه تکمیل شد${cov.pending ? '؛ سایر گروه‌ها در نوبت‌های بعد بررسی می‌شوند' : ''}${cov.pendingOrders ? `؛ ${cov.pendingOrders} تابلو در انتظار دریافت` : ''}${cov.failed || cov.failedOrders ? `؛ دریافت ${cov.failed || 0} گروه و ${cov.failedOrders || 0} تابلو ناموفق بود` : ''}${retryAfter ? `؛ توقف موقت درخواست‌ها برای ${retryAfter} ثانیه طبق محدودیت TSETMC` : ''}`
         : '';
 
       // detect newly numeric (after baseline)
@@ -868,7 +870,7 @@ button{background:#256056!important;color:white!important;border-color:#256056!i
     setRunning(true);
     checkOnce();
     scheduleNext();
-    timer = setInterval(() => { checkOnce(); scheduleNext(); }, sec * 1000);
+    timer = setInterval(() => { if (!checking) { checkOnce(); scheduleNext(); } }, sec * 1000);
     if (els.notifyOn.checked && 'Notification' in window && Notification.permission === 'default') {
       Notification.requestPermission().catch(() => {});
     }
@@ -903,7 +905,6 @@ button{background:#256056!important;color:white!important;border-color:#256056!i
   els.viewMode.addEventListener('change', () => { saveSettings(); render(lastResults); });
   els.onlyNumeric.addEventListener('change', () => { saveSettings(); render(lastResults); });
   els.sourceMode.addEventListener('change', () => { saveSettings(); syncModeUI(); const covEl = $('coverageNote'); if (covEl) covEl.textContent = ''; render([]); lastNumericMap = {}; baselineDone = false; if (checking) pendingCheck = true; });
-  els.onlyDebt.addEventListener('change', () => { saveSettings(); checkOnce(); });
   els.cats.addEventListener('change', (e) => {
     if (e.target === els.catAll && els.catAll.checked) setCategories(['همه']);
     else els.catAll.checked = false;
