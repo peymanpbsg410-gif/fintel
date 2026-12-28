@@ -248,6 +248,15 @@ body.locked>:not(#loginBox),#loginBox[hidden],body:not(.manager) #headerSettings
   .capacity-block .capacity-result{margin-top:14px}
   .capacity-block .grid,.capacity-block .capacity-result{grid-template-columns:1fr}
   .capacity-block #feePriceReset{width:auto;padding:0 12px}
+  .transaction-fee-calculator .fee-actions{display:grid;gap:8px;margin-top:12px}
+  .transaction-fee-calculator .fee-actions button{width:100%}
+  .transaction-fee-calculator .capacity-result{gap:8px}
+  .transaction-fee-calculator .metric{display:flex;align-items:center;justify-content:space-between;gap:12px;min-height:52px;padding:10px 12px;background:var(--card-surface);border:1px solid var(--border);border-radius:9px}
+  .transaction-fee-calculator .metric span{font-size:13px;line-height:1.6}
+  .transaction-fee-calculator .metric strong{font-size:14px;text-align:left;direction:rtl;white-space:nowrap}
+  .transaction-fee-calculator details{margin-top:12px;padding:10px 12px;border:1px solid var(--border);border-radius:9px;background:var(--card-surface)}
+  .transaction-fee-calculator summary{cursor:pointer;color:var(--accent-strong);font-weight:700}
+  .transaction-fee-calculator #feeComponents{line-height:2;overflow-wrap:anywhere}
   @media(max-width:960px){.layout>.capacity{grid-template-columns:1fr}.capacity-block .grid,.capacity-block .capacity-result{grid-template-columns:repeat(2,minmax(0,1fr))}}
   @media(max-width:520px){.capacity-block .grid,.capacity-block .capacity-result{grid-template-columns:1fr}}
 }
@@ -402,10 +411,9 @@ body.locked>:not(#loginBox),#loginBox[hidden],body:not(.manager) #headerSettings
 <div class="field"><label for="targetRate">بازده مؤثر سالانه هدف (درصد)</label><input class="ltr" id="targetRate" inputmode="decimal" placeholder="مثلاً ۳۲٫۵"></div>
 <button class="button" type="button" id="solve">محاسبه قیمت خرید</button><div id="targetInfo" role="status"></div><button class="button" type="button" id="applyTarget" hidden="">انتقال قیمت و تاریخ به بخش ۲ و محاسبه ظرفیت</button></div>
 <div class="capacity-block transaction-fee-calculator"><h3 class="section-title">محاسبه کارمزد معامله</h3>
-<p class="section-desc">مبنای کارمزد، تعداد ضربدر قیمت واردشده است. هر جزء با نرخ و سقف مستقل محاسبه می‌شود. اگر قیمت پاک باشد، سود انباشته جداگانه به مبلغ معامله اضافه می‌شود. محاسبه فروش بر اساس همین قیمت و تاریخ خرید است.</p>
 <div class="grid"><div class="field"><label for="feeQuantity">تعداد اوراق</label><input id="feeQuantity" class="ltr" inputmode="numeric" autocomplete="off"></div><div class="field"><label for="feePrice">قیمت هر ورقه (ریال)</label><input id="feePrice" class="ltr" inputmode="decimal" autocomplete="off"></div></div>
-<button type="button" id="feePriceReset" class="jump">استفاده از قیمت بخش ۲</button>
-<button type="button" id="calculateTransactionFee" class="button">محاسبه کارمزد خرید و فروش</button>
+<div class="fee-actions"><button type="button" id="calculateTransactionFee" class="button">محاسبه کارمزد خرید و فروش</button>
+<button type="button" id="feePriceReset" class="jump">استفاده از قیمت بخش ۲</button></div>
 <div class="capacity-result" aria-live="polite"><div class="metric"><span>مبنای کارمزد (تعداد × قیمت)</span><strong id="feeBaseValue">—</strong></div><div class="metric"><span>سود انباشته هر ورقه</span><strong id="feeAccruedUnit">—</strong></div><div class="metric"><span>سود انباشته کل</span><strong id="feeAccruedTotal">—</strong></div><div class="metric"><span>قیمت هر ورقه با سود انباشته</span><strong id="feeDirtyUnit">—</strong></div><div class="metric"><span>مبلغ معامله با سود انباشته</span><strong id="feeTradeValue">—</strong></div><div class="metric"><span>کارمزد خرید</span><strong id="feeBuyTotal">—</strong></div><div class="metric"><span>پرداختی خرید با کارمزد</span><strong id="feeBuyPayable">—</strong></div><div class="metric"><span>کارمزد فروش</span><strong id="feeSellTotal">—</strong></div><div class="metric"><span>خالص دریافتی فروش</span><strong id="feeSellNet">—</strong></div></div>
 <details><summary>جزئیات اجزای کارمزد</summary><p id="feeComponents" class="section-desc" style="white-space:pre-line"></p></details>
 <p id="transactionFeeMessage" class="status" role="status"></p></div></section>
@@ -505,7 +513,7 @@ function transactionFee(base,side,capped=null,details=null){
   const labels={broker:'کارگزاران',exchange:'بورس',depository:'سپرده‌گذاری',tech:'مدیریت فناوری'};
   return ['broker','exchange','depository','tech'].reduce((total,name)=>{
     const prefix=(side==='sell'?'sell':'')+name,rate=numberValue(prefix+'Rate'),cap=numberValue(prefix+'Cap');
-    const fee=base*rate/100;
+    const fee=base*rate;
     const reachesCap=Number.isFinite(cap)&&cap>0&&fee>=cap;
     if(reachesCap)capped?.push(labels[name]);
     const amount=Number.isFinite(cap)&&cap>0?Math.min(fee,cap):fee;
@@ -1232,9 +1240,9 @@ function initV7() {
 
 let snapshot=null;
 function clearPreview(){field('feeMessage').textContent=''}
-function validateFees(){for(const id of SETTING_IDS){const n=numberValue(id),rate=id.endsWith('Rate');if(!rate&&!field(id).value.trim())continue;if(!Number.isFinite(n)||n<0||(rate?n>100:n===0))throw Error('نرخ باید بین صفر و ۱۰۰ درصد و سقف باید مثبت یا خالی باشد.')}}
+function validateFees(){for(const id of SETTING_IDS){const n=numberValue(id),rate=id.endsWith('Rate');if(!rate&&!field(id).value.trim())continue;if(!Number.isFinite(n)||n<0||(rate?n>1:n===0))throw Error('نرخ اعشاری باید بین صفر و یک و سقف باید مثبت یا خالی باشد.')}}
 const fees=document.querySelector('.fee-grid'),table=document.createElement('table');
-table.innerHTML='<thead><tr><th>نوع کارمزد</th><th>نرخ خرید (%)</th><th>سقف خرید (ریال)</th><th>نرخ فروش (%)</th><th>سقف فروش (ریال)</th></tr></thead><tbody></tbody>';
+table.innerHTML='<thead><tr><th>نوع کارمزد</th><th>نرخ اعشاری خرید</th><th>سقف خرید (ریال)</th><th>نرخ اعشاری فروش</th><th>سقف فروش (ریال)</th></tr></thead><tbody></tbody>';
 fees.querySelectorAll('.fee-card').forEach(card=>{const r=table.tBodies[0].insertRow(),label=card.querySelector('h3').textContent.replace('🔹','');r.insertCell().textContent=label;card.querySelectorAll('input').forEach(i=>{i.setAttribute('aria-label',label+' '+(i.id.endsWith('Rate')?'نرخ':'سقف'));r.insertCell().append(i)})});
 for(const row of table.tBodies[0].rows){for(const input of [...row.querySelectorAll('input')]){
  const sale=input.cloneNode(false);sale.id='sell'+input.id;sale.value=input.id.endsWith('Rate')?'0':'';sale.dataset.setting=sale.id;
@@ -1287,7 +1295,7 @@ field('repoForm').onsubmit=e=>{
  }catch(err){field('repoResult').textContent=err.message}
 };
 const sections=[[field('terms'),field('trade').closest('aside')],[document.querySelector('.capacity')],[field('preferredFlowsSection')],[field('repo')],[field('cashflows').closest('section'),field('daily').closest('section')]];
-const tabs=['نمای کلی و خرید','ظرفیت و قیمت هدف','پرداخت ترجیحی','YTM ریپو','▦  جریان نقدی و سود روزانه'];
+const tabs=['نمای کلی و خرید','ظرفیت، هدف، کارمزد','پرداخت ترجیحی','YTM ریپو','▦  جریان نقدی و سود روزانه'];
 function view(n){sections.forEach((group,i)=>{group.forEach(el=>el.classList.toggle('off',i!==n));field('views').children[i].setAttribute('aria-pressed',i===n)});if(n===4&&chosen)field('viewport').scrollTop=chosen.offsetTop-field('daily').offsetTop-90}
 tabs.forEach((label,i)=>{const btn=document.createElement('button');btn.textContent=label;btn.onclick=()=>view(i);field('views').append(btn)});view(0);
 function refreshOverview(){const vals=[exportFlows.length?dateText(exportFlows[0].date):'-',field('summary').textContent||'—',field('budgetCount').textContent,field('yield').textContent,lastQuote?.duration||'—'];document.querySelectorAll('#overview strong').forEach((el,i)=>el.textContent=vals[i])}
@@ -1372,7 +1380,7 @@ const viewIcons=['<rect x="3" y="3" width="8" height="8" rx="2"/><rect x="13" y=
   </div>
   <div class="modal-body">
     <section id="feePanel">
-    <p class="section-desc" style="margin-bottom:16px">سقف خالی یعنی بدون محدودیت. پیش از تغییر بخش، کارمزدهای ویرایش‌شده را ذخیره کنید.</p>
+    <p class="section-desc" style="margin-bottom:16px">نرخ‌ها را به صورت اعشاری وارد کنید؛ برای مثال ۰٫۰۰۰۷۵ معادل ۰٫۰۷۵ درصد است. سقف خالی یعنی بدون محدودیت.</p>
     <div class="fee-grid">
       <div class="fee-card">
         <h3 class="fee-title">🔹 کارمزد کارگزاران</h3>
