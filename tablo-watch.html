@@ -232,7 +232,7 @@ button{background:#256056!important;color:white!important;border-color:#256056!i
 :root[data-theme=dark] .tbl .buy,:root[data-theme=dark] .book .buy{color:#96ddba!important}:root[data-theme=dark] .tbl .sell,:root[data-theme=dark] .book .sell{color:#ffb7ae!important}
 }
 </style>
-<link rel="stylesheet" href="fjord-jade.css?v=yield-v1">
+<link rel="stylesheet" href="fjord-jade.css?v=tablo-table-v2">
 </head>
 <body>
   <div class="wrap">
@@ -354,7 +354,7 @@ button{background:#256056!important;color:white!important;border-color:#256056!i
         <span><i class="lg sell"></i>عرضه / فروش</span>
         <span><i class="lg both"></i>دوطرفه</span>
         <span class="muted">YTM بر اساس قیمت پاک، تاریخ امروز و مشخصات ثبت‌شده؛ بدون کارمزد و جریان ترجیحی است. «—» یعنی اطلاعات کافی نیست.</span>
-        <span class="muted">روی عنوان ستون‌ها کلیک کنید تا بر اساس آن ستون مرتب شود</span>
+        <span class="muted">برای مرتب‌سازی کل جدول، عنوان ستون را انتخاب کنید.</span>
       </div>
       <div id="results">
         <div class="muted" style="padding:10px 0;">هنوز بررسی انجام نشده است.</div>
@@ -386,7 +386,7 @@ button{background:#256056!important;color:white!important;border-color:#256056!i
   let lastNumericMap = {};
   let lastResults = [];
   let baselineDone = false;
-  let tableSort = { key: '', dir: 1 };
+  let tableSort = { key: 'symbol', dir: 1 };
   let flashKeys = new Set();
   let flashResetTimer = null;
   let flashBannerTimer = null;
@@ -605,49 +605,54 @@ button{background:#256056!important;color:white!important;border-color:#256056!i
     } else if (!visible.length) {
       html += '<div class="muted" style="padding:10px 0;">موردی برای نمایش نیست.</div>';
     } else if (mode === 'table') {
-      const catOrder = ['اراد', 'اخزا', 'صکوک', 'سایر'];
-      const byCat = new Map();
-      for (const r of visible) {
-        const key = r.category || 'سایر';
-        if (!byCat.has(key)) byCat.set(key, []);
-        byCat.get(key).push(r);
-      }
-      const cats = Array.from(byCat.keys()).sort((a, b) => {
-        const ia = catOrder.indexOf(a), ib = catOrder.indexOf(b);
-        return (ia < 0 ? 99 : ia) - (ib < 0 ? 99 : ib);
-      });
-
-      const natKey = (s) => String(s || '').replace(/\d+/g, m => m.padStart(8, '0'));
+      const collator = new Intl.Collator('fa', { numeric: true, sensitivity: 'base' });
       const sortKey = tableSort.key;
       const sortDir = tableSort.dir;
-      const sortVal = (r) => {
-        if (sortKey === 'symbol') return natKey(r.symbol);
-        if (sortKey === 'last') return Number((r.state || {}).lastPrice || (r.state || {}).close) || 0;
-        return Number(rowOf(r)[sortKey]) || 0;
+      const orderState = (r) => {
+        if (r.orderPending) return 'در انتظار';
+        if (r.orderUnavailable || r.error) return 'خطا';
+        const values = rowOf(r);
+        const buy = Number(values.pBuy) > 0 || Number(values.qBuy) > 0;
+        const sell = Number(values.pSell) > 0 || Number(values.qSell) > 0;
+        return buy && sell ? 'دوطرفه' : buy ? 'خرید' : sell ? 'فروش' : 'بدون سفارش';
       };
-      const th = (label, cls, key) => {
+      const sortVal = (r) => {
+        if (sortKey === 'symbol') return r.symbol || r.insCode || '';
+        if (sortKey === 'isin') return r.isin || r.queryIsin || '';
+        if (sortKey === 'status') return orderState(r);
+        if (sortKey === 'time') {
+          const raw = String((r.state || {}).time || r.checkedAt || '').replace(/\D/g, '');
+          return raw ? Number(raw.padStart(6, '0')) : null;
+        }
+        const value = sortKey === 'last' ? ((r.state || {}).lastPrice || (r.state || {}).close) : rowOf(r)[sortKey];
+        const number = Number(value);
+        return value !== '' && value != null && Number.isFinite(number) && number !== 0 ? number : null;
+      };
+      const th = (label, cls, key, attrs = '') => {
         const active = sortKey === key;
-        const arrow = active ? (sortDir === 1 ? ' ▲' : ' ▼') : '';
-        return `<th class="${cls}${key ? ' sortable' : ''}${active ? ' sorted' : ''}"${key ? ` data-sort="${key}"` : ''}>${label}${arrow}</th>`;
+        const direction = active ? (sortDir === 1 ? 'ascending' : 'descending') : 'none';
+        const arrow = active ? (sortDir === 1 ? '↑' : '↓') : '↕';
+        const side = cls.includes('lbl-buy') ? ' خرید' : cls.includes('lbl-sell') ? ' فروش' : '';
+        const accessibleLabel = label.includes('خرید') || label.includes('فروش') ? label : label + side;
+        return `<th class="${cls}${active ? ' sorted' : ''}" scope="col" aria-sort="${direction}" ${attrs}><button type="button" class="tablo-sort" data-sort="${key}" aria-label="مرتب‌سازی بر اساس ${accessibleLabel}"><span>${label}</span><span class="sort-indicator" aria-hidden="true">${arrow}</span></button></th>`;
       };
 
-      let body = '';
-      for (const cat of cats) {
-        const arr = byCat.get(cat).slice();
-        if (sortKey) arr.sort((a, b) => {
-          const va = sortVal(a), vb = sortVal(b);
-          const cmp = typeof va === 'string' ? va.localeCompare(vb, 'fa') : va - vb;
-          return cmp * sortDir;
-        });
-        body += `<tr class="grp-row"><td colspan="10"><span class="grp-dot"></span>${esc(cat)} <span style="font-weight:500;color:#475467;">· ${arr.length} نماد</span></td></tr>`;
-        body += arr.map((r) => {
+      const arr = visible.slice().sort((first, second) => {
+        const firstValue = sortVal(first), secondValue = sortVal(second);
+        const firstMissing = firstValue == null || firstValue === '';
+        const secondMissing = secondValue == null || secondValue === '';
+        if (firstMissing !== secondMissing) return firstMissing ? 1 : -1;
+        const cmp = firstMissing ? 0 : typeof firstValue === 'string' ? collator.compare(String(firstValue), String(secondValue)) : firstValue - secondValue;
+        return cmp * sortDir || collator.compare(String(first.symbol || ''), String(second.symbol || '')) || collator.compare(keyOf(first), keyOf(second));
+      });
+      const body = arr.map((r) => {
           const b = rowOf(r);
           const st = r.state || {};
           const has = hasTradeRow(r);
           const buy = Number(b.pBuy) > 0 || Number(b.qBuy) > 0;
           const sell = Number(b.pSell) > 0 || Number(b.qSell) > 0;
           const stateBadge = r.orderPending ? '<span class="st none">در انتظار</span>'
-            : r.orderUnavailable ? '<span class="st none">خطا</span>'
+            : (r.orderUnavailable || r.error) ? '<span class="st none">خطا</span>'
             : (buy && sell) ? '<span class="st both">دوطرفه</span>'
             : buy ? '<span class="st bid">خرید</span>'
             : sell ? '<span class="st ask">فروش</span>'
@@ -659,40 +664,40 @@ button{background:#256056!important;color:white!important;border-color:#256056!i
           const nameHtml = link
             ? `<a class="sym-name" href="${esc(link)}" target="_blank" rel="noopener">${esc(symbol)}</a>`
             : `<span class="sym-name">${esc(symbol)}</span>`;
-          const isinVal = r.isin || r.queryIsin || '-';
+          const isinVal = r.isin || r.queryIsin || '—';
           const symHtml = `<div class="sym-cell">
             <div class="sym-main">${nameHtml}<span class="sym-tags">${badgesOf(r)}</span></div>
-            <div class="sym-meta"><span class="lbl">ISIN</span><span class="isin">${esc(isinVal)}</span></div>
           </div>`;
-          return `<tr class="data-row${flashKeys.has(keyOf(r)) ? ' flash-new' : ''}" style="${has ? '' : 'opacity:.7;'}">
+          return `<tr class="data-row${flashKeys.has(keyOf(r)) ? ' flash-new' : ''}${has ? '' : ' no-orders'}">
             <td class="c-sym">${symHtml}</td>
+            <td class="isin-cell"><span dir="ltr">${esc(isinVal)}</span></td>
             <td class="num buy sep">${fmtNum(b.cBuy)}</td>
             <td class="num buy">${fmtNum(b.qBuy)}</td>
             <td class="num buy price"><div class="price-stack">${fmtNum(b.pBuy)}${yieldMarkup(r,b.pBuy,'buy')}</div></td>
             <td class="num sell price sep"><div class="price-stack">${fmtNum(b.pSell)}${yieldMarkup(r,b.pSell,'sell')}</div></td>
             <td class="num sell">${fmtNum(b.qSell)}</td>
             <td class="num sell">${fmtNum(b.cSell)}</td>
-            <td class="num sep" style="color:#344054;">${lastClose}</td>
+            <td class="num sep">${lastClose}</td>
             <td class="num c-muted">${esc(timeStr)}</td>
             <td style="text-align:center;">${stateBadge}</td>
           </tr>`;
         }).join('');
-      }
 
       html += `<div class="tbl-wrap">
-        <table class="tbl">
+        <table class="tbl" aria-label="نتیجه پایش تابلوهای بازار بدهی">
           <colgroup>
-            <col style="width:240px" />
+            <col style="width:190px" /><col style="width:155px" />
             <col style="width:88px" /><col style="width:92px" /><col style="width:105px" />
             <col style="width:105px" /><col style="width:92px" /><col style="width:88px" />
             <col style="width:100px" /><col style="width:85px" /><col style="width:90px" />
           </colgroup>
           <thead>
             <tr class="band">
-              <th rowspan="2" style="text-align:right;padding-right:12px;vertical-align:bottom;border-bottom:2px solid #cbd5e1;">نماد</th>
-              <th colspan="3" class="band-buy sep">تقاضا (خرید)</th>
-              <th colspan="3" class="band-sell sep">عرضه (فروش)</th>
-              <th colspan="3" class="sep" style="background:#334155;color:#e2e8f0;">معامله و وضعیت</th>
+              ${th('نماد', 'symbol-heading', 'symbol', 'rowspan="2"')}
+              ${th('ISIN', 'isin-heading', 'isin', 'rowspan="2"')}
+              <th colspan="3" scope="colgroup" class="band-buy sep">تقاضا / خرید</th>
+              <th colspan="3" scope="colgroup" class="band-sell sep">عرضه / فروش</th>
+              <th colspan="3" scope="colgroup" class="sep">معامله و وضعیت</th>
             </tr>
             <tr class="labels">
               ${th('تعداد', 'lbl-buy sep', 'cBuy')}
@@ -702,8 +707,8 @@ button{background:#256056!important;color:white!important;border-color:#256056!i
               ${th('حجم', 'lbl-sell', 'qSell')}
               ${th('تعداد', 'lbl-sell', 'cSell')}
               ${th('آخرین', 'lbl-info sep', 'last')}
-              <th class="lbl-info">زمان</th>
-              <th class="lbl-info">وضعیت</th>
+              ${th('زمان', 'lbl-info', 'time')}
+              ${th('وضعیت', 'lbl-info', 'status')}
             </tr>
           </thead>
           <tbody>${body}</tbody>
@@ -929,12 +934,18 @@ button{background:#256056!important;color:white!important;border-color:#256056!i
       }
       return;
     }
-    const th = e.target.closest ? e.target.closest('th.sortable') : null;
-    if (!th) return;
-    const key = th.getAttribute('data-sort');
+    const sortButton = e.target.closest ? e.target.closest('button[data-sort]') : null;
+    if (!sortButton) return;
+    const key = sortButton.dataset.sort;
     if (tableSort.key === key) tableSort.dir = -tableSort.dir;
-    else tableSort = { key, dir: key === 'symbol' ? 1 : -1 };
+    else tableSort = { key, dir: ['symbol', 'isin', 'status'].includes(key) ? 1 : -1 };
+    const tableWrap = els.results.querySelector('.tbl-wrap');
+    const scrollTop = tableWrap ? tableWrap.scrollTop : 0;
+    const scrollLeft = tableWrap ? tableWrap.scrollLeft : 0;
     render(lastResults);
+    const newWrap = els.results.querySelector('.tbl-wrap');
+    if (newWrap) { newWrap.scrollTop = scrollTop; newWrap.scrollLeft = scrollLeft; }
+    els.results.querySelector(`button[data-sort="${key}"]`)?.focus({ preventScroll: true });
   });
 
   loadSettings();
