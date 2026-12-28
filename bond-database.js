@@ -54,6 +54,13 @@ function report(error){status.textContent=error.message||'ارتباط با سر
 function poll(){load().catch(error=>{report(error);if(syncLocked){overlayMessage.textContent='ارتباط با سرور قطع شد؛ در حال تلاش مجدد برای بررسی وضعیت…';pollTimer=setTimeout(poll,3000);}});}
 search.addEventListener('input',()=>{clearTimeout(searchTimer);searchTimer=setTimeout(render,120);});
 document.querySelector('[data-tab="bond-repository"]').addEventListener('click',()=>{if(renderPending)render();});
+window.addEventListener('tablo-edit-maturity',event=>{
+  const item=event.detail?.item||null,symbol=event.detail?.symbol||'';
+  document.querySelector('[data-tab="bond-repository"]').click();
+  search.value=item?.symbol||symbol;render();edit(item);
+  if(!item)form.elements.symbol.value=symbol;
+  form.elements.maturityDate.focus({preventScroll:true});
+});
 document.getElementById('bondRepoNew').addEventListener('click',()=>edit(null));
 document.getElementById('bondRepoCancel').addEventListener('click',()=>{editor.hidden=true;});
 syncButton.addEventListener('click',async()=>{
