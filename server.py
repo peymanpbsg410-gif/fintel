@@ -367,7 +367,7 @@ def get_ifb_market_makers() -> dict[str, str]:
         return makers
 
 
-def get_ifb_instrument_details(symbol: str, include_market_maker: bool = True) -> dict:
+def get_ifb_instrument_details(symbol: str, include_market_maker: bool = True, force_refresh: bool = False) -> dict:
     requested_key = normalized_symbol(symbol)
     catalog = get_ifb_catalog()
     market_record = next(
@@ -384,7 +384,7 @@ def get_ifb_instrument_details(symbol: str, include_market_maker: bool = True) -
     now = time.time()
     with _ifb_cache_lock:
         cached = _ifb_detail_cache.get(instrument_id)
-        cached_result = dict(cached[1]) if cached and now - cached[0] < IFB_DETAIL_CACHE_SECONDS else None
+        cached_result = dict(cached[1]) if not force_refresh and cached and now - cached[0] < IFB_DETAIL_CACHE_SECONDS else None
 
     if cached_result is not None:
         if include_market_maker:
@@ -876,6 +876,40 @@ def set_bond_updates_frozen(payload):
                                    [(int(frozen), storage_key) for storage_key in item["storageKeys"]])
 
 
+def refresh_single_bond(payload):
+    key = payload.get("storageKey")
+    if not isinstance(key, str) or not key:
+        raise ValueError("اوراق انتخاب‌شده معتبر نیست.")
+    with _bond_sync_lock:
+        if _bond_sync_status["running"]:
+            raise RuntimeError("پس از پایان به‌روزرسانی، دوباره تلاش کنید.")
+        item = next((entry for entry in get_bond_database() if key in entry["storageKeys"]), None)
+        if not item:
+            raise ValueError("اوراق انتخاب‌شده در پایگاه داده پیدا نشد.")
+        if item["isFrozen"] or item["isManual"]:
+            raise ValueError("اوراق تثبیت‌شده یا ثبت‌شده به‌صورت دستی به‌روزرسانی نمی‌شوند.")
+        catalog = get_ifb_catalog()
+        aliases = {normalized_symbol(symbol) for symbol in (item["symbol"], *item.get("aliases", []))}
+        match = next((row for row in catalog.get("data", []) if normalized_symbol(row.get("symbol")) in aliases and row.get("ifbId")), None)
+        if not match:
+            raise ValueError("نماد در فهرست فرابورس پیدا نشد.")
+        detail = get_ifb_instrument_details(match["symbol"], include_market_maker=False, force_refresh=True)
+        changes = {field: detail[field] for field in (*_bond_fields, "ifbId", "ifbUrl") if detail.get(field) not in (None, "")}
+        if not any(field in changes for field in _bond_fields):
+            raise QuoteError("مشخصات قابل به‌روزرسانی از فرابورس دریافت نشد.")
+        with _reference_db() as connection:
+            placeholders = ",".join("?" for _ in item["storageKeys"])
+            stored = connection.execute(f"SELECT symbol_key,official_json,manual_lock,freeze_updates FROM bond_database WHERE symbol_key IN ({placeholders})", item["storageKeys"]).fetchall()
+            if len(stored) != len(item["storageKeys"]) or any(row["manual_lock"] or row["freeze_updates"] for row in stored):
+                raise ValueError("وضعیت اوراق تغییر کرده است؛ اطلاعات دوباره به‌روزرسانی نشد.")
+            updated = datetime.now(TEHRAN_TZ).isoformat(timespec="seconds")
+            for row in stored:
+                official = json.loads(row["official_json"] or "{}")
+                official.update(changes)
+                connection.execute("UPDATE bond_database SET official_json=?,updated_at=? WHERE symbol_key=?", (json.dumps(official, ensure_ascii=False), updated, row["symbol_key"]))
+        return item["symbol"]
+
+
 def save_bond_database(payload):
     symbol = str(payload.get("symbol") or "").strip()
     key = normalized_symbol(symbol)
@@ -1066,7 +1100,7 @@ def _refresh_reference_data(require_ifb: bool = False) -> dict:
                 if field not in ("insCode", "isin", "symbol", "name", "category") and value not in (None, "")
             })
     for item in get_bond_database():
-        if item.get("isFrozen"):
+        if item.get("isFrozen") or item.get("isManual"):
             for isin in item.get("isins", []):
                 frozen_by_isin[isin] = item
         for symbol in (item.get("symbol"), *item.get("aliases", [])):
@@ -1076,7 +1110,7 @@ def _refresh_reference_data(require_ifb: bool = False) -> dict:
                 saved.update({field: item[field] for field in _bond_fields if item.get(field) not in (None, "")})
                 if item.get("manual", {}).get("maturityDate"):
                     manual_maturity_by_symbol[key] = item["manual"]["maturityDate"]
-                if item.get("isFrozen"):
+                if item.get("isFrozen") or item.get("isManual"):
                     frozen_by_symbol[key] = item
     for key, item in list(frozen_by_symbol.items()):
         if re.fullmatch(r"اراد\d{3}", key):
@@ -1111,13 +1145,15 @@ def _refresh_reference_data(require_ifb: bool = False) -> dict:
         complete = (all(detail.get(field) not in (None, "") for field in ("issueDate", "maturityDate"))
                     and (_number(detail.get("faceValue")) or 0) > 0 and rate is not None
                     and (rate == 0 or (_number(detail.get("couponIntervalMonths")) or 0) > 0))
+        reused = bool(current.get("ifbId") and complete)
         maturity = manual_maturity_by_symbol.get(key) or detail.get("maturityDate")
-        if current.get("ifbId") and not complete and not _bond_matured(maturity, today):
+        if current.get("ifbId") and not _bond_matured(maturity, today):
             try:
-                detail.update({field: value for field, value in get_ifb_instrument_details(symbol).items() if value not in (None, "")})
+                detail.update({field: value for field, value in get_ifb_instrument_details(symbol, include_market_maker=False, force_refresh=True).items() if value not in (None, "")})
+                reused = False
             except Exception:
                 pass
-        return detail, bool(current.get("ifbId") and complete)
+        return detail, reused
     symbols = {normalized_symbol(target["symbol"]): target["symbol"] for target in targets}
     with ThreadPoolExecutor(max_workers=6) as executor:
         details = dict(zip(symbols, executor.map(make_detail, symbols.values())))
@@ -2760,7 +2796,7 @@ button{{background:var(--accent);border-color:var(--accent);color:var(--button-t
 
     def do_POST(self):
         parsed = urlsplit(self.path)
-        if parsed.path not in ("/api/auth/setup", "/api/auth/login", "/api/auth/logout", "/api/auth/users", "/api/auth/users/update", "/api/auth/account", "/api/market-history/settings", "/api/market-history/delete", "/api/shareholders/settings", "/api/shareholders/history/capture", "/api/bond-database", "/api/bond-database/freeze", "/api/bond-database/sync", "/api/calculator-message/settings", "/api/calculator-message/send", "/api/shared-fee-settings", "/api/tablo/market", "/api/tablo/check"):
+        if parsed.path not in ("/api/auth/setup", "/api/auth/login", "/api/auth/logout", "/api/auth/users", "/api/auth/users/update", "/api/auth/account", "/api/market-history/settings", "/api/market-history/delete", "/api/shareholders/settings", "/api/shareholders/history/capture", "/api/bond-database", "/api/bond-database/freeze", "/api/bond-database/sync", "/api/bond-database/refresh", "/api/calculator-message/settings", "/api/calculator-message/send", "/api/shared-fee-settings", "/api/tablo/market", "/api/tablo/check"):
             return self.send_json(404, {"success": False, "message": "مسیر پیدا نشد."})
         if parsed.path == "/api/auth/setup" and os.environ.get("FINTELMP_ALLOW_WEB_SETUP", "1") != "1":
             return self.send_json(404, {"success": False, "message": "راه‌اندازی حساب از طریق مرورگر غیرفعال است."})
@@ -2892,6 +2928,18 @@ button{{background:var(--accent);border-color:var(--accent);color:var(--button-t
                 return self.send_json(409, {"success": False, "message": str(exc)})
             except sqlite3.Error:
                 return self.send_json(500, {"success": False, "message": "تثبیت اوراق در پایگاه داده انجام نشد."})
+        if parsed.path == "/api/bond-database/refresh":
+            try:
+                symbol = refresh_single_bond(payload)
+                return self.send_json(200, {"success": True, "symbol": symbol})
+            except ValueError as exc:
+                return self.send_json(400, {"success": False, "message": str(exc)})
+            except RuntimeError as exc:
+                return self.send_json(409, {"success": False, "message": str(exc)})
+            except QuoteError as exc:
+                return self.send_json(502, {"success": False, "message": str(exc)})
+            except sqlite3.Error:
+                return self.send_json(500, {"success": False, "message": "به‌روزرسانی اوراق در پایگاه داده انجام نشد."})
         if parsed.path == "/api/bond-database/sync":
             if not start_bond_database_sync():
                 return self.send_json(409, {"success": False, "message": "دریافت دیگری در حال انجام است."})
@@ -3173,8 +3221,6 @@ button{{background:var(--accent);border-color:var(--accent);color:var(--button-t
 if __name__ == "__main__":
     with _reference_db():
         pass
-    reference_collector = threading.Thread(target=_reference_data_collector, name="reference-data-collector", daemon=True)
-    reference_collector.start()
     history_collector = threading.Thread(target=_market_history_collector, name="market-history-collector", daemon=True)
     history_collector.start()
     shareholder_history_collector = threading.Thread(target=_shareholder_history_collector, name="shareholder-history-collector", daemon=True)

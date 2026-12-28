@@ -10,13 +10,13 @@
 <link href="https://cdn.jsdelivr.net/gh/rastikerdar/vazirmatn@v33.003/Vazirmatn-font-face.css" rel="stylesheet">
 <link rel="icon" type="image/svg+xml" href="fintelmp-logo.svg?v=palette-green-v1">
 <link rel="stylesheet" href="style.css?v=archive-v2">
-<link rel="stylesheet" href="fjord-jade.css?v=repository-sort-v1">
+<link rel="stylesheet" href="fjord-jade.css?v=persian-typography-v1">
 <script src="script.js?v=design-freeze-v1" defer></script>
-<script src="ytm-calculator.js?v=calculator-layout-v3" defer></script>
-<script src="bond-database.js?v=repository-sort-v1" defer></script>
+<script src="ytm-calculator.js?v=persian-typography-v1" defer></script>
+<script src="bond-database.js?v=repository-editor-v1" defer></script>
 <script src="calculator-messages.js?v=1" defer></script>
 <script src="shareholders.js?v=unique-bonds-v3" defer></script>
-<script src="tablo-watch.js?v=tablo-maturity-v2" defer></script>
+<script src="tablo-watch.js?v=persian-typography-v1" defer></script>
 </head>
 <body>
 <div class="bg-blob blob-1"></div>
@@ -43,7 +43,7 @@
 <button class="tab" data-tab="history" aria-label="سابقه" title="سابقه"><svg class="nav-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 12a9 9 0 1 0 2.6-6.4L3 8"/><path d="M3 3v5h5M12 7v5l3 2"/></svg><span class="nav-label">سابقه</span></button>
 <button class="tab" data-tab="shareholders" aria-label="سهامداران" title="سهامداران"><svg class="nav-icon" viewBox="0 0 24 24" aria-hidden="true"><circle cx="8" cy="8" r="3"/><circle cx="17" cy="9" r="2.5"/><path d="M2.5 20c.4-4 2.1-6 5.5-6s5.1 2 5.5 6M14 15c3.8-.8 6.5 1.3 7 5" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"/></svg><span class="nav-label">سهامداران</span></button>
 <button class="tab" data-tab="bond-repository" aria-label="پایگاه داده اوراق" title="پایگاه داده اوراق"><svg class="nav-icon" viewBox="0 0 24 24" aria-hidden="true"><ellipse cx="12" cy="5" rx="8" ry="3"/><path d="M4 5v12c0 1.7 3.6 3 8 3s8-1.3 8-3V5M4 11c0 1.7 3.6 3 8 3s8-1.3 8-3"/></svg><span class="nav-label">پایگاه داده</span></button>
-<button class="tab" data-tab="calc" aria-label="محاسبه" title="محاسبه"><svg class="nav-icon" viewBox="0 0 24 24" aria-hidden="true"><rect x="4" y="2.5" width="16" height="19" rx="3"/><path d="M8 7h8M8 12h2m4 0h2M8 16h2m4 0h2"/></svg><span class="nav-label">محاسبه</span></button>
+<button class="tab" data-tab="calc" aria-label="محاسبه" title="محاسبه"><svg class="nav-icon" viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="3" width="18" height="18" rx="4"/><path d="M7 8h10M8 12v4m-2-2h4m4-1h3m-3 3h3"/></svg><span class="nav-label">محاسبه</span></button>
 <button class="tab" data-tab="settings" aria-label="مدیریت" title="مدیریت"><svg class="nav-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 8.5a3.5 3.5 0 1 0 0 7 3.5 3.5 0 0 0 0-7Z"/><path d="m19.4 13.5 1.2.9-1.2 2.1-1.4-.5a7.8 7.8 0 0 1-1.5.9l-.2 1.5h-2.5l-.4-1.4a7.7 7.7 0 0 1-1.7 0l-.8 1.2-2.2-1.2.5-1.4a7.8 7.8 0 0 1-.9-1.5l-1.5-.2v-2.5l1.4-.4a7.7 7.7 0 0 1 0-1.7L7 8.5l1.2-2.2 1.4.5a7.8 7.8 0 0 1 1.5-.9l.2-1.5h2.5l.4 1.4a7.7 7.7 0 0 1 1.7 0l.8-1.2 2.2 1.2-.5 1.4a7.8 7.8 0 0 1 .9 1.5l1.5.2v2.5l-1.4.4a7.7 7.7 0 0 1 0 1.7Z"/></svg><span class="nav-label">مدیریت</span></button>
 </nav>
 <main>
@@ -104,11 +104,12 @@
 </section>
 
 <section id="bond-repository" class="page">
+<div id="bondRepoList">
 <div class="dashboard-heading"><div class="dashboard-heading-copy"><h2>پایگاه داده اوراق</h2><p>مشخصات دریافتی از فرابورس و اطلاعات ثبت‌شده توسط شما</p></div></div>
 <section class="glass card bond-repository-card">
 <div class="bond-repository-toolbar"><label>جست‌وجوی اوراق<input id="bondRepoSearch" type="search" placeholder="نماد یا نام اوراق"></label><div class="bond-repository-actions"><button class="btn-primary" id="bondRepoSync" type="button" title="دریافت آخرین اطلاعات اوراق از فرابورس">به‌روزرسانی اطلاعات از فرابورس</button><button class="btn-soft" id="bondRepoExport" type="button">خروجی اکسل</button><button class="btn-soft" id="bondRepoNew" type="button">ثبت اوراق جدید</button><button class="btn-soft" id="bondRepoClearFilters" type="button">پاک‌کردن فیلترها</button></div></div>
 <p class="bond-repository-status" id="bondRepoStatus" role="status" aria-live="polite">در حال دریافت اطلاعات…</p>
-<p class="bond-freeze-help">با انتخاب «تثبیت»، مشخصات ذخیره‌شده در دریافت خودکار تغییر نمی‌کند؛ ویرایش دستی همچنان ممکن است. اطلاعات ثبت‌شده به‌صورت دستی جداگانه محافظت می‌شود.</p>
+<p class="bond-freeze-help">دریافت اطلاعات فقط با درخواست شما انجام می‌شود. اوراق تثبیت‌شده و اطلاعات ثبت‌شده به‌صورت دستی به‌روزرسانی نمی‌شوند؛ ویرایش دستی همچنان ممکن است.</p>
 <p class="bond-repository-filter-count" id="bondRepoFilterCount" role="status" aria-live="polite"></p>
 <div class="table-scroll bond-repository-table"><table><thead><tr>
 <th scope="col"><button type="button" class="bond-repo-sort" data-bond-sort="symbol">نماد <span aria-hidden="true">↕</span></button><input type="search" data-bond-filter="symbol" aria-label="فیلتر نماد" placeholder="فیلتر"></th>
@@ -121,9 +122,10 @@
 <th scope="col"><button type="button" class="bond-repo-sort" data-bond-sort="description">توضیحات <span aria-hidden="true">↕</span></button><input type="search" data-bond-filter="description" aria-label="فیلتر توضیحات" placeholder="فیلتر"></th>
 <th scope="col"><button type="button" class="bond-repo-sort" data-bond-sort="source">منبع اطلاعات <span aria-hidden="true">↕</span></button><select data-bond-filter="source" aria-label="فیلتر منبع اطلاعات"><option value="">همه</option><option value="manual">دستی</option><option value="ifb">فرابورس</option></select></th>
 <th scope="col"><button type="button" class="bond-repo-sort" data-bond-sort="frozen">تثبیت <span aria-hidden="true">↕</span></button><select data-bond-filter="frozen" aria-label="فیلتر وضعیت تثبیت"><option value="">همه</option><option value="yes">تثبیت‌شده</option><option value="no">تثبیت‌نشده</option></select></th>
-<th scope="col">عملیات</th></tr></thead><tbody id="bondRepoRows"></tbody></table></div>
+<th scope="col">به‌روزرسانی</th><th scope="col">عملیات</th></tr></thead><tbody id="bondRepoRows"></tbody></table></div>
 </section>
-<section class="glass card bond-repository-card" id="bondRepoEditor" hidden><h3 id="bondRepoFormTitle">ثبت مشخصات اوراق</h3><p>برای ویرایش اطلاعات فرابورس، فقط مقادیر دلخواه خود را وارد کنید. فیلد خالی از اطلاعات فرابورس استفاده می‌کند.</p>
+</div>
+<section class="glass card bond-repository-card" id="bondRepoEditor" hidden><div class="bond-editor-heading"><h3 id="bondRepoFormTitle" tabindex="-1">ثبت مشخصات اوراق</h3><button class="btn-soft" id="bondRepoBack" type="button">بازگشت به پایگاه داده</button></div><p>برای ویرایش اطلاعات فرابورس، فقط مقادیر دلخواه خود را وارد کنید. فیلد خالی از اطلاعات فرابورس استفاده می‌کند.</p>
 <form id="bondRepoForm"><div class="bond-repository-grid">
 <label>نماد<input name="symbol" maxlength="60" required autocomplete="off"></label><label>نام اوراق<input name="name" maxlength="160"></label>
 <label>تاریخ انتشار<input name="issueDate" dir="ltr" placeholder="۱۴۰۵/۰۱/۰۱"></label><label>تاریخ سررسید<input name="maturityDate" dir="ltr" placeholder="۱۴۰۸/۰۱/۰۱"></label>

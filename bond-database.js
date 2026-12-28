@@ -6,6 +6,7 @@ const filterCount=document.getElementById('bondRepoFilterCount');
 const filterInputs=[...document.querySelectorAll('[data-bond-filter]')];
 const sortButtons=[...document.querySelectorAll('[data-bond-sort]')];
 const editor=document.getElementById('bondRepoEditor');
+const list=document.getElementById('bondRepoList');
 const form=document.getElementById('bondRepoForm');
 const formStatus=document.getElementById('bondRepoFormStatus');
 const syncButton=document.getElementById('bondRepoSync');
@@ -78,19 +79,21 @@ function render(){
     const values=[item.symbol,item.name,item.issueDate,item.maturityDate,item.couponRate==null?'':String(item.couponRate)+'٪',item.couponIntervalMonths==null?'':String(item.couponIntervalMonths)+' ماه',item.faceValue==null?'':Number(item.faceValue).toLocaleString('fa-IR'),item.description];
     for(const value of values){const td=document.createElement('td');td.textContent=show(value);tr.appendChild(td);}
     const sourceCell=document.createElement('td'),badge=document.createElement('span');badge.className='bond-source'+(item.isManual?' manual':'');badge.textContent=item.isManual?'دستی':'فرابورس';sourceCell.appendChild(badge);tr.appendChild(sourceCell);
-    const freezeCell=document.createElement('td'),freezeLabel=document.createElement('label'),freeze=document.createElement('input');freezeLabel.className='bond-freeze-control';freeze.type='checkbox';freeze.checked=!!item.isFrozen;freeze.setAttribute('aria-label','تثبیت اطلاعات '+item.symbol);freeze.addEventListener('change',async()=>{const requested=freeze.checked;freeze.disabled=true;try{const response=await fetch('/api/bond-database/freeze',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({storageKey:item.storageKey,frozen:requested})});const data=await response.json();if(!response.ok)throw Error(data.message||'تغییر وضعیت تثبیت انجام نشد.');item.isFrozen=requested;itemsSignature=JSON.stringify(items);status.textContent=requested?'اطلاعات '+item.symbol+' تثبیت شد.':'تثبیت اطلاعات '+item.symbol+' لغو شد.';if(sortKey==='frozen'||filters.some(filter=>filter.key==='frozen'))render();}catch(error){freeze.checked=!requested;report(error);}finally{freeze.disabled=false;}});freezeLabel.append(freeze,document.createTextNode('تثبیت'));freezeCell.appendChild(freezeLabel);tr.appendChild(freezeCell);
+    const freezeCell=document.createElement('td'),freezeLabel=document.createElement('label'),freeze=document.createElement('input');freezeLabel.className='bond-freeze-control';freeze.type='checkbox';freeze.checked=!!item.isFrozen;freeze.setAttribute('aria-label','تثبیت اطلاعات '+item.symbol);freeze.addEventListener('change',async()=>{const requested=freeze.checked;freeze.disabled=true;try{const response=await fetch('/api/bond-database/freeze',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({storageKey:item.storageKey,frozen:requested})});const data=await response.json();if(!response.ok)throw Error(data.message||'تغییر وضعیت تثبیت انجام نشد.');item.isFrozen=requested;itemsSignature=JSON.stringify(items);status.textContent=requested?'اطلاعات '+item.symbol+' تثبیت شد.':'تثبیت اطلاعات '+item.symbol+' لغو شد.';render();}catch(error){freeze.checked=!requested;report(error);}finally{freeze.disabled=false;}});freezeLabel.append(freeze,document.createTextNode('تثبیت'));freezeCell.appendChild(freezeLabel);tr.appendChild(freezeCell);
+    const refreshCell=document.createElement('td'),refresh=document.createElement('button');refresh.type='button';refresh.className='btn-soft';refresh.textContent='به‌روزرسانی';refresh.setAttribute('aria-label','به‌روزرسانی '+item.symbol);refresh.disabled=!!(item.isFrozen||item.isManual);refresh.title=refresh.disabled?'اوراق تثبیت‌شده یا ثبت‌شده به‌صورت دستی به‌روزرسانی نمی‌شوند':'دریافت مشخصات همین نماد از فرابورس';refresh.addEventListener('click',async()=>{refresh.disabled=true;refresh.textContent='در حال دریافت…';try{const response=await fetch('/api/bond-database/refresh',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({storageKey:item.storageKey})});const data=await response.json();if(!response.ok)throw Error(data.message||'به‌روزرسانی نماد انجام نشد.');await load();status.textContent='مشخصات '+item.symbol+' به‌روزرسانی شد.';}catch(error){report(error);}finally{refresh.disabled=!!(item.isFrozen||item.isManual);refresh.textContent='به‌روزرسانی';}});refreshCell.appendChild(refresh);tr.appendChild(refreshCell);
     const td=document.createElement('td'),button=document.createElement('button');button.type='button';button.className='btn-soft';button.textContent='ویرایش';button.addEventListener('click',()=>edit(item));td.appendChild(button);tr.appendChild(td);fragment.appendChild(tr);
   }
-  if(!filtered.length){const tr=document.createElement('tr'),td=document.createElement('td');td.colSpan=11;td.textContent=query||filters.length?'نتیجه‌ای برای فیلترهای انتخاب‌شده یافت نشد.':'اوراق سررسیدنشده‌ای ثبت نشده است.';tr.appendChild(td);fragment.appendChild(tr);}
+  if(!filtered.length){const tr=document.createElement('tr'),td=document.createElement('td');td.colSpan=12;td.textContent=query||filters.length?'نتیجه‌ای برای فیلترهای انتخاب‌شده یافت نشد.':'اوراق سررسیدنشده‌ای ثبت نشده است.';tr.appendChild(td);fragment.appendChild(tr);}
   rows.replaceChildren(fragment);
 }
 function edit(item){
-  form.reset();formStatus.textContent='';editor.hidden=false;form.elements.symbol.readOnly=!!item;editingStorageKey=item?.storageKey||'';editingStorageSymbol=item?.storageSymbol||'';
+  form.reset();formStatus.textContent='';list.hidden=true;editor.hidden=false;form.elements.symbol.readOnly=!!item;editingStorageKey=item?.storageKey||'';editingStorageSymbol=item?.storageSymbol||'';
   form.elements.symbol.value=item?.symbol||'';
   document.getElementById('bondRepoFormTitle').textContent=item?'ویرایش اطلاعات دستی '+item.symbol:'ثبت مشخصات اوراق';
   for(const field of fields){const input=form.elements[field];input.value=item?.manual?.[field]??'';if(input.tagName!=='SELECT')input.placeholder=item?.[field]!=null&&item?.[field]!==''?String(item[field]):(field==='issueDate'||field==='maturityDate'?'۱۴۰۵/۰۱/۰۱':'');}
-  editor.scrollIntoView({behavior:'smooth',block:'start'});
+  editor.scrollIntoView({block:'start'});document.getElementById('bondRepoFormTitle').focus({preventScroll:true});
 }
+function closeEditor(){editor.hidden=true;list.hidden=false;document.getElementById('bondRepoNew').focus({preventScroll:true});}
 async function load(){
   const response=await fetch('/api/bond-database',{cache:'no-store'});
   const data=await response.json();if(!response.ok)throw Error(data.message||'دریافت اطلاعات ناموفق بود.');
@@ -119,7 +122,8 @@ window.addEventListener('tablo-edit-maturity',event=>{
   form.elements.maturityDate.focus({preventScroll:true});
 });
 document.getElementById('bondRepoNew').addEventListener('click',()=>edit(null));
-document.getElementById('bondRepoCancel').addEventListener('click',()=>{editor.hidden=true;});
+document.getElementById('bondRepoCancel').addEventListener('click',closeEditor);
+document.getElementById('bondRepoBack').addEventListener('click',closeEditor);
 syncButton.addEventListener('click',async()=>{
   if(syncLocked)return;setSyncLocked(true,'در حال ارسال درخواست به‌روزرسانی…');
   try{const response=await fetch('/api/bond-database/sync',{method:'POST',headers:{'Content-Type':'application/json'},body:'{}'});const data=await response.json();if(!response.ok&&response.status!==409){setSyncLocked(false);throw Error(data.message||'درخواست به‌روزرسانی ثبت نشد.');}poll();}
@@ -136,7 +140,7 @@ document.getElementById('bondRepoExport').addEventListener('click',async()=>{
 });
 form.addEventListener('submit',async event=>{
   event.preventDefault();formStatus.textContent='در حال ذخیره…';
-  try{const payload=Object.fromEntries(new FormData(form));if(editingStorageKey){payload.storageKey=editingStorageKey;payload.storageSymbol=editingStorageSymbol;}const response=await fetch('/api/bond-database',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(payload)});const data=await response.json();if(!response.ok)throw Error(data.message);editor.hidden=true;await load();status.textContent='مشخصات اوراق به‌صورت دستی ذخیره شد.';}catch(error){formStatus.textContent=error.message||'ذخیره انجام نشد.';}
+  try{const payload=Object.fromEntries(new FormData(form));if(editingStorageKey){payload.storageKey=editingStorageKey;payload.storageSymbol=editingStorageSymbol;}const response=await fetch('/api/bond-database',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(payload)});const data=await response.json();if(!response.ok)throw Error(data.message);closeEditor();await load();status.textContent='مشخصات اوراق به‌صورت دستی ذخیره شد.';}catch(error){formStatus.textContent=error.message||'ذخیره انجام نشد.';}
 });
 window.bondDatabaseReady=load().catch(error=>{report(error);if(syncLocked){overlayMessage.textContent='ارتباط با سرور قطع شد؛ در حال تلاش مجدد برای بررسی وضعیت…';pollTimer=setTimeout(poll,3000);}throw error;});
 window.bondDatabaseReady.catch(()=>{});

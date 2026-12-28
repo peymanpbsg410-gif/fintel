@@ -342,3 +342,37 @@
   html body :is(button,a,input,select,textarea,[tabindex]):focus-visible { outline-color: var(--fj-accent); }
   html body :is(input[type="checkbox"],input[type="radio"]) { accent-color: var(--fj-accent); }
 }
+
+@media screen {
+  #bond-repository #bondRepoList[hidden], #bond-repository #bondRepoEditor[hidden] { display:none; }
+  #bond-repository .bond-repository-card { padding:18px; border-radius:14px; }
+  #bond-repository .bond-repository-toolbar { gap:12px; }
+  #bond-repository .bond-repository-toolbar label { max-width:360px; }
+  #bond-repository .bond-repository-actions { gap:8px; }
+  #bond-repository :is(.bond-repository-actions button,.bond-editor-heading button) { min-height:44px; padding:8px 12px; font-size:14px; }
+  #bond-repository :is(.bond-repository-status,.bond-freeze-help,.bond-repository-filter-count) { margin:8px 0; font-size:13px; line-height:1.7; }
+  html[data-theme] body #bond-repository .bond-repository-table :is(th,td) { padding:9px 10px; font-size:14px; line-height:1.6; font-weight:500; font-variant-numeric:tabular-nums; }
+  #bond-repository .bond-repository-table th input[data-bond-filter], #bond-repository .bond-repository-table th select[data-bond-filter] { min-width:100px; min-height:40px; margin-top:5px; font-size:13px; }
+  #bond-repository .bond-repository-table td button { min-height:40px; padding:6px 10px; font-size:13px; white-space:nowrap; }
+  #bond-repository #bondRepoEditor { max-width:900px; margin-inline:auto; }
+  #bond-repository .bond-editor-heading { display:flex; align-items:center; justify-content:space-between; gap:12px; flex-wrap:wrap; }
+  #bond-repository .bond-editor-heading h3 { margin:0; font-size:19px; line-height:1.6; }
+  #bond-repository #bondRepoEditor p { color:var(--fj-secondary); font-size:14px; line-height:1.8; }
+  #bond-repository .bond-repository-grid { gap:14px; margin:18px 0; }
+  #bond-repository .bond-repository-grid label { gap:6px; font-size:14px; line-height:1.6; }
+  #bond-repository .bond-repository-grid :is(input,select,textarea) { padding:9px 11px; font-size:15px; line-height:1.6; }
+  @media(max-width:700px) { #bond-repository .bond-repository-card { padding:14px; } #bond-repository .bond-editor-heading { align-items:flex-start; } }
+}
+
+@media screen {
+  html[lang="fa"] { direction:rtl; font-family:var(--fj-font); font-size:14px; }
+  html[lang="fa"] body { direction:rtl; text-align:right; line-height:1.8; font-weight:400; letter-spacing:0; }
+  html[lang="fa"] body h1 { font-size:28px !important; font-weight:700 !important; }
+  html[lang="fa"] body h2 { font-size:20px !important; font-weight:600 !important; }
+  html[lang="fa"] body h3 { font-size:16px !important; font-weight:600 !important; }
+  html[lang="fa"] body p { font-size:14px !important; line-height:1.9 !important; }
+  html[lang="fa"] body table, html[lang="fa"] body table :is(th,td) { font-size:13px !important; font-variant-numeric:tabular-nums; }
+  html[lang="fa"] body :is(input,select,button) { font-family:inherit; font-size:14px !important; }
+  html[lang="fa"] body .ltr { direction:ltr; unicode-bidi:isolate; }
+  html[lang="fa"] body .numeric { font-variant-numeric:tabular-nums; }
+}

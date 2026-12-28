@@ -322,7 +322,42 @@ body.locked>:not(#loginBox),#loginBox[hidden],body:not(.manager) #headerSettings
   @media(max-width:480px){#repoForm{grid-template-columns:1fr}}
 }
 </style>
-<link rel="stylesheet" href="fjord-jade.css?v=design-freeze-v1">
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/rastikerdar/vazirmatn@v33.003/Vazirmatn-font-face.css">
+<link rel="stylesheet" href="fjord-jade.css?v=persian-typography-v1">
+<style>
+@media screen {
+  .calculator-page body .layout>.capacity { gap:20px; padding:0!important; border:0; background:transparent; box-shadow:none }
+  .calculator-page body .layout>.capacity>.capacity-block { padding:20px; border:1px solid var(--fj-border); border-radius:16px; background:var(--fj-surface); box-shadow:0 4px 18px rgba(17,47,58,.06) }
+  .calculator-page body .capacity-block .section-title,.calculator-page body #terms>.section-title,.calculator-page body .result-head>b { display:flex; align-items:center; gap:10px; min-height:44px; margin:0 0 12px; font-size:17px }
+  .calculator-page body :is(.capacity-block .section-title,#terms>.section-title,.result-head>b) svg { box-sizing:content-box; width:20px; height:20px; flex:none; padding:10px; border-radius:11px; background:var(--fj-background); color:var(--fj-accent); stroke:currentColor; fill:none; stroke-width:1.8; stroke-linecap:round; stroke-linejoin:round }
+  .calculator-page body .capacity-block .capacity-result { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:8px; margin-top:4px }
+  .calculator-page body .capacity-block .metric { min-height:78px; padding:10px; background:var(--fj-background); border:1px solid var(--fj-border); border-radius:10px }
+  .calculator-page body .capacity-block .metric span { font-size:13px; line-height:1.65 }
+  .calculator-page body .capacity-block .metric strong { font-size:15px; line-height:1.7; overflow-wrap:anywhere }
+  .calculator-page body .transaction-fee-calculator .fee-actions { display:grid; grid-template-columns:1fr; gap:8px }
+  .calculator-page body .transaction-fee-calculator .fee-actions button { width:100%; margin:0 }
+  .calculator-page body #views { gap:8px; padding:8px }
+  .calculator-page body #views button { min-height:48px; border:1px solid transparent }
+  .calculator-page body #views button[aria-pressed=true] { border-color:var(--fj-border); font-weight:800 }
+  .calculator-page body #views button svg { width:20px; height:20px }
+  .calculator-page body .layout { gap:20px }
+  .calculator-page body :is(.form-card,.result,.schedule,#preferredFlowsSection) { min-width:0; border:1px solid var(--fj-border); border-radius:16px; background:var(--fj-surface); box-shadow:0 4px 18px rgba(17,47,58,.06) }
+  .calculator-page body .form-card { gap:16px }
+  .calculator-page body .form-card>.section-title { margin:0 }
+  .calculator-page body :is(.form-card,.result-head) .grid { gap:16px }
+  .calculator-page body .field { min-width:0 }
+  .calculator-page body .field label { margin-bottom:6px; line-height:1.6 }
+  .calculator-page body :is(.field input,.field select) { min-height:46px; border-radius:10px }
+  .calculator-page body .form-card>.button { margin-top:0 }
+  .calculator-page body .result-head { padding:clamp(16px,2vw,22px)!important; border-bottom:1px solid var(--fj-border); background:var(--fj-surface) }
+  .calculator-page body .result-body { padding:12px clamp(16px,2vw,22px) 18px }
+  .calculator-page body .result-body .row { gap:16px; min-height:46px; padding:10px 0 }
+  .calculator-page body #couponSwitch { display:inline-flex; align-items:center; align-self:flex-start; gap:8px; margin:0; line-height:1.6 }
+  .calculator-page body #couponSwitch input { width:18px; height:18px; accent-color:var(--fj-accent) }
+  @media(max-width:1050px) { .calculator-page body .transaction-fee-calculator .grid { grid-template-columns:repeat(2,minmax(0,1fr)) } }
+  @media(max-width:480px) { .calculator-page body .capacity-block .capacity-result { grid-template-columns:1fr } .calculator-page body .transaction-fee-calculator .grid { grid-template-columns:1fr } }
+}
+</style>
 </head>
 <body class="manager">
 
@@ -351,7 +386,7 @@ body.locked>:not(#loginBox),#loginBox[hidden],body:not(.manager) #headerSettings
 <section id="overview" aria-label="خلاصه اوراق"><div><span>پرداخت بعدی</span><strong></strong></div><div><span>مجموع دریافتی</span><strong></strong></div><div><span>ظرفیت خرید</span><strong></strong></div><div><span>بازده سالانه (YTM)</span><strong dir="ltr" style="text-align:right"></strong></div><div title="دیرش مکالی: میانگین زمان دریافت جریان‌های نقدی با وزن ارزش فعلی آن‌ها"><span>دیرش مکالی (سال)</span><strong></strong></div></section>
 <nav id="views" aria-label="نمایش بخش‌ها"></nav>
 <div class="layout">
-<form id="terms" class="card form-card panel"><h2 class="section-title">۱ · مشخصات اوراق</h2><label id="couponSwitch"><input id="hasCoupon" type="checkbox" checked="">اوراق کوپن‌دار</label><div class="grid">
+<form id="terms" class="card form-card panel"><h2 class="section-title">مشخصات اوراق</h2><label id="couponSwitch"><input id="hasCoupon" type="checkbox" checked="">اوراق کوپن‌دار</label><div class="grid">
 <div class="field" style="grid-column:1/-1"><label for="bondTitle">عنوان / نام اوراق</label><div class="bond-search"><svg class="bond-search-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><circle cx="10.5" cy="10.5" r="6.5"></circle><path d="m15.5 15.5 4.5 4.5" stroke-linecap="round"></path></svg><input id="bondTitle" value="" placeholder="نماد یا نام اوراق را جست‌وجو کنید" role="combobox" aria-autocomplete="list" aria-expanded="false" aria-controls="bondSuggestions" autocomplete="off"><div id="bondSuggestions" class="bond-suggestions" role="listbox" hidden></div></div><span id="bondSearchStatus" role="status" aria-live="polite"></span></div>
 <div class="field"><label for="issue">تاریخ انتشار</label><input id="issue" class="ltr" placeholder="سال/ماه/روز" required=""><small>سال / ماه / روز</small></div>
 <div class="field"><label for="accrualStart">تاریخ شروع سود روزشمار</label><input id="accrualStart" class="ltr" placeholder="اختیاری"><small>محاسبه از فردای این تاریخ؛ پیش‌فرض: فردای انتشار</small></div>
@@ -362,7 +397,7 @@ body.locked>:not(#loginBox),#loginBox[hidden],body:not(.manager) #headerSettings
 </div><button class="button">ساخت جدول‌های اوراق</button><div class="error" role="alert" id="error"></div>
 <div class="meta"><span>مبنای سال: ۳۶۵ / ۳۶۶ روز</span><span>سود انباشته تا روز پرداخت</span></div></form>
 
-<aside class="card result panel"><form class="result-head" id="trade"><b>۲ · خرید و بازده (YTM)</b><div class="grid">
+<aside class="card result panel"><form class="result-head" id="trade"><b>خرید و بازده (YTM)</b><div class="grid">
 <div class="field"><label for="purchase">تاریخ خرید</label><input id="purchase" class="ltr" value="" placeholder="سال/ماه/روز"><small>سال / ماه / روز</small></div>
 <div class="field"><label for="price">قیمت خرید (ریال)</label><input id="price" class="ltr" inputmode="decimal" value=""></div>
 </div>
@@ -411,7 +446,7 @@ body.locked>:not(#loginBox),#loginBox[hidden],body:not(.manager) #headerSettings
 </div>
 </section>
 
-<section class="card capacity panel"><div class="capacity-block"><h2 class="section-title">۳ · ظرفیت خرید با مبلغ</h2>
+<section class="card capacity panel"><div class="capacity-block"><h2 class="section-title">ظرفیت خرید با مبلغ</h2>
 <div class="grid">
 <div class="field"><label for="budgetDate">تاریخ خرید</label><input id="budgetDate" class="ltr" placeholder="سال/ماه/روز"><small>سال / ماه / روز</small></div>
 <div class="field"><label for="budgetAmount">مبلغ در دسترس (ریال)</label><input id="budgetAmount" class="ltr" inputmode="decimal" value=""></div>
@@ -429,11 +464,11 @@ body.locked>:not(#loginBox),#loginBox[hidden],body:not(.manager) #headerSettings
 <p id="budgetMessage" class="status" role="status"></p></div>
 <div id="inverse" class="capacity-block"><h3 class="section-title">قیمت خرید بر اساس YTM هدف</h3>
 <div class="field"><label for="targetRate">بازده مؤثر سالانه هدف (درصد)</label><input class="ltr" id="targetRate" inputmode="decimal" placeholder="مثلاً ۳۲٫۵"></div>
-<button class="button" type="button" id="solve">محاسبه قیمت خرید</button><div id="targetInfo" role="status"></div><button class="button" type="button" id="applyTarget" hidden="">انتقال قیمت و تاریخ به بخش ۲ و محاسبه ظرفیت</button></div>
+<button class="button" type="button" id="solve">محاسبه قیمت خرید</button><div id="targetInfo" role="status"></div><button class="button" type="button" id="applyTarget" hidden="">انتقال قیمت و تاریخ به خرید و بازده و محاسبه ظرفیت</button></div>
 <div class="capacity-block transaction-fee-calculator"><h3 class="section-title">محاسبه کارمزد معامله</h3>
 <div class="grid"><div class="field"><label for="feeQuantity">تعداد اوراق</label><input id="feeQuantity" class="ltr" inputmode="numeric" autocomplete="off"></div><div class="field"><label for="feePrice">قیمت هر ورقه (ریال)</label><input id="feePrice" class="ltr" inputmode="decimal" autocomplete="off"></div></div>
 <div class="fee-actions"><button type="button" id="calculateTransactionFee" class="button">محاسبه کارمزد خرید و فروش</button>
-<button type="button" id="feePriceReset" class="jump">استفاده از قیمت بخش ۲</button></div>
+<button type="button" id="feePriceReset" class="jump">استفاده از قیمت خرید و بازده</button></div>
 <div class="capacity-result" aria-live="polite"><div class="metric"><span>مبنای کارمزد (تعداد × قیمت)</span><strong id="feeBaseValue">—</strong></div><div class="metric"><span>سود انباشته هر ورقه</span><strong id="feeAccruedUnit">—</strong></div><div class="metric"><span>سود انباشته کل</span><strong id="feeAccruedTotal">—</strong></div><div class="metric"><span>قیمت هر ورقه با سود انباشته</span><strong id="feeDirtyUnit">—</strong></div><div class="metric"><span>مبلغ معامله با سود انباشته</span><strong id="feeTradeValue">—</strong></div><div class="metric"><span>کارمزد خرید</span><strong id="feeBuyTotal">—</strong></div><div class="metric"><span>پرداختی خرید با کارمزد</span><strong id="feeBuyPayable">—</strong></div><div class="metric"><span>کارمزد فروش</span><strong id="feeSellTotal">—</strong></div><div class="metric"><span>خالص دریافتی فروش</span><strong id="feeSellNet">—</strong></div></div>
 <details><summary>جزئیات اجزای کارمزد</summary><p id="feeComponents" class="section-desc" style="white-space:pre-line"></p></details>
 <p id="transactionFeeMessage" class="status" role="status"></p></div></section>
@@ -564,7 +599,7 @@ function calculateTransactionFee(){
     if(!Number.isFinite(price)||price<=0)throw Error('قیمت هر ورقه باید عدد مثبت باشد.');
     if(!book)throw Error('ابتدا مشخصات اوراق را کامل و جدول‌های آن را ایجاد کنید.');
     const date=parseDate(field('purchase').value.trim()),row=book.rows.get(date);
-    if(!row||date>=book.end)throw Error('تاریخ خرید در بخش ۲ باید از انتشار تا پیش از سررسید باشد.');
+    if(!row||date>=book.end)throw Error('تاریخ خرید در بخش خرید و بازده باید از انتشار تا پیش از سررسید باشد.');
     const accrued=row.balance,dirty=field('priceType').value==='clean'?price+accrued:price;
     if(dirty<accrued)throw Error('قیمت با سود انباشته نباید کمتر از سود انباشته باشد.');
     const base=quantity*price,value=quantity*dirty;
@@ -1150,13 +1185,13 @@ window.addEventListener('beforeprint',()=>{
  add(mast,'b','تأمین سرمایه دماوند  |  گزارش ارزش‌گذاری اوراق بدهی');add(mast,'span','تاریخ گزارش: '+dateText(Date.now()));
  const columns=add(page,'div');columns.className='columns';const right=add(columns,'div'),left=add(columns,'div');
  add(right,'b','نام اوراق: '+val('bondTitle'));
- add(right,'h3','۱ · مشخصات اوراق');
+ add(right,'h3','مشخصات اوراق');
  const base=parseDate(val('accrualStart')==='—'?val('issue'):val('accrualStart'));
  facts([['انتشار',val('issue')],['سررسید',val('maturity')],['تاریخ مبنای سود روزشمار',dateText(base)],['اولین روز محاسبه',dateText(base+dayMs)],['ارزش اسمی (ریال)',val('face')],['نرخ سالانه / کوپن',field('hasCoupon').checked?val('rate')+'٪ · '+field('months').selectedOptions[0].text:'بدون کوپن']]);
- add(right,'h3','۲ · خرید و بازده (YTM)');
+ add(right,'h3','خرید و بازده (YTM)');
  facts([['تاریخ خرید',val('purchase')],['قیمت خرید (ریال)',val('price')],['نوع قیمت',field('priceType').selectedOptions[0].text],['بازده تا سررسید',field('yield').textContent],['سود انباشته',field('accrued').textContent],['قیمت پاک',field('clean').textContent],['قیمت با سود انباشته',field('dirty').textContent]]);
  facts([['دیرش مکالی (سال)',lastQuote?.duration||'—']]);
- add(right,'h3','۳ · جریان‌های نقدی ترجیحی');
+ add(right,'h3','جریان‌های نقدی ترجیحی');
  const prefs=[...field('preferredFlowsBody').rows].map(r=>[...r.querySelectorAll('input')].map(i=>i.value)).filter(r=>r.some(Boolean));
  if(prefs.length){add(right,'div',field('includePreferredInYTM').checked?'در بازده لحاظ می‌شود':'در بازده لحاظ نمی‌شود');const t=add(right,'table');for(const row of [['تاریخ','مبلغ (ریال)'],...prefs]){const tr=add(t,'tr');row.forEach(v=>add(tr,'td',v))}}else add(right,'div','پرداخت ترجیحی ثبت نشده است.');
  add(left,'h3','۴ · جریان‌های نقدی آینده');
@@ -1287,7 +1322,7 @@ function solve(apply=false){resetTarget();try{
  const extra=pv(pref),dirty=pv(book.flows.filter(f=>f.date>=date))+extra,clean=dirty-row.balance;
  if(!Number.isFinite(dirty)||clean<=0)throw Error('برای این بازده قیمت پاک مثبت قابل محاسبه نیست.');
  if(apply){field('price').value=(field('priceType').value==='clean'?clean:dirty).toLocaleString('en-US',{maximumSignificantDigits:17});field('purchase').value=dateText(date);syncFeePrice();enhancedQuote();refreshTransactionFee();if(field('budgetAmount').value)calcBudget();else clearBudget()}
- field('targetInfo').textContent=`تاریخ خرید: ${dateText(date)}\nارزش فعلی پرداخت‌های ترجیحی: ${enabled?money(extra):'غیرفعال'}\nسود انباشته هر ورقه: ${money(row.balance)}\nقیمت پاک: ${money(clean)}\nقیمت کثیف (با سود انباشته): ${money(dirty)}`+(apply?'\nقیمت و تاریخ به بخش ۲ منتقل شد.':'');
+ field('targetInfo').textContent=`تاریخ خرید: ${dateText(date)}\nارزش فعلی پرداخت‌های ترجیحی: ${enabled?money(extra):'غیرفعال'}\nسود انباشته هر ورقه: ${money(row.balance)}\nقیمت پاک: ${money(clean)}\nقیمت کثیف (با سود انباشته): ${money(dirty)}`+(apply?'\nقیمت و تاریخ به بخش خرید و بازده منتقل شد.':'');
  field('applyTarget').hidden=false;field('applyTarget').style.display='inline-flex';
 }catch(e){field('targetInfo').textContent=e.message}}
 function clearBudget(){for(const id of ['budgetCount','budgetAccrued','budgetAccruedTotal','budgetUnit','budgetFee','budgetUsed','budgetRemain'])field(id).textContent='—';field('budgetMessage').textContent=''}
@@ -1392,6 +1427,7 @@ const viewIcons=['<rect x="3" y="3" width="8" height="8" rx="2"/><rect x="13" y=
 [...field('views').children].forEach((button,index)=>{const icon=document.createElementNS('http://www.w3.org/2000/svg','svg');icon.setAttribute('viewBox','0 0 24 24');icon.setAttribute('aria-hidden','true');icon.innerHTML=viewIcons[index];button.prepend(icon);});
 const capacityIcons=['<rect x="3" y="5" width="18" height="14" rx="2"/><path d="M3 9h18m-5 5h2"/>','<circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="5"/><circle cx="12" cy="12" r="1"/>','<rect x="4" y="3" width="16" height="18" rx="2.5"/><path d="M8 7h8M8 11h2m4 0h2M8 15h2m4 0h2"/>'];
 document.querySelectorAll('.capacity-block .section-title').forEach((title,index)=>{const icon=document.createElementNS('http://www.w3.org/2000/svg','svg');icon.setAttribute('viewBox','0 0 24 24');icon.setAttribute('aria-hidden','true');icon.innerHTML=capacityIcons[index];title.prepend(icon);});
+[['#terms>.section-title','<rect x="5" y="3" width="14" height="18" rx="2"/><path d="M8 8h8M8 12h8M8 16h5"/>'],['.result-head>b','<path d="M4 19V5m0 14h16M7 15l4-4 3 2 5-6"/>']].forEach(([selector,paths])=>{const icon=document.createElementNS('http://www.w3.org/2000/svg','svg');icon.setAttribute('viewBox','0 0 24 24');icon.setAttribute('aria-hidden','true');icon.innerHTML=paths;document.querySelector(selector).prepend(icon);});
 </script>
 <!-- Settings Modal Overlay -->
 <div class="settings-modal-overlay" id="settingsModalOverlay">
