@@ -199,7 +199,7 @@ function bondCatalog(){
   });
   ifbMarketRows.forEach(info=>{
     const symbol=canonicalBondSymbol(info),key=normalizedKey(symbol);if(!key)return;
-    const old=records.get(key)||{s:symbol,cat:"other",categoryLabel:"????? ????",code:"-",isin:"-",last:null,close:null,vol:null,val:null,coupon:null,face:null,issue:null,pub:null,period:null,live:false,isSample:false};
+    const old=records.get(key)||{s:symbol,cat:"other",categoryLabel:"سایر اوراق",code:"-",isin:"-",last:null,close:null,vol:null,val:null,coupon:null,face:null,issue:null,pub:null,period:null,live:false,isSample:false};
     if(apiNumber(info.ytm)!=null)old.ytmIfb=apiNumber(info.ytm);
     if(info.maturityDate)old.mat=bondDate(info.maturityDate)||old.mat;
     old.ifbId=info.ifbId||old.ifbId;old.ifbUrl=info.ifbUrl||old.ifbUrl;

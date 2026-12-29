@@ -87,7 +87,7 @@ function render(){
         a.rel='noopener noreferrer';
         a.className='bond-symbol-link';
         a.textContent=show(values[i]);
-        a.title='?????? ?? ???? ????';
+        a.title='مشاهده در سایت فرابورس';
         td.appendChild(a);
       }else{
         td.textContent=show(values[i]);
@@ -98,34 +98,29 @@ function render(){
     const freezeCell=document.createElement('td'),freezeLabel=document.createElement('label'),freeze=document.createElement('input');freezeLabel.className='bond-freeze-control';freeze.type='checkbox';freeze.checked=!!item.isFrozen;freeze.setAttribute('aria-label','تثبیت اطلاعات '+item.symbol);freeze.addEventListener('change',async()=>{
       const requested=freeze.checked;
       const prev=!!item.isFrozen;
+      freeze.disabled=true;
       item.isFrozen=requested;
-      for(const entry of items){
-        if(entry===item) continue;
-        const sameIsin=item.isin&&entry.isin&&item.isin===entry.isin;
-        const keys=new Set(item.storageKeys||[item.storageKey]);
-        const sharesKey=(entry.storageKeys||[entry.storageKey]).some(k=>keys.has(k));
-        if(sameIsin||sharesKey) entry.isFrozen=requested;
-      }
-      itemsSignature=JSON.stringify(items);
-      window.bondDatabaseItems=items;
-      render();
-      status.textContent=requested?('????????? '+item.symbol+' ???? ??.'):('???? ????????? '+item.symbol+' ??????? ??.');
+      refresh.disabled=true;
+      status.textContent='در حال ثبت وضعیت تثبیت '+item.symbol+'…';
       try{
         const response=await fetch('/api/bond-database/freeze',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({storageKey:item.storageKey,frozen:requested})});
         const data=await response.json().catch(()=>({}));
-        if(!response.ok)throw Error(data.message||'????? ????? ???? ?????? ???.');
+        if(!response.ok)throw Error(data.message||'ثبت وضعیت تثبیت ناموفق بود.');
+        itemsSignature=JSON.stringify(items);
+        window.bondDatabaseItems=items;
+        status.textContent=requested?('اطلاعات '+item.symbol+' تثبیت شد.'):('تثبیت اطلاعات '+item.symbol+' برداشته شد.');
+        if(sortKey==='frozen'||filterInputs.some(input=>input.dataset.bondFilter==='frozen'&&input.value))render();
       }catch(error){
-        for(const entry of items){
-          const sameIsin=item.isin&&entry.isin&&item.isin===entry.isin;
-          const keys=new Set(item.storageKeys||[item.storageKey]);
-          const sharesKey=(entry.storageKeys||[entry.storageKey]).some(k=>keys.has(k));
-          if(entry===item||sameIsin||sharesKey) entry.isFrozen=prev;
-        }
-        itemsSignature=JSON.stringify(items);window.bondDatabaseItems=items;render();
+        item.isFrozen=prev;
+        freeze.checked=prev;
         report(error);
+      }finally{
+        freeze.disabled=false;
+        refresh.disabled=!!(item.isFrozen||item.isManual);
+        refresh.title=refresh.disabled?'اوراق تثبیت‌شده یا ثبت‌شده به‌صورت دستی به‌روزرسانی نمی‌شوند':'دریافت مشخصات همین نماد از فرابورس';
       }
     });freezeLabel.append(freeze,document.createTextNode('تثبیت'));freezeCell.appendChild(freezeLabel);tr.appendChild(freezeCell);
-    const refreshCell=document.createElement('td'),refresh=document.createElement('button');refresh.type='button';refresh.className='btn-soft';refresh.textContent='به‌روزرسانی';refresh.setAttribute('aria-label','به‌روزرسانی '+item.symbol);refresh.disabled=!!(item.isFrozen||item.isManual);refresh.title=refresh.disabled?'اوراق تثبیت‌شده یا ثبت‌شده به‌صورت دستی به‌روزرسانی نمی‌شوند':'دریافت مشخصات همین نماد از فرابورس';refresh.addEventListener('click',async()=>{refresh.disabled=true;refresh.textContent='?? ??? ??????...';try{const response=await fetch('/api/bond-database/refresh',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({storageKey:item.storageKey})});const data=await response.json();if(!response.ok)throw Error(data.message||'????????? ???? ?????? ???.');const updated=data.item||(data.changes?Object.assign({},item,data.changes,data.updatedAt?{updatedAt:data.updatedAt}:{ }):null);if(updated){const idx=items.findIndex(entry=>(entry.storageKeys||[entry.storageKey]).some(k=>((item.storageKeys||[item.storageKey]).includes(k))));if(idx>=0){items[idx]=Object.assign({},items[idx],data.changes||{},data.updatedAt?{updatedAt:data.updatedAt}:{},data.item||{});}else{const idx2=items.indexOf(item);if(idx2>=0)items[idx2]=Object.assign({},item,data.changes||{},data.updatedAt?{updatedAt:data.updatedAt}:{},data.item||{});}itemsSignature=JSON.stringify(items);window.bondDatabaseItems=items;window.dispatchEvent(new Event('bond-database-updated'));render();}else{await load();}status.textContent='??????? '+(data.symbol||item.symbol)+' ????????? ??.'+(data.nameAvailable?'':' ??? ????? ?? ???? ???? ????? ???? ? ?? ???? ???? ???? ???? ???? ???.');}catch(error){report(error);}finally{const current=items.find(entry=>(entry.storageKeys||[entry.storageKey]).includes(item.storageKey))||item;refresh.disabled=!!(current.isFrozen||current.isManual);refresh.textContent='?????????';}});refreshCell.appendChild(refresh);tr.appendChild(refreshCell);
+    const refreshCell=document.createElement('td'),refresh=document.createElement('button');refresh.type='button';refresh.className='btn-soft';refresh.textContent='به‌روزرسانی';refresh.setAttribute('aria-label','به‌روزرسانی '+item.symbol);refresh.disabled=!!(item.isFrozen||item.isManual);refresh.title=refresh.disabled?'اوراق تثبیت‌شده یا ثبت‌شده به‌صورت دستی به‌روزرسانی نمی‌شوند':'دریافت مشخصات همین نماد از فرابورس';refresh.addEventListener('click',async()=>{refresh.disabled=true;refresh.textContent='در حال دریافت…';try{const response=await fetch('/api/bond-database/refresh',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({storageKey:item.storageKey})});const data=await response.json();if(!response.ok)throw Error(data.message||'به‌روزرسانی نماد ناموفق بود.');const updated=data.item||(data.changes?Object.assign({},item,data.changes,data.updatedAt?{updatedAt:data.updatedAt}:{ }):null);if(updated){const idx=items.findIndex(entry=>(entry.storageKeys||[entry.storageKey]).some(k=>((item.storageKeys||[item.storageKey]).includes(k))));if(idx>=0){items[idx]=Object.assign({},items[idx],data.changes||{},data.updatedAt?{updatedAt:data.updatedAt}:{},data.item||{});}else{const idx2=items.indexOf(item);if(idx2>=0)items[idx2]=Object.assign({},item,data.changes||{},data.updatedAt?{updatedAt:data.updatedAt}:{},data.item||{});}itemsSignature=JSON.stringify(items);window.bondDatabaseItems=items;window.dispatchEvent(new Event('bond-database-updated'));render();}else{await load();}status.textContent='اطلاعات '+(data.symbol||item.symbol)+' به‌روزرسانی شد.'+(data.nameAvailable?'':' نام اوراق در منابع موجود یافت نشد؛ می‌توانید آن را دستی وارد کنید.');}catch(error){report(error);}finally{const current=items.find(entry=>(entry.storageKeys||[entry.storageKey]).includes(item.storageKey))||item;refresh.disabled=!!(current.isFrozen||current.isManual);refresh.textContent='به‌روزرسانی';}});refreshCell.appendChild(refresh);tr.appendChild(refreshCell);
     const td=document.createElement('td'),button=document.createElement('button');button.type='button';button.className='btn-soft';button.textContent='ویرایش';button.addEventListener('click',()=>edit(item));td.appendChild(button);tr.appendChild(td);fragment.appendChild(tr);
   }
   if(!filtered.length){const tr=document.createElement('tr'),td=document.createElement('td');td.colSpan=12;td.textContent=query||filters.length?'نتیجه‌ای برای فیلترهای انتخاب‌شده یافت نشد.':'اوراق سررسیدنشده‌ای ثبت نشده است.';tr.appendChild(td);fragment.appendChild(tr);}
