@@ -95,7 +95,36 @@ function render(){
       tr.appendChild(td);
     }
     const sourceCell=document.createElement('td'),badge=document.createElement('span');badge.className='bond-source'+(item.isManual?' manual':'');badge.textContent=item.isManual?'دستی':'فرابورس';sourceCell.appendChild(badge);tr.appendChild(sourceCell);
-    const freezeCell=document.createElement('td'),freezeLabel=document.createElement('label'),freeze=document.createElement('input');freezeLabel.className='bond-freeze-control';freeze.type='checkbox';freeze.checked=!!item.isFrozen;freeze.setAttribute('aria-label','تثبیت اطلاعات '+item.symbol);freeze.addEventListener('change',async()=>{const requested=freeze.checked;freeze.disabled=true;try{const response=await fetch('/api/bond-database/freeze',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({storageKey:item.storageKey,frozen:requested})});const data=await response.json();if(!response.ok)throw Error(data.message||'تغییر وضعیت تثبیت انجام نشد.');item.isFrozen=requested;itemsSignature=JSON.stringify(items);status.textContent=requested?'اطلاعات '+item.symbol+' تثبیت شد.':'تثبیت اطلاعات '+item.symbol+' لغو شد.';render();}catch(error){freeze.checked=!requested;report(error);}finally{freeze.disabled=false;}});freezeLabel.append(freeze,document.createTextNode('تثبیت'));freezeCell.appendChild(freezeLabel);tr.appendChild(freezeCell);
+    const freezeCell=document.createElement('td'),freezeLabel=document.createElement('label'),freeze=document.createElement('input');freezeLabel.className='bond-freeze-control';freeze.type='checkbox';freeze.checked=!!item.isFrozen;freeze.setAttribute('aria-label','تثبیت اطلاعات '+item.symbol);freeze.addEventListener('change',async()=>{
+      const requested=freeze.checked;
+      const prev=!!item.isFrozen;
+      item.isFrozen=requested;
+      for(const entry of items){
+        if(entry===item) continue;
+        const sameIsin=item.isin&&entry.isin&&item.isin===entry.isin;
+        const keys=new Set(item.storageKeys||[item.storageKey]);
+        const sharesKey=(entry.storageKeys||[entry.storageKey]).some(k=>keys.has(k));
+        if(sameIsin||sharesKey) entry.isFrozen=requested;
+      }
+      itemsSignature=JSON.stringify(items);
+      window.bondDatabaseItems=items;
+      render();
+      status.textContent=requested?('????????? '+item.symbol+' ???? ??.'):('???? ????????? '+item.symbol+' ??????? ??.');
+      try{
+        const response=await fetch('/api/bond-database/freeze',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({storageKey:item.storageKey,frozen:requested})});
+        const data=await response.json().catch(()=>({}));
+        if(!response.ok)throw Error(data.message||'????? ????? ???? ?????? ???.');
+      }catch(error){
+        for(const entry of items){
+          const sameIsin=item.isin&&entry.isin&&item.isin===entry.isin;
+          const keys=new Set(item.storageKeys||[item.storageKey]);
+          const sharesKey=(entry.storageKeys||[entry.storageKey]).some(k=>keys.has(k));
+          if(entry===item||sameIsin||sharesKey) entry.isFrozen=prev;
+        }
+        itemsSignature=JSON.stringify(items);window.bondDatabaseItems=items;render();
+        report(error);
+      }
+    });freezeLabel.append(freeze,document.createTextNode('تثبیت'));freezeCell.appendChild(freezeLabel);tr.appendChild(freezeCell);
     const refreshCell=document.createElement('td'),refresh=document.createElement('button');refresh.type='button';refresh.className='btn-soft';refresh.textContent='به‌روزرسانی';refresh.setAttribute('aria-label','به‌روزرسانی '+item.symbol);refresh.disabled=!!(item.isFrozen||item.isManual);refresh.title=refresh.disabled?'اوراق تثبیت‌شده یا ثبت‌شده به‌صورت دستی به‌روزرسانی نمی‌شوند':'دریافت مشخصات همین نماد از فرابورس';refresh.addEventListener('click',async()=>{refresh.disabled=true;refresh.textContent='?? ??? ??????...';try{const response=await fetch('/api/bond-database/refresh',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({storageKey:item.storageKey})});const data=await response.json();if(!response.ok)throw Error(data.message||'????????? ???? ?????? ???.');const updated=data.item||(data.changes?Object.assign({},item,data.changes,data.updatedAt?{updatedAt:data.updatedAt}:{ }):null);if(updated){const idx=items.findIndex(entry=>(entry.storageKeys||[entry.storageKey]).some(k=>((item.storageKeys||[item.storageKey]).includes(k))));if(idx>=0){items[idx]=Object.assign({},items[idx],data.changes||{},data.updatedAt?{updatedAt:data.updatedAt}:{},data.item||{});}else{const idx2=items.indexOf(item);if(idx2>=0)items[idx2]=Object.assign({},item,data.changes||{},data.updatedAt?{updatedAt:data.updatedAt}:{},data.item||{});}itemsSignature=JSON.stringify(items);window.bondDatabaseItems=items;window.dispatchEvent(new Event('bond-database-updated'));render();}else{await load();}status.textContent='??????? '+(data.symbol||item.symbol)+' ????????? ??.'+(data.nameAvailable?'':' ??? ????? ?? ???? ???? ????? ???? ? ?? ???? ???? ???? ???? ???? ???.');}catch(error){report(error);}finally{const current=items.find(entry=>(entry.storageKeys||[entry.storageKey]).includes(item.storageKey))||item;refresh.disabled=!!(current.isFrozen||current.isManual);refresh.textContent='?????????';}});refreshCell.appendChild(refresh);tr.appendChild(refreshCell);
     const td=document.createElement('td'),button=document.createElement('button');button.type='button';button.className='btn-soft';button.textContent='ویرایش';button.addEventListener('click',()=>edit(item));td.appendChild(button);tr.appendChild(td);fragment.appendChild(tr);
   }

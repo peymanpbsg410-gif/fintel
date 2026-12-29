@@ -871,16 +871,37 @@ def set_bond_updates_frozen(payload):
     key = payload.get("storageKey")
     frozen = payload.get("frozen")
     if not isinstance(key, str) or not key or not isinstance(frozen, bool):
-        raise ValueError("درخواست تثبیت اوراق معتبر نیست.")
+        raise ValueError("درخواست فریز نامعتبر است.")
     with _bond_sync_lock:
         if _bond_sync_status["running"]:
-            raise RuntimeError("پس از پایان به‌روزرسانی، دوباره تلاش کنید.")
-        item = next((entry for entry in get_bond_database() if key in entry["storageKeys"]), None)
-        if not item:
-            raise ValueError("اوراق انتخاب‌شده در پایگاه داده پیدا نشد.")
+            raise RuntimeError("در حال اجرای بروزرسانی کامل هستید.")
         with _reference_db() as connection:
+            row = connection.execute("SELECT symbol_key,official_json FROM bond_database WHERE symbol_key=?", (key,)).fetchone()
+            if not row:
+                raise ValueError("رکورد اطلاعاتی در پایگاه داده پیدا نشد.")
+            keys = {key}
+            # board-family siblings (e.g. اخزا123 <-> اخزا1234)
+            if re.fullmatch(r"اخزا\d{3}", key):
+                for b in "1234":
+                    if connection.execute("SELECT 1 FROM bond_database WHERE symbol_key=?", (key + b,)).fetchone():
+                        keys.add(key + b)
+            elif re.fullmatch(r"اخزا\d{3}[1-4]", key):
+                base = key[:-1]
+                if connection.execute("SELECT 1 FROM bond_database WHERE symbol_key=?", (base,)).fetchone():
+                    keys.add(base)
+                for b in "1234":
+                    k = base + b
+                    if connection.execute("SELECT 1 FROM bond_database WHERE symbol_key=?", (k,)).fetchone():
+                        keys.add(k)
+            # ISIN siblings
+            isin = _normalize_shareholder_isin(json.loads(row["official_json"] or "{}").get("isin"))
+            if isin:
+                for r in connection.execute("SELECT symbol_key,official_json FROM bond_database").fetchall():
+                    other_isin = _normalize_shareholder_isin(json.loads(r["official_json"] or "{}").get("isin"))
+                    if other_isin == isin:
+                        keys.add(r["symbol_key"])
             connection.executemany("UPDATE bond_database SET freeze_updates=? WHERE symbol_key=?",
-                                   [(int(frozen), storage_key) for storage_key in item["storageKeys"]])
+                                   [(int(frozen), storage_key) for storage_key in keys])
 
 
 def _single_bond_reference_name(item):
@@ -916,27 +937,27 @@ def _single_bond_reference_name(item):
 def refresh_single_bond(payload):
     key = payload.get("storageKey")
     if not isinstance(key, str) or not key:
-        raise ValueError("????? ???????? ??????? ???.")
+        raise ValueError("شناسه اطلاعاتی نامعتبر است.")
     with _bond_sync_lock:
         if _bond_sync_status["running"]:
-            raise RuntimeError("?? ??? ????? ????????? ???? ?????.")
+            raise RuntimeError("در حال اجرای بروزرسانی کامل هستید.")
         item = next((entry for entry in get_bond_database() if key in entry["storageKeys"]), None)
         if not item:
-            raise ValueError("????? ???????? ?? ?????? ???? ???? ???.")
+            raise ValueError("رکورد اطلاعاتی در پایگاه داده پیدا نشد.")
         if item["isFrozen"] or item["isManual"]:
-            raise ValueError("????? ???????? ?? ???? ???? ????????? ??? ????.")
+            raise ValueError("رکورد فریز‌شده یا دستی قابل بروزرسانی تکی نیست.")
         item_snapshot = {
             "symbol": item["symbol"],
             "name": item.get("name"),
             "aliases": list(item.get("aliases", [])),
             "storageKeys": list(item["storageKeys"]),
         }
-    # ???? ????? ?? ??? ?? ????????????? ??? ????? ??? ?????
+    # شبکه بیرون از قفل تا بروزرسانی‌های تکی موازی کند نشوند
     catalog = get_ifb_catalog()
     aliases = {normalized_symbol(symbol) for symbol in (item_snapshot["symbol"], *item_snapshot.get("aliases", []))}
     match = next((row for row in catalog.get("data", []) if normalized_symbol(row.get("symbol")) in aliases and row.get("ifbId")), None)
     if not match:
-        raise ValueError("???? ?? ??????? ???? ???? ???.")
+        raise ValueError("نماد در کاتالوگ مرجع پیدا نشد.")
     detail = get_ifb_instrument_details(match["symbol"], include_market_maker=False, force_refresh=True)
     changes = {field: detail[field] for field in (*_bond_fields, "ifbId", "ifbUrl") if detail.get(field) not in (None, "")}
     if not changes.get("name") and not item_snapshot.get("name"):
@@ -944,15 +965,15 @@ def refresh_single_bond(payload):
         if name:
             changes["name"] = name
     if not any(field in changes for field in _bond_fields):
-        raise QuoteError("?????? ???? ?????????????? ?? ???? ?????? ???.")
+        raise QuoteError("جزئیات نماد قابل‌بروزرسانی از مرجع دریافت نشد.")
     with _bond_sync_lock:
         if _bond_sync_status["running"]:
-            raise RuntimeError("?? ??? ????? ????????? ???? ?????.")
+            raise RuntimeError("در حال اجرای بروزرسانی کامل هستید.")
         with _reference_db() as connection:
             placeholders = ",".join("?" for _ in item_snapshot["storageKeys"])
             stored = connection.execute(f"SELECT symbol_key,official_json,manual_lock,freeze_updates FROM bond_database WHERE symbol_key IN ({placeholders})", item_snapshot["storageKeys"]).fetchall()
             if len(stored) != len(item_snapshot["storageKeys"]) or any(row["manual_lock"] or row["freeze_updates"] for row in stored):
-                raise ValueError("????? ????? ????? ???? ???? ???? ?? ???? ????.")
+                raise ValueError("وضعیت رکورد تغییر کرده است؛ صفحه را تازه کنید.")
             updated = datetime.now(TEHRAN_TZ).isoformat(timespec="seconds")
             for row in stored:
                 official = json.loads(row["official_json"] or "{}")
