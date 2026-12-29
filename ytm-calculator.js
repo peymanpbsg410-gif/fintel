@@ -19,7 +19,7 @@
   if (host.firstElementChild) return;
   const frame = document.createElement('iframe');
   frame.title = 'محاسبات اوراق';
-    frame.src = '/bond-calculator.html?v=persian-typography-v1';
+    frame.src = '/bond-calculator.html?v=fjord-jade-v2';
   frame.style.cssText = 'display:block;width:100%;min-height:500px;border:0';
   frame.addEventListener('load', () => {
     const body = frame.contentDocument?.body;
