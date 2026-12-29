@@ -654,6 +654,7 @@ def _number(value: object) -> float | int | None:
 
 _reference_init_lock = threading.Lock()
 _reference_initialized = False
+_reference_db_local = threading.local()
 
 
 @contextmanager
@@ -689,7 +690,10 @@ def _reference_db():
                 finally:
                     initial.close()
                 _reference_initialized = True
-    connection = sqlite3.connect(str(REFERENCE_DB_PATH), timeout=15)
+    connection = getattr(_reference_db_local, "connection", None)
+    if connection is None:
+        connection = sqlite3.connect(str(REFERENCE_DB_PATH), timeout=15)
+        _reference_db_local.connection = connection
     connection.row_factory = sqlite3.Row
     try:
         yield connection
@@ -697,8 +701,6 @@ def _reference_db():
     except Exception:
         connection.rollback()
         raise
-    finally:
-        connection.close()
 
 
 def _get_reference_map(include_inactive: bool = False) -> dict[str, dict]:
@@ -2694,7 +2696,7 @@ class FintelmpHandler(SimpleHTTPRequestHandler):
     def end_headers(self):
         self.send_header("X-Content-Type-Options", "nosniff")
         asset_path = urlsplit(self.path).path
-        cache_policy = "private, max-age=86400" if asset_path in STATIC_ASSET_PATHS and asset_path not in {"/", "/index.html"} else "no-store"
+        cache_policy = "private, max-age=604800, stale-while-revalidate=86400" if asset_path in STATIC_ASSET_PATHS and asset_path not in {"/", "/index.html"} else "no-store"
         self.send_header("Cache-Control", cache_policy)
         self.send_header("Referrer-Policy", "strict-origin-when-cross-origin")
         self.send_header("X-Frame-Options", "SAMEORIGIN" if asset_path in {"/bond-calculator.html", "/tablo-watch.html"} else "DENY")
@@ -2702,6 +2704,61 @@ class FintelmpHandler(SimpleHTTPRequestHandler):
         if os.environ.get("FINTELMP_COOKIE_SECURE", "0") == "1":
             self.send_header("Strict-Transport-Security", "max-age=31536000; includeSubDomains")
         super().end_headers()
+
+    def _static_content_type(self, path: str) -> str:
+        suffix = Path(path).suffix.lower()
+        return {
+            ".html": "text/html; charset=utf-8",
+            ".js": "application/javascript; charset=utf-8",
+            ".css": "text/css; charset=utf-8",
+            ".svg": "image/svg+xml",
+            ".json": "application/json; charset=utf-8",
+            ".txt": "text/plain; charset=utf-8",
+        }.get(suffix, "application/octet-stream")
+
+    def serve_static_file(self, request_path: str, head_only: bool = False):
+        safe_name = "index.html" if request_path == "/" else request_path.lstrip("/")
+        file_path = (ROOT / safe_name).resolve()
+        try:
+            file_path.relative_to(ROOT.resolve())
+        except ValueError:
+            return self.send_error(403, "Forbidden")
+        if not file_path.is_file():
+            return self.send_error(404, "File not found")
+
+        stat = file_path.stat()
+        mtime = time.gmtime(stat.st_mtime)
+        last_modified = time.strftime("%a, %d %b %Y %H:%M:%S GMT", mtime)
+        if_modified_since = self.headers.get("If-Modified-Since")
+        if if_modified_since:
+            try:
+                since = time.strptime(if_modified_since.split(";")[0].strip(), "%a, %d %b %Y %H:%M:%S %Z")
+                if since >= mtime:
+                    self.send_response(304)
+                    self.send_header("Last-Modified", last_modified)
+                    self.end_headers()
+                    return
+            except Exception:
+                pass
+
+        data = file_path.read_bytes()
+        content_type = self._static_content_type(file_path.name)
+        compressible = file_path.suffix.lower() in {".html", ".js", ".css", ".svg", ".json", ".txt"}
+        accepts_gzip = "gzip" in self.headers.get("Accept-Encoding", "").lower()
+        use_gzip = compressible and accepts_gzip and len(data) >= 1024 and "Range" not in self.headers
+        if use_gzip:
+            data = gzip.compress(data, compresslevel=5)
+
+        self.send_response(200)
+        self.send_header("Content-Type", content_type)
+        self.send_header("Content-Length", str(len(data)))
+        self.send_header("Last-Modified", last_modified)
+        self.send_header("Vary", "Accept-Encoding")
+        if use_gzip:
+            self.send_header("Content-Encoding", "gzip")
+        self.end_headers()
+        if not head_only:
+            self.wfile.write(data)
 
     def send_json(self, status: int, body: dict):
         data = json.dumps(body, ensure_ascii=False).encode("utf-8")
@@ -3243,8 +3300,7 @@ button{{background:var(--accent);border-color:var(--accent);color:var(--button-t
             except Exception as exc:
                 return self.send_json(502, {"success": False, "stale": False, "count": 0, "data": [], "message": str(exc) or "دریافت فهرست بازار بدهی ناموفق بود."})
         if parsed.path in STATIC_ASSET_PATHS:
-            self.path = "/index.html" if parsed.path == "/" else parsed.path
-            return super().do_GET()
+            return self.serve_static_file(parsed.path, head_only=False)
         return self.send_json(404, {"success": False, "message": "مسیر پیدا نشد."})
 
     def do_HEAD(self):
@@ -3253,8 +3309,7 @@ button{{background:var(--accent);border-color:var(--accent);color:var(--button-t
             return self.send_error(404, "Path not found")
         if not self.authenticated_user():
             return self.send_error(401, "Authentication required")
-        self.path = "/index.html" if parsed.path == "/" else parsed.path
-        return super().do_HEAD()
+        return self.serve_static_file(parsed.path, head_only=True)
 
 
 if __name__ == "__main__":
