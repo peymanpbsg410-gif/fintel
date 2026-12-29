@@ -169,48 +169,6 @@ window.addEventListener('tablo-edit-maturity',event=>{
 document.getElementById('bondRepoNew').addEventListener('click',()=>edit(null));
 document.getElementById('bondRepoCancel').addEventListener('click',closeEditor);
 document.getElementById('bondRepoBack').addEventListener('click',closeEditor);
-const refreshVisibleButton=document.getElementById('bondRepoRefreshVisible');
-async function refreshItemsBulk(list){
-  const total=list.length;
-  if(!total){status.textContent='????? ???? ????????? ???? ?????.';return;}
-  let done=0,ok=0,failed=0;
-  const queue=list.slice();
-  const workers=Array.from({length:Math.min(4,queue.length)},()=> (async()=>{
-    while(queue.length){
-      const item=queue.shift();
-      try{
-        const response=await fetch('/api/bond-database/refresh',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({storageKey:item.storageKey})});
-        const data=await response.json();
-        if(!response.ok)throw Error(data.message||'????????? ?????? ???.');
-        const idx=items.findIndex(entry=>(entry.storageKeys||[entry.storageKey]).some(k=>((item.storageKeys||[item.storageKey]).includes(k))));
-        if(idx>=0){items[idx]=Object.assign({},items[idx],data.changes||{},data.updatedAt?{updatedAt:data.updatedAt}:{},data.item||{});itemsSignature=JSON.stringify(items);window.bondDatabaseItems=items;}
-        ok++;
-      }catch(_){failed++;}
-      done++;
-      status.textContent=`????????? ????? ??????????????: ${done.toLocaleString('fa-IR')} ?? ${total.toLocaleString('fa-IR')} (????: ${ok.toLocaleString('fa-IR')}? ??????: ${failed.toLocaleString('fa-IR')})`;
-    }
-  })());
-  await Promise.all(workers);
-  window.dispatchEvent(new Event('bond-database-updated'));
-  render();
-  status.textContent=`????????? ????? ?????????????? ???? ??: ${ok.toLocaleString('fa-IR')} ????? ${failed.toLocaleString('fa-IR')} ?????? ?? ${total.toLocaleString('fa-IR')} ????.`;
-}
-if(refreshVisibleButton)refreshVisibleButton.addEventListener('click',async()=>{
-  if(syncLocked)return;
-  const query=normalizedKey(search.value);
-  const filters=filterInputs.map(input=>({key:input.dataset.bondFilter,value:filterValue(input.value,input.dataset.bondFilter)})).filter(filter=>filter.value);
-  const candidates=items.filter(item=>!item.isMatured&&!item.isFrozen&&!item.isManual).filter(item=>{
-    if(query&&!normalizedKey(item.symbol).includes(query)&&!normalizedKey(item.name).includes(query)&&!(item.aliases||[]).some(alias=>normalizedKey(alias).includes(query)))return false;
-    return filters.every(({key,value})=>{
-      if(key==='source')return (item.isManual?'manual':'ifb')===value;
-      if(key==='frozen')return (item.isFrozen?'yes':'no')===value;
-      if(key==='symbol')return [item.symbol,...(item.aliases||[])].some(symbol=>filterValue(symbol,key).includes(value));
-      return filterValue(item[key],key).includes(value);
-    });
-  });
-  refreshVisibleButton.disabled=true;
-  try{await refreshItemsBulk(candidates);}finally{refreshVisibleButton.disabled=false;}
-});
 syncButton.addEventListener('click',async()=>{
   if(syncLocked)return;setSyncLocked(true,'در حال ارسال درخواست به‌روزرسانی…');
   try{const response=await fetch('/api/bond-database/sync',{method:'POST',headers:{'Content-Type':'application/json'},body:'{}'});const data=await response.json();if(!response.ok&&response.status!==409){setSyncLocked(false);throw Error(data.message||'درخواست به‌روزرسانی ثبت نشد.');}poll();}
