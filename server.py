@@ -916,39 +916,49 @@ def _single_bond_reference_name(item):
 def refresh_single_bond(payload):
     key = payload.get("storageKey")
     if not isinstance(key, str) or not key:
-        raise ValueError("اوراق انتخاب‌شده معتبر نیست.")
+        raise ValueError("????? ???????? ??????? ???.")
     with _bond_sync_lock:
         if _bond_sync_status["running"]:
-            raise RuntimeError("پس از پایان به‌روزرسانی، دوباره تلاش کنید.")
+            raise RuntimeError("?? ??? ????? ????????? ???? ?????.")
         item = next((entry for entry in get_bond_database() if key in entry["storageKeys"]), None)
         if not item:
-            raise ValueError("اوراق انتخاب‌شده در پایگاه داده پیدا نشد.")
+            raise ValueError("????? ???????? ?? ?????? ???? ???? ???.")
         if item["isFrozen"] or item["isManual"]:
-            raise ValueError("اوراق تثبیت‌شده یا ثبت‌شده به‌صورت دستی به‌روزرسانی نمی‌شوند.")
-        catalog = get_ifb_catalog()
-        aliases = {normalized_symbol(symbol) for symbol in (item["symbol"], *item.get("aliases", []))}
-        match = next((row for row in catalog.get("data", []) if normalized_symbol(row.get("symbol")) in aliases and row.get("ifbId")), None)
-        if not match:
-            raise ValueError("نماد در فهرست فرابورس پیدا نشد.")
-        detail = get_ifb_instrument_details(match["symbol"], include_market_maker=False, force_refresh=True)
-        changes = {field: detail[field] for field in (*_bond_fields, "ifbId", "ifbUrl") if detail.get(field) not in (None, "")}
-        if not changes.get("name") and not item.get("name"):
-            name = _single_bond_reference_name(item)
-            if name:
-                changes["name"] = name
-        if not any(field in changes for field in _bond_fields):
-            raise QuoteError("مشخصات قابل به‌روزرسانی از فرابورس دریافت نشد.")
+            raise ValueError("????? ???????? ?? ???? ???? ????????? ??? ????.")
+        item_snapshot = {
+            "symbol": item["symbol"],
+            "name": item.get("name"),
+            "aliases": list(item.get("aliases", [])),
+            "storageKeys": list(item["storageKeys"]),
+        }
+    # ???? ????? ?? ??? ?? ????????????? ??? ????? ??? ?????
+    catalog = get_ifb_catalog()
+    aliases = {normalized_symbol(symbol) for symbol in (item_snapshot["symbol"], *item_snapshot.get("aliases", []))}
+    match = next((row for row in catalog.get("data", []) if normalized_symbol(row.get("symbol")) in aliases and row.get("ifbId")), None)
+    if not match:
+        raise ValueError("???? ?? ??????? ???? ???? ???.")
+    detail = get_ifb_instrument_details(match["symbol"], include_market_maker=False, force_refresh=True)
+    changes = {field: detail[field] for field in (*_bond_fields, "ifbId", "ifbUrl") if detail.get(field) not in (None, "")}
+    if not changes.get("name") and not item_snapshot.get("name"):
+        name = _single_bond_reference_name(item_snapshot)
+        if name:
+            changes["name"] = name
+    if not any(field in changes for field in _bond_fields):
+        raise QuoteError("?????? ???? ?????????????? ?? ???? ?????? ???.")
+    with _bond_sync_lock:
+        if _bond_sync_status["running"]:
+            raise RuntimeError("?? ??? ????? ????????? ???? ?????.")
         with _reference_db() as connection:
-            placeholders = ",".join("?" for _ in item["storageKeys"])
-            stored = connection.execute(f"SELECT symbol_key,official_json,manual_lock,freeze_updates FROM bond_database WHERE symbol_key IN ({placeholders})", item["storageKeys"]).fetchall()
-            if len(stored) != len(item["storageKeys"]) or any(row["manual_lock"] or row["freeze_updates"] for row in stored):
-                raise ValueError("وضعیت اوراق تغییر کرده است؛ اطلاعات دوباره به‌روزرسانی نشد.")
+            placeholders = ",".join("?" for _ in item_snapshot["storageKeys"])
+            stored = connection.execute(f"SELECT symbol_key,official_json,manual_lock,freeze_updates FROM bond_database WHERE symbol_key IN ({placeholders})", item_snapshot["storageKeys"]).fetchall()
+            if len(stored) != len(item_snapshot["storageKeys"]) or any(row["manual_lock"] or row["freeze_updates"] for row in stored):
+                raise ValueError("????? ????? ????? ???? ???? ???? ?? ???? ????.")
             updated = datetime.now(TEHRAN_TZ).isoformat(timespec="seconds")
             for row in stored:
                 official = json.loads(row["official_json"] or "{}")
                 official.update(changes)
                 connection.execute("UPDATE bond_database SET official_json=?,updated_at=? WHERE symbol_key=?", (json.dumps(official, ensure_ascii=False), updated, row["symbol_key"]))
-        return {"symbol": item["symbol"], "nameAvailable": bool(changes.get("name") or item.get("name"))}
+    return {"symbol": item_snapshot["symbol"], "nameAvailable": bool(changes.get("name") or item_snapshot.get("name")), "changes": changes, "updatedAt": updated}
 
 
 def save_bond_database(payload):

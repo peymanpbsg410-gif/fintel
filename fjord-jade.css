@@ -670,4 +670,6 @@
   html.tablo-page[data-theme] body .book td.buy { color: var(--fj-buy) !important; }
   html.tablo-page[data-theme] body .book td.sell { color: var(--fj-sell) !important; }
   html[data-theme] body :is(.market-plot-ytm-line, .market-plot-score-line) { filter: none !important; }
+  html[data-theme] body .bond-symbol-link { color: var(--fj-accent) !important; background: transparent !important; text-decoration: none; }
+  html[data-theme] body .bond-symbol-link:hover { color: var(--fj-hover) !important; text-decoration: underline; }
 }
