@@ -1,297 +1,1763 @@
 <!doctype html>
-<html class="tablo-page" lang="fa" dir="rtl">
+<html lang="fa" dir="rtl" class="tw-root" data-theme="light">
 <head>
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <meta name="theme-color" content="#EFF5F5" />
+  <meta name="description" content="پایش سفارش‌های نشسته، تابلوهای عددی و بازده تا سررسید اوراق بدهی در بورس تهران (TSETMC)" />
   <title>پایش تابلو TSETMC</title>
-  <style>:root { --bg:var(--fj-background); --card:var(--fj-surface); --ink:var(--fj-text); --muted:var(--fj-secondary); --line:var(--fj-border); --accent:var(--fj-accent); --accent2:var(--fj-hover); --good:var(--fj-buy); --goodbg:var(--fj-buy-soft); --bad:var(--fj-sell); --badbg:var(--fj-sell-soft); --warn:var(--fj-profit-text); --warnbg:var(--fj-gold-soft); }
-* { box-sizing:border-box; }
-body { margin:0; font-family:Tahoma, "Segoe UI", Arial, sans-serif; background:var(--fj-background); color:var(--fj-text); }
-.wrap { max-width:1800px; margin:0 auto; padding:16px 18px; }
-body { background:linear-gradient(135deg, var(--fj-accent-soft), var(--fj-surface-subtle)); }
-.page-head { display:flex; align-items:center; justify-content:space-between; gap:16px; flex-wrap:wrap; padding:14px 18px; margin-bottom:16px; background:var(--fj-hero-grad); color:#FFFFFF; border-radius:14px; box-shadow:var(--fj-shadow-soft); }
-h1 { margin:0; font-size:22px; color:var(--fj-text); letter-spacing:.01em; }
-.page-head .sub { color:#D2F0EA; margin:4px 0 0; font-size:12px; line-height:1.7; }
-.live-tag { display:inline-flex; align-items:center; gap:8px; padding:7px 12px; border-radius:999px; background:rgba(255,255,255,0.14); border:1px solid var(--fj-border); font-size:12px; font-weight:700; }
-.live-dot { width:8px; height:8px; border-radius:50%; background:#6FE3B0; box-shadow:var(--fj-shadow-soft); }
-.panel { background:var(--fj-surface); border:1px solid var(--fj-border); border-radius:14px; padding:18px; margin-bottom:16px; box-shadow:var(--fj-shadow-soft); }
-.grid { display:grid; grid-template-columns:1.4fr 1fr; gap:16px; }
-@media (max-width: 980px) { .grid { grid-template-columns:1fr; } }
-label { display:block; font-size:13px; color:var(--fj-secondary); margin-bottom:6px; }
-textarea, input[type="text"], input[type="number"] { width:100%; padding:10px 12px; border:1px solid var(--fj-border); border-radius:10px; font:inherit; font-size:14px; background:var(--fj-surface); color:var(--fj-text); }
-textarea { min-height:140px; resize:vertical; line-height:1.8; direction:ltr; text-align:left; }
-.row { display:flex; gap:10px; align-items:end; flex-wrap:wrap; }
-.row > * { flex:1; min-width:160px; }
-.actions { display:flex; gap:10px; flex-wrap:wrap; margin-top:14px; align-items:center; }
-button { border:0; background:var(--fj-accent); color:var(--fj-button-text); padding:10px 18px; border-radius:10px; font:inherit; font-size:14px; cursor:pointer; }
-button:hover { background:var(--fj-hover); }
-button.secondary { background:var(--fj-accent-soft); color:var(--fj-text); border:1px solid var(--fj-border); }
-button.secondary:hover { background:var(--fj-accent-soft); }
-.statusbar { display:flex; gap:16px; flex-wrap:wrap; align-items:center; margin-top:10px; font-size:13px; color:var(--fj-secondary); }
-.pill { display:inline-block; padding:4px 10px; border-radius:999px; font-size:12px; font-weight:700; white-space:nowrap; }
-.pill.good { background:var(--fj-buy-soft); color:var(--fj-buy); }
-.pill.bad { background:var(--fj-sell-soft); color:var(--fj-sell); }
-.pill.wait { background:var(--fj-gray-soft); color:var(--fj-secondary); }
-.pill.warn { background:var(--fj-gold-soft); color:var(--fj-profit-text); }
-.muted { color:var(--fj-secondary); }
-.ltr { direction:ltr; unicode-bidi:embed; }
-.num { font-variant-numeric:tabular-nums; direction:ltr; unicode-bidi:embed; }
-.error { color:var(--fj-risk-text); font-size:12px; white-space:pre-wrap; }
-.small { font-size:12px; color:var(--fj-secondary); }
-.topbar { display:flex; justify-content:space-between; gap:10px; align-items:center; flex-wrap:wrap; padding:10px 14px; margin:-18px -18px 12px; background:var(--fj-surface-subtle); border-bottom:1px solid var(--fj-border); border-radius:14px 14px 0 0; }
-.topbar > div:first-child { font-size:14px; }
-.count { font-size:13px; color:var(--fj-secondary); }
-.footer-note { margin-top:10px; font-size:12px; color:var(--fj-secondary); line-height:1.9; }
-code { background:var(--fj-accent-soft); padding:1px 5px; border-radius:5px; direction:ltr; display:inline-block; }
-.cats { display:flex; gap:6px; flex-wrap:wrap; align-items:center; }
-.chip { display:inline-flex; align-items:center; gap:5px; margin:0; padding:5px 10px; border:1px solid var(--fj-border); border-radius:999px; background:var(--fj-surface); color:var(--fj-text); font-size:12px; cursor:pointer; user-select:none; }
-.chip:has(input:checked) { background:var(--fj-accent-soft); border-color:var(--fj-accent); color:var(--fj-accent); font-weight:700; }
-.chip input { margin:0; width:auto; }
-.chip-btn { padding:5px 10px; border-radius:999px; background:var(--fj-accent); color:var(--fj-button-text); font-size:12px; }
-.chip-btn:hover { background:var(--fj-accent-soft); }
-.badge { display:inline-flex; align-items:center; padding:1px 7px; border-radius:5px; font-size:10px; font-weight:700; background:var(--fj-gray-soft); color:var(--fj-secondary); border:1px solid var(--fj-border); vertical-align:middle; white-space:nowrap; }
-.badge.tablo { background:var(--fj-gold-soft); color:var(--fj-profit-text); border-color:var(--fj-border); }
-.badge.new { background:var(--fj-buy-soft); color:var(--fj-buy); border-color:var(--fj-border); }
-:root { --buy:var(--fj-buy); --buy-bg:var(--fj-buy-soft); --buy-brd:var(--fj-buy-border); --buy-hdr:var(--fj-buy-hdr); --sell:var(--fj-sell); --sell-bg:var(--fj-sell-soft); --sell-brd:var(--fj-sell-border); --sell-hdr:var(--fj-sell-hdr); --both:var(--fj-info-text); --both-bg:var(--fj-info-soft); --both-brd:var(--fj-info-border); --head:var(--fj-text); --head2:var(--fj-secondary); --line2:var(--fj-border); --ink2:var(--fj-text); }
-.tbl-wrap { border:1px solid var(--fj-border); border-radius:12px; background:var(--fj-surface); overflow:auto; max-height:72vh; box-shadow:var(--fj-shadow-soft); }
-.tbl { width:100%; border-collapse:separate; border-spacing:0; min-width:1040px; font-size:13px; direction:rtl; }
-.tbl thead th { position:sticky; z-index:3; white-space:nowrap; text-align:center; padding:7px 8px; font-size:12px; font-weight:700; border-bottom:1px solid var(--fj-border); }
-.tbl thead tr.band th { top:0; height:30px; background:var(--fj-band-bg); color:var(--fj-band-text); font-size:11px; letter-spacing:.02em; }
-.tbl thead tr.labels th { top:30px; height:34px; background:var(--fj-table-head); color:var(--fj-text); border-bottom:2px solid var(--fj-border); }
-.tbl thead th.band-buy { background:var(--fj-buy-hdr); color:var(--fj-buy-hdr-text); border-top:3px solid var(--fj-buy); padding-top:4px; }
-.tbl thead th.band-sell { background:var(--fj-sell-hdr); color:var(--fj-sell-hdr-text); border-top:3px solid var(--fj-sell); padding-top:4px; }
-.tbl thead th.lbl-buy { background:var(--fj-buy-soft); color:var(--fj-buy); }
-.tbl thead th.lbl-sell { background:var(--fj-sell-soft); color:var(--fj-sell); }
-.tbl thead th.lbl-info { background:var(--fj-surface-subtle); color:var(--fj-secondary); }
-.tbl thead th.sortable { cursor:pointer; user-select:none; }
-.tbl thead th.sortable:hover { filter:brightness(.95); }
-.tbl thead th.sorted { box-shadow:var(--fj-shadow-soft); }
-.tbl thead th.sep, .tbl tbody td.sep { border-right:2px solid var(--fj-border); }
-.tbl thead tr.band th.sep { border-right-color:var(--fj-border); }
-.tbl thead tr.labels th.sep { border-right-color:var(--fj-border); }
-.tbl tbody tr.data-row:nth-child(even) { background:var(--fj-surface-subtle); }
-.tbl tbody tr.data-row:hover { background:var(--fj-info-soft); }
-.tbl tbody td { padding:6px 8px; border-bottom:1px solid var(--fj-border); vertical-align:middle; white-space:nowrap; }
-.tbl tbody td.num { text-align:center; font-variant-numeric:tabular-nums; direction:ltr; unicode-bidi:embed; }
-.tbl tbody td.buy { color:var(--fj-buy); font-weight:600; }
-.tbl tbody td.sell { color:var(--fj-sell); font-weight:600; }
-.tbl tbody td.price { font-weight:700; }
-.tbl tbody td.c-sym { text-align:right; min-width:220px; padding:7px 10px; }
-.tbl tbody td.c-muted { color:var(--fj-secondary); font-size:12px; font-variant-numeric:tabular-nums; }
-.tbl tr.grp-row td { position:sticky; top:64px; z-index:2; background:var(--fj-surface-subtle); color:var(--fj-text); font-weight:700; font-size:12px; padding:6px 12px; border-bottom:1px solid var(--fj-border); }
-.tbl .grp-dot { display:inline-block; width:7px; height:7px; border-radius:50%; margin-left:6px; background:var(--fj-accent); }
-.sym-cell { display:flex; flex-direction:column; gap:4px; align-items:flex-start; }
-.sym-main { display:flex; align-items:center; gap:8px; flex-wrap:wrap; }
-.sym-tags { display:inline-flex; align-items:center; gap:4px; flex-wrap:wrap; }
-.tbl a.sym-name, .tbl span.sym-name { font-size:14px; font-weight:800; color:var(--fj-text); text-decoration:none; line-height:1.2; }
-.tbl a.sym-name:hover { color:var(--fj-accent); text-decoration:underline; }
-.sym-meta { display:inline-flex; align-items:center; gap:6px; font-size:10px; color:var(--fj-secondary); }
-.sym-meta .lbl { color:var(--fj-secondary); font-size:10px; }
-.sym-meta .isin { direction:ltr; unicode-bidi:embed; font-variant-numeric:tabular-nums; color:var(--fj-secondary); background:var(--fj-info-soft); border:1px solid var(--fj-border); border-radius:4px; padding:0 5px; letter-spacing:.02em; }
-.st { display:inline-block; padding:2px 8px; border-radius:6px; font-size:11px; font-weight:700; white-space:nowrap; }
-.st.both { background:var(--fj-info-soft); color:var(--fj-info-text); border:1px solid var(--fj-info-border); }
-.st.bid { background:var(--fj-buy-soft); color:var(--fj-buy); border:1px solid var(--fj-buy-border); }
-.st.ask { background:var(--fj-sell-soft); color:var(--fj-sell); border:1px solid var(--fj-sell-border); }
-.st.none { background:var(--fj-gray-soft); color:var(--fj-secondary); border:1px solid var(--fj-border); }
-.legend { display:flex; gap:14px; flex-wrap:wrap; align-items:center; font-size:11px; color:var(--fj-secondary); margin:0 0 10px; }
-.lg { display:inline-block; width:9px; height:9px; border-radius:2px; margin-left:5px; vertical-align:middle; }
-.lg.buy { background:var(--fj-buy); }
-.lg.sell { background:var(--fj-sell); }
-.lg.both { background:var(--fj-info-text); }
-@keyframes orderGlow{
-      0%   { background-color:#bbf7d0; box-shadow:inset 0 0 0 2px #10b981, 0 0 18px rgba(16,185,129,.45); }
-      35%  { background-color:#dcfce7; box-shadow:inset 0 0 0 1px #34d399, 0 0 10px rgba(16,185,129,.22); }
-      100% { background-color:transparent; box-shadow:none; }
+  <script>
+    (function () {
+      try {
+        var t = (window.parent && window.parent !== window && window.parent.document && window.parent.document.documentElement.dataset.theme) || document.documentElement.dataset.theme || 'light';
+        document.documentElement.dataset.theme = t === 'dark' ? 'dark' : 'light';
+      } catch (_) {}
+    })();
+  </script>
+  <link rel="preconnect" href="https://cdn.jsdelivr.net" crossorigin />
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/rastikerdar/vazirmatn@v33.003/Vazirmatn-font-face.css" />
+  <link rel="stylesheet" href="fjord-jade.css?v=fjord-jade-v4" />
+  <style>
+/* ==========================================================================
+       پایش تابلو TSETMC — «میز پایش تابلو» (Tablo Watch Desk)
+       Design tokens: Fjord & Jade (fjord-jade.css) + Vazirmatn
+       References adapted: Mercury (tonal elevation, one primary action, radius discipline),
+       Linear (hairline precision, instrument tables, accent restraint),
+       Kraken (tabular numerals, legible market semantics) — no brand copying.
+       ========================================================================== */
+    .tw-root {
+      --tw-band-h: 34px;
+      --tw-labels-h: 42px;
+      --tw-surface: var(--fj-surface);
+      --tw-surface-2: var(--fj-surface-subtle);
+      --tw-ink: var(--fj-text);
+      --tw-muted: var(--fj-secondary);
+      --tw-line: var(--fj-border);
+      --tw-line-strong: var(--fj-border-strong);
+      --tw-accent: var(--fj-accent);
+      --tw-accent-soft: var(--fj-accent-soft);
+      --tw-accent-brd: var(--fj-accent-border);
+      --tw-on-accent: var(--fj-button-text);
+      --tw-buy: var(--fj-buy);
+      --tw-buy-soft: var(--fj-buy-soft);
+      --tw-buy-brd: var(--fj-buy-border);
+      --tw-sell: var(--fj-sell);
+      --tw-sell-soft: var(--fj-sell-soft);
+      --tw-sell-brd: var(--fj-sell-border);
+      --tw-info: var(--fj-info-text);
+      --tw-info-soft: var(--fj-info-soft);
+      --tw-info-brd: var(--fj-info-border);
+      --tw-gold: var(--fj-profit-text);
+      --tw-gold-soft: var(--fj-gold-soft);
+      --tw-gold-brd: var(--fj-gold-border);
+      --tw-risk: var(--fj-risk-text);
+      --tw-gray-soft: var(--fj-gray-soft);
+      --tw-r-lg: 14px;
+      --tw-r-md: 10px;
+      --tw-r-sm: 8px;
+      --tw-ease: cubic-bezier(.2, .7, .2, 1);
+      --tw-shadow-float: 0 14px 34px -14px rgba(17, 47, 58, .24), 0 3px 10px rgba(17, 47, 58, .08);
+      color-scheme: light;
     }
-.tbl tr.flash-new td { animation:orderGlow 1.5s ease-out 3; }
-.card.flash-new { animation:orderGlow 1.5s ease-out 3; border-color:var(--fj-border); }
-@keyframes haloPulse{ 0%,100% { opacity:0; } 50% { opacity:1; } }
-.alert-halo { position:fixed; inset:0; pointer-events:none; z-index:60; box-shadow:var(--fj-shadow-soft); animation:haloPulse 1.1s ease-in-out 3; }
-@keyframes bannerIn{ from { opacity:0; transform:translate(-50%,-12px); } to { opacity:1; transform:translate(-50%,0); } }
-@keyframes dotPulse{ 50% { box-shadow:0 0 0 8px rgba(167,243,208,0); } }
-.flash-banner { position:fixed; top:16px; left:50%; transform:translateX(-50%); z-index:70; max-width:min(760px,92vw); padding:10px 18px; border-radius:12px; background:linear-gradient(135deg,#00574F,#006960); color:#ECFDF5; border:1px solid var(--fj-border); box-shadow:var(--fj-shadow-soft); font-size:13px; font-weight:700; display:none; align-items:center; gap:10px; text-align:right; }
-.flash-banner.show { display:flex; animation:bannerIn .35s ease-out; }
-.flash-dot { width:9px; height:9px; border-radius:50%; background:#A7F3D0; box-shadow:var(--fj-shadow-soft); animation:dotPulse 1s ease-in-out infinite; flex:0 0 auto; }
-.flash-names { font-weight:500; color:#D1FAE5; font-size:12px; }
-.control-deck { padding:0; overflow:hidden; }
-.deck-head { display:flex; justify-content:space-between; gap:14px; align-items:center; flex-wrap:wrap; padding:14px 18px; background:linear-gradient(135deg, var(--fj-surface), var(--fj-surface-subtle)); border-bottom:1px solid var(--fj-border); }
-.deck-title { font-size:16px; font-weight:700; color:var(--fj-text); }
-.deck-sub { font-size:12px; color:var(--fj-secondary); margin-top:3px; }
-.deck-actions { display:flex; gap:8px; flex-wrap:wrap; align-items:center; }
-.deck-actions button { padding:8px 14px; font-size:13px; }
-button.ghost { background:var(--fj-surface); color:var(--fj-text); border:1px solid var(--fj-border); }
-button.ghost:hover { background:var(--fj-surface-subtle); color:var(--fj-text); }
-.deck-grid { display:grid; grid-template-columns:1.25fr 1fr; }
-.deck-col { padding:16px 18px; min-width:0; }
-.deck-col + .deck-col { border-right:1px solid var(--fj-border); }
-@media (max-width:1080px) { .deck-grid { grid-template-columns:1fr; } .deck-col + .deck-col { border-right:0; border-top:1px solid var(--fj-border); } }
-.sec-head { display:flex; align-items:center; gap:8px; font-size:13px; font-weight:700; color:var(--fj-text); margin-bottom:12px; }
-.sec-no { display:inline-flex; align-items:center; justify-content:center; width:20px; height:20px; border-radius:6px; background:var(--fj-accent); color:var(--fj-button-text); font-size:11px; }
-.field-grid { display:grid; gap:10px; }
-.field-grid.two { grid-template-columns:1fr 1fr; }
-.field label { margin-bottom:5px; font-size:12px; font-weight:600; color:var(--fj-text); }
-.hint { font-weight:400; color:var(--fj-secondary); font-size:11px; margin-right:6px; }
-input.ctl, select.ctl { width:100%; padding:8px 10px; border:1px solid var(--fj-border); border-radius:8px; font:inherit; font-size:13px; background:var(--fj-surface); color:var(--fj-text); box-shadow:var(--fj-shadow-soft); }
-input.ctl:focus, select.ctl:focus { outline:none; border-color:var(--fj-accent); box-shadow:0 0 0 3px var(--fj-accent-glow); }
-.input-with-btn { display:flex; gap:6px; align-items:stretch; }
-.mini-btn { padding:0 12px; border-radius:8px; background:var(--fj-surface-subtle); color:var(--fj-text); border:1px solid var(--fj-border); font-size:12px; white-space:nowrap; }
-.mini-btn:hover { background:var(--fj-surface-subtle); }
-.check-card { display:flex; align-items:center; gap:8px; min-height:36px; padding:6px 10px; border:1px solid var(--fj-border); border-radius:8px; background:var(--fj-surface); font-size:12px; color:var(--fj-text); cursor:pointer; margin:0; }
-.check-card input { margin:0; width:auto; accent-color:var(--fj-accent); }
-.toggle-grid { display:grid; grid-template-columns:1fr 1fr; gap:8px; }
-.deck-note { margin-top:12px; padding:8px 10px; border-radius:8px; background:var(--fj-info-soft); border:1px solid var(--fj-border); font-size:11px; color:var(--fj-secondary); line-height:1.8; }
-.cards { display:grid; grid-template-columns:repeat(auto-fill, minmax(330px, 1fr)); gap:10px; align-items:start; }
-.card { border:1px solid var(--fj-border); border-radius:10px; background:var(--fj-surface); overflow:hidden; box-shadow:var(--fj-shadow-soft); }
-.card.has-tablo { border-color:var(--fj-accent); }
-.card-head { display:flex; justify-content:space-between; gap:8px; align-items:flex-start; padding:8px 10px; background:var(--fj-info-soft); border-bottom:1px solid var(--fj-border); flex-wrap:wrap; }
-.card-meta { font-size:11px; color:var(--fj-secondary); margin-top:2px; line-height:1.7; }
-.card-body { padding:6px 8px; }
-.symbol-col { min-width:90px; }
-.symbol-label { font-size:11px; color:var(--fj-secondary); margin-bottom:2px; }
-.symbol { font-weight:700; font-size:18px; color:var(--fj-text); text-decoration:none; }
-a.symbol:hover { text-decoration:underline; }
-.book { margin-top:0; border:1px solid var(--fj-border); border-radius:6px; overflow:hidden; background:var(--fj-surface); }
-.book table { font-size:13px; margin:0; width:100%; border-collapse:collapse; table-layout:fixed; direction:ltr; }
-.book th, .book td { padding:5px 4px; border-bottom:1px solid var(--fj-border); text-align:center; white-space:nowrap; }
-.book th { font-weight:700; font-size:12px; }
-.book th.buy, .book .buy { color:var(--fj-buy); }
-.book th.sell, .book .sell { color:var(--fj-sell); }
-.book th.buy { background:var(--fj-buy-soft); }
-.book th.sell { background:var(--fj-sell-soft); }
-.book tr:last-child td { border-bottom:0; }
-</style>
+    html.tw-root[data-theme="dark"] {
+      color-scheme: dark;
+      --tw-shadow-float: 0 16px 38px -14px rgba(0, 0, 0, .5), 0 2px 8px rgba(0, 0, 0, .3);
+    }
 
+    .tw-root *, .tw-root *::before, .tw-root *::after { box-sizing: border-box; }
+    @media (pointer: fine) { html.tw-root { overscroll-behavior: none; } }
+    html.tw-root { -webkit-text-size-adjust: 100%; }
+    html.tw-root body {
+      margin: 0;
+      background-color: var(--fj-background) !important;
+      background-image: none !important;
+      color: var(--tw-ink) !important;
+      font-family: var(--fj-font) !important;
+      line-height: 1.75;
+      -webkit-tap-highlight-color: transparent;
+    }
+    .tw-root button, .tw-root .chip, .tw-root .tw-switch, .tw-root .tw-chip-check {
+      touch-action: manipulation;
+      -webkit-tap-highlight-color: transparent;
+    }
+    .tw-root button { font-family: var(--fj-font) !important; cursor: pointer; }
+    .tw-root button:disabled { cursor: not-allowed; }
+    .tw-root svg { display: block; flex: 0 0 auto; }
+    .tw-root h1, .tw-root h2, .tw-root h3, .tw-root p { margin: 0; }
+    .tw-root h1, .tw-root h2, .tw-root h3 { text-wrap: balance; }
+    html.tw-root[data-theme] body.tw-body :is(button, a, label) { touch-action: manipulation; -webkit-tap-highlight-color: rgba(0, 105, 96, .12); }
+    html.tw-root[data-theme="dark"] body.tw-body :is(button, a, label) { -webkit-tap-highlight-color: rgba(112, 212, 191, .16); }
+    html.tw-root[data-theme] body.tw-body .tw-board { scroll-margin-top: 12px; }
 
-<link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/rastikerdar/vazirmatn@v33.003/Vazirmatn-font-face.css">
-<link rel="stylesheet" href="fjord-jade.css?v=fjord-jade-v4">
+    .tw-skip {
+      position: absolute;
+      inset-inline-start: 16px;
+      top: -64px;
+      z-index: 100;
+      padding: 9px 16px;
+      border-radius: var(--tw-r-sm);
+      background: var(--tw-accent);
+      color: var(--tw-on-accent) !important;
+      font-size: 13px;
+      font-weight: 700;
+      text-decoration: none;
+    }
+    .tw-skip:focus { top: 12px; }
+
+    .tw-shell {
+      width: 100%;
+      max-width: 1560px;
+      margin-inline: auto;
+      padding: 6px 4px 28px;
+    }
+
+    .num, .ltr { font-variant-numeric: tabular-nums; }
+    .num { direction: ltr; unicode-bidi: isolate; }
+    .ltr { direction: ltr; unicode-bidi: isolate; }
+    .muted { color: var(--tw-muted); }
+    .small { font-size: 12px; color: var(--tw-muted); }
+    .tw-mono, code { font-family: ui-monospace, "Cascadia Code", Consolas, monospace !important; direction: ltr; unicode-bidi: isolate; }
+    .tw-root code {
+      padding: 1px 6px;
+      border-radius: 5px;
+      background: var(--tw-surface-2);
+      border: 1px solid var(--tw-line);
+      color: var(--tw-accent) !important;
+      font-size: 11.5px !important;
+    }
+
+    /* ---------- Masthead ---------- */
+    .tw-masthead {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 20px 28px;
+      flex-wrap: wrap;
+      padding: 6px 2px 18px;
+    }
+    .tw-masthead-id { display: flex; align-items: center; gap: 14px; min-width: 0; }
+    .tw-brand-mark {
+      width: 46px;
+      height: 46px;
+      flex: 0 0 46px;
+      display: grid;
+      place-items: center;
+      border-radius: 12px;
+      background: var(--tw-surface);
+      border: 1px solid var(--tw-line);
+      box-shadow: inset 0 -2px 0 var(--tw-accent-soft);
+      color: var(--tw-accent);
+    }
+    .tw-brand-mark svg { width: 28px; height: 28px; }
+    html.tw-root[data-theme] body .tw-masthead h1 {
+      font-size: 25px !important;
+      font-weight: 800 !important;
+      line-height: 1.4 !important;
+      letter-spacing: 0 !important;
+      color: var(--tw-ink) !important;
+      text-wrap: balance;
+    }
+    .tw-latin { direction: ltr; unicode-bidi: isolate; font-size: .86em; letter-spacing: -.01em; }
+    .tw-sub {
+      margin-top: 3px !important;
+      color: var(--tw-muted) !important;
+      font-size: 13px !important;
+      line-height: 1.85 !important;
+      text-wrap: pretty;
+    }
+    .tw-sub b { color: var(--tw-ink) !important; font-weight: 700; }
+
+    .tw-telemetry { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; }
+    .pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      padding: 6px 13px;
+      border-radius: 999px;
+      border: 1px solid var(--tw-line);
+      background: var(--tw-gray-soft);
+      color: var(--tw-muted);
+      font-size: 12px !important;
+      font-weight: 700;
+      line-height: 1.6;
+      white-space: nowrap;
+    }
+    .pill::before {
+      content: "";
+      width: 7px;
+      height: 7px;
+      border-radius: 50%;
+      background: currentColor;
+      flex: 0 0 auto;
+    }
+    .pill.good { background: var(--tw-buy-soft); color: var(--tw-buy); border-color: var(--tw-buy-brd); }
+    .pill.warn { background: var(--tw-gold-soft); color: var(--tw-gold); border-color: var(--tw-gold-brd); }
+    .pill.wait { background: var(--tw-gray-soft); color: var(--tw-muted); border-color: var(--tw-line); }
+    .pill.good::before, .pill.warn::before { animation: twSoftBlink 2s ease-in-out infinite; }
+    .pill.warn::before { animation-duration: 1s; }
+    @keyframes twSoftBlink { 0%, 100% { opacity: 1; } 50% { opacity: .35; } }
+
+    .tw-tele-times {
+      display: flex;
+      align-items: center;
+      gap: 14px;
+      padding: 6px 14px;
+      border-radius: 10px;
+      background: var(--tw-surface);
+      border: 1px solid var(--tw-line);
+    }
+    .tw-tele-item { display: flex; flex-direction: column; align-items: flex-start; gap: 0; min-width: 64px; }
+    .tw-tele-lbl { font-size: 11px; color: var(--tw-muted); font-weight: 500; line-height: 1.5; }
+    .tw-tele-item b { font-size: 13px; font-weight: 700; color: var(--tw-ink); font-variant-numeric: tabular-nums; direction: ltr; unicode-bidi: isolate; }
+    .tw-tele-sep { width: 1px; align-self: stretch; background: var(--tw-line); margin-block: 3px; }
+
+    /* ---------- Evidence Ribbon (KPI strip) ---------- */
+    .tw-ribbon {
+      display: grid;
+      grid-template-columns: 1.2fr .85fr 1.2fr 1.15fr;
+      background: var(--tw-surface);
+      border: 1px solid var(--tw-line);
+      border-radius: var(--tw-r-lg);
+      overflow: hidden;
+      margin-bottom: 16px;
+      box-shadow: 0 1px 2px rgba(17, 47, 58, .03);
+    }
+    .tw-rib-cell {
+      padding: 15px 18px 14px;
+      min-width: 0;
+      display: flex;
+      flex-direction: column;
+      justify-content: center;
+      gap: 6px;
+      border-inline-start: 1px solid var(--tw-line);
+      position: relative;
+    }
+    .tw-rib-cell:first-child { border-inline-start: 0; }
+    .tw-rib-primary { background: linear-gradient(to bottom, var(--tw-accent-soft), var(--tw-surface) 85%); }
+    .tw-rib-primary::before {
+      content: "";
+      position: absolute;
+      inset-inline: 0;
+      top: 0;
+      height: 2px;
+      background: var(--tw-accent);
+    }
+    .tw-rib-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+    .tw-rib-label { font-size: 12px; font-weight: 600; color: var(--tw-muted); }
+    .tw-rib-tag {
+      font-size: 11px;
+      font-weight: 600;
+      color: var(--tw-accent);
+      background: var(--tw-surface);
+      border: 1px solid var(--tw-accent-brd);
+      border-radius: 999px;
+      padding: 0 8px;
+      line-height: 1.8;
+    }
+    .tw-rib-value-row { display: flex; align-items: baseline; gap: 7px; direction: rtl; }
+    .tw-big-num {
+      font-size: 32px;
+      font-weight: 800;
+      line-height: 1.2;
+      color: var(--tw-accent);
+      font-variant-numeric: tabular-nums;
+      direction: ltr;
+      unicode-bidi: isolate;
+    }
+    .tw-mid-num {
+      font-size: 25px;
+      font-weight: 750;
+      line-height: 1.25;
+      color: var(--tw-ink);
+      font-variant-numeric: tabular-nums;
+      direction: ltr;
+      unicode-bidi: isolate;
+    }
+    .tw-rib-unit { font-size: 12px; color: var(--tw-muted); font-weight: 500; }
+    .tw-ratio-track {
+      height: 4px;
+      border-radius: 99px;
+      background: var(--tw-line);
+      overflow: hidden;
+      margin-block: 2px;
+    }
+    .tw-ratio-fill {
+      display: block;
+      height: 100%;
+      width: 0%;
+      border-radius: inherit;
+      background: var(--tw-accent);
+      transition: width .45s var(--tw-ease);
+    }
+    .tw-rib-foot { font-size: 11.5px; color: var(--tw-muted); }
+    .tw-rib-foot b { color: var(--tw-ink); font-weight: 700; }
+    .tw-scope-title {
+      font-size: 14.5px;
+      font-weight: 700;
+      color: var(--tw-ink);
+      line-height: 1.6;
+      display: -webkit-box;
+      -webkit-line-clamp: 1;
+      -webkit-box-orient: vertical;
+      overflow: hidden;
+    }
+    .tw-mini-legend { display: flex; flex-wrap: wrap; gap: 6px 12px; font-size: 12px; color: var(--tw-ink); font-weight: 600; }
+    .tw-mini-legend span { display: inline-flex; align-items: center; gap: 6px; }
+    .lg { display: inline-block; width: 8px; height: 8px; border-radius: 2.5px; vertical-align: middle; flex: 0 0 auto; }
+    .lg.buy { background: var(--tw-buy); }
+    .lg.sell { background: var(--tw-sell); }
+    .lg.both { background: var(--tw-info); }
+    .lg.fresh { background: var(--tw-gold); border-radius: 50%; }
+
+    /* ---------- Buttons ---------- */
+    .tw-btn {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 7px;
+      min-height: 40px;
+      padding: 8px 15px;
+      border-radius: var(--tw-r-md);
+      border: 1px solid transparent;
+      font-size: 13px !important;
+      font-weight: 700;
+      line-height: 1.5;
+      white-space: nowrap;
+      text-decoration: none;
+      background: var(--tw-surface);
+      color: var(--tw-ink);
+      transition: transform .16s var(--tw-ease), background-color .16s var(--tw-ease), border-color .16s var(--tw-ease), color .16s var(--tw-ease), box-shadow .16s var(--tw-ease);
+    }
+    .tw-btn svg { width: 16px; height: 16px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
+    .tw-btn:active:not(:disabled) { transform: translateY(0) scale(.985); }
+    .tw-btn-sm { min-height: 34px; padding: 5px 11px; font-size: 12px !important; }
+
+    html.tw-root[data-theme] body .tw-btn-primary,
+    html.tw-root[data-theme] body #btnStart.tw-btn-primary {
+      background: var(--fj-primary-grad) !important;
+      background-color: var(--tw-accent);
+      color: var(--tw-on-accent) !important;
+      border-color: var(--tw-accent) !important;
+      box-shadow: 0 2px 6px -2px var(--tw-accent-brd);
+    }
+    html.tw-root[data-theme] body .tw-btn-primary:hover:not(:disabled) {
+      background: var(--fj-hover) !important;
+      border-color: var(--fj-hover) !important;
+      color: var(--tw-on-accent) !important;
+      transform: translateY(-1px);
+    }
+    .tw-btn-tint { background: var(--tw-accent-soft); color: var(--tw-accent); border-color: var(--tw-accent-brd); }
+    .tw-btn-tint:hover:not(:disabled) { border-color: var(--tw-accent); transform: translateY(-1px); }
+    .tw-btn-outline { background: var(--tw-surface); color: var(--tw-ink); border-color: var(--tw-line); }
+    .tw-btn-outline:hover:not(:disabled) { border-color: var(--tw-line-strong); background: var(--tw-surface-2); transform: translateY(-1px); }
+    .tw-btn-quiet { background: transparent; color: var(--tw-muted); border-color: transparent; }
+    .tw-btn-quiet:hover:not(:disabled) { background: var(--tw-gray-soft); color: var(--tw-ink); }
+    #btnClear.tw-btn-quiet:hover:not(:disabled) { color: var(--tw-sell); background: var(--tw-sell-soft); }
+
+/* ---------- Control Deck ---------- */
+    .tw-deck {
+      background: var(--tw-surface);
+      border: 1px solid var(--tw-line);
+      border-radius: var(--tw-r-lg);
+      overflow: hidden;
+      margin-bottom: 16px;
+      box-shadow: 0 1px 2px rgba(17, 47, 58, .03);
+    }
+    .tw-deck-bar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px 20px;
+      flex-wrap: wrap;
+      padding: 13px 20px;
+      background: var(--tw-surface-2);
+      border-bottom: 1px solid var(--tw-line);
+    }
+    .tw-deck-body-wrap[hidden], #twDeckBody[hidden] { display: none !important; }
+    .tw-deck-body#twDeckBody[hidden] { display: none !important; }
+    .tw-deck-bar-title { display: flex; align-items: center; gap: 11px; min-width: 0; }
+    .tw-deck-ico {
+      width: 34px;
+      height: 34px;
+      border-radius: 9px;
+      display: grid;
+      place-items: center;
+      background: var(--tw-surface);
+      border: 1px solid var(--tw-line);
+      color: var(--tw-accent);
+      flex: 0 0 auto;
+    }
+    .tw-deck-ico svg { width: 18px; height: 18px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
+    html.tw-root[data-theme] body .tw-deck-bar h2 {
+      font-size: 15px !important;
+      font-weight: 700 !important;
+      line-height: 1.5 !important;
+      color: var(--tw-ink) !important;
+    }
+    .tw-deck-bar p { font-size: 12px !important; line-height: 1.7 !important; color: var(--tw-muted) !important; }
+    .tw-deck-bar-side { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; }
+    .tw-deck-hint { font-size: 11.5px; color: var(--tw-muted); }
+    #btnDeckToggle .tw-chev { transition: transform .2s var(--tw-ease); }
+    #btnDeckToggle[aria-expanded="false"] .tw-chev { transform: rotate(-90deg); }
+    #btnDeckToggle[aria-expanded="false"] { background: var(--tw-surface); border-color: var(--tw-line); color: var(--tw-ink); }
+
+    .tw-deck-body {
+      display: grid;
+      grid-template-columns: minmax(0, 1.4fr) minmax(0, 1fr);
+    }
+    .tw-deck-col { padding: 18px 20px 20px; min-width: 0; }
+    .tw-deck-col + .tw-deck-col { border-inline-start: 1px solid var(--tw-line); }
+    .tw-col-head {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      font-size: 12px;
+      font-weight: 700;
+      color: var(--tw-muted);
+      margin-bottom: 14px;
+      padding-bottom: 9px;
+      border-bottom: 1px dashed var(--tw-line);
+    }
+    .tw-col-head::before { content: ""; width: 6px; height: 6px; border-radius: 2px; background: var(--tw-accent); }
+
+    .tw-field { min-width: 0; }
+    .tw-mt { margin-top: 14px; }
+    .tw-field label[for], .tw-label-text {
+      display: block;
+      font-size: 12.5px !important;
+      font-weight: 600;
+      color: var(--tw-ink) !important;
+      margin-bottom: 7px;
+      line-height: 1.6;
+    }
+    .tw-label-line { display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap; margin-bottom: 7px; }
+    .tw-label-line label, .tw-label-line .tw-label-text { margin-bottom: 0; }
+    .tw-hint-inline { font-size: 11px; font-weight: 400; color: var(--tw-muted); margin-inline-start: 6px; }
+    .tw-label-line .tw-hint-inline { margin-inline-start: 0; }
+    .tw-hint-text { font-size: 11.5px !important; line-height: 1.8 !important; color: var(--tw-muted) !important; margin-top: 6px !important; }
+    .tw-count-pill {
+      font-size: 11px;
+      font-weight: 600;
+      color: var(--tw-accent);
+      background: var(--tw-accent-soft);
+      border-radius: 999px;
+      padding: 1px 9px;
+      line-height: 1.7;
+    }
+
+    html.tw-root[data-theme] body .tw-root .ctl,
+    html.tw-root[data-theme] body :is(input.ctl, select.ctl, textarea) {
+      width: 100%;
+      min-height: 40px;
+      padding: 8px 12px;
+      border: 1px solid var(--tw-line) !important;
+      border-radius: var(--tw-r-md);
+      background: var(--tw-surface) !important;
+      background-image: none !important;
+      color: var(--tw-ink) !important;
+      font-family: var(--fj-font) !important;
+      font-size: 13px !important;
+      line-height: 1.6;
+      box-shadow: none !important;
+      transition: border-color .16s var(--tw-ease), box-shadow .16s var(--tw-ease), background-color .16s var(--tw-ease);
+    }
+    html.tw-root[data-theme] body :is(input.ctl, select.ctl, textarea):hover:not(:disabled):not([readonly]) {
+      border-color: var(--tw-line-strong) !important;
+    }
+    html.tw-root[data-theme] body :is(input.ctl, select.ctl, textarea):focus {
+      border-color: var(--tw-accent) !important;
+      box-shadow: 0 0 0 3px var(--fj-accent-glow) !important;
+      outline: none;
+    }
+    html.tw-root[data-theme] body :is(input.ctl, select.ctl, textarea):focus-visible {
+      outline: 2px solid var(--tw-accent) !important;
+      outline-offset: 1px;
+    }
+    html.tw-root[data-theme] body :is(input.ctl, select.ctl, textarea)::placeholder { color: var(--tw-muted) !important; opacity: .85 !important; }
+    html.tw-root[data-theme] body input.ctl[readonly] { background: var(--tw-surface-2) !important; color: var(--tw-muted) !important; }
+
+    .tw-select-wrap { position: relative; }
+    .tw-select-wrap select.ctl {
+      appearance: none;
+      -webkit-appearance: none;
+      padding-inline-end: 36px !important;
+      cursor: pointer;
+    }
+    .tw-select-wrap::after {
+      content: "";
+      position: absolute;
+      inset-inline-end: 14px;
+      top: 50%;
+      width: 7px;
+      height: 7px;
+      border-inline-end: 1.8px solid var(--tw-muted);
+      border-bottom: 1.8px solid var(--tw-muted);
+      transform: translateY(-70%) rotate(45deg);
+      pointer-events: none;
+    }
+    .tw-select-wrap:focus-within::after { border-color: var(--tw-accent); }
+
+    textarea#isins {
+      min-height: 136px;
+      resize: vertical;
+      direction: ltr;
+      text-align: left;
+      font-family: ui-monospace, "Cascadia Code", Consolas, monospace !important;
+      font-size: 13px !important;
+      line-height: 1.85;
+      unicode-bidi: isolate;
+    }
+
+    .tw-input-icon { position: relative; }
+    .tw-input-icon svg {
+      position: absolute;
+      inset-inline-start: 12px;
+      top: 50%;
+      transform: translateY(-50%);
+      width: 16px;
+      height: 16px;
+      fill: none;
+      stroke: var(--tw-muted);
+      stroke-width: 1.8;
+      stroke-linecap: round;
+      pointer-events: none;
+    }
+    html.tw-root[data-theme] body .tw-input-icon input.ctl { padding-inline-start: 36px !important; }
+
+    .tw-input-group { display: flex; align-items: stretch; gap: 8px; }
+    .tw-input-group .ctl { flex: 1; min-width: 0; direction: ltr; text-align: left; font-size: 12.5px !important; }
+    .tw-input-group .tw-btn { flex: 0 0 auto; min-height: 40px; }
+
+    /* Category chips */
+    .cats { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+    .chip {
+      position: relative;
+      display: inline-flex;
+      align-items: center;
+      gap: 7px;
+      min-height: 36px;
+      margin: 0;
+      padding: 6px 13px;
+      border: 1px solid var(--tw-line) !important;
+      border-radius: 999px;
+      background: var(--tw-surface) !important;
+      color: var(--tw-ink) !important;
+      font-size: 12.5px !important;
+      font-weight: 600;
+      line-height: 1.5;
+      cursor: pointer;
+      user-select: none;
+      transition: background-color .16s var(--tw-ease), border-color .16s var(--tw-ease), color .16s var(--tw-ease), transform .16s var(--tw-ease);
+    }
+    .chip:hover { border-color: var(--tw-line-strong) !important; background: var(--tw-surface-2) !important; }
+    .chip:active { transform: scale(.97); }
+    .chip::before {
+      content: "";
+      width: 6px;
+      height: 6px;
+      border-radius: 50%;
+      background: var(--tw-line-strong);
+      transform: scale(.85);
+      transition: transform .18s var(--tw-ease), background-color .18s var(--tw-ease);
+    }
+    .chip input {
+      position: absolute !important;
+      width: 1px !important;
+      height: 1px !important;
+      opacity: 0 !important;
+      margin: 0 !important;
+      pointer-events: none;
+    }
+    html.tw-root[data-theme] body .chip:has(input:checked) {
+      background: var(--tw-accent-soft) !important;
+      border-color: var(--tw-accent) !important;
+      color: var(--tw-accent) !important;
+      font-weight: 700;
+    }
+    .chip:has(input:checked)::before { background: var(--tw-accent); transform: scale(1.15); }
+    .chip:has(input:focus-visible) { outline: 3px solid var(--tw-accent); outline-offset: 2px; }
+    .chip-btn {
+      min-height: 36px;
+      padding: 6px 12px;
+      border-radius: 999px;
+      border: 1px dashed var(--tw-accent-brd) !important;
+      background: transparent !important;
+      color: var(--tw-accent) !important;
+      font-size: 12px !important;
+      font-weight: 600;
+      transition: background-color .16s var(--tw-ease), border-color .16s var(--tw-ease), color .16s var(--tw-ease);
+    }
+    .chip-btn:hover {
+      background: var(--tw-accent-soft) !important;
+      border-style: solid !important;
+      border-color: var(--tw-accent) !important;
+      color: var(--tw-accent) !important;
+    }
+
+    /* Interval presets & switches */
+    .tw-interval-row { display: flex; align-items: stretch; gap: 8px; flex-wrap: wrap; }
+    .tw-input-suffix { display: flex; align-items: stretch; flex: 1 1 140px; min-width: 0; }
+    html.tw-root[data-theme] body .tw-input-suffix input.ctl {
+      flex: 1;
+      min-width: 0;
+      border-radius: 0 var(--tw-r-md) var(--tw-r-md) 0 !important;
+      text-align: center;
+      font-weight: 700;
+    }
+    .tw-suffix {
+      display: inline-flex;
+      align-items: center;
+      padding: 0 12px;
+      border: 1px solid var(--tw-line);
+      border-left: 0;
+      border-radius: var(--tw-r-md) 0 0 var(--tw-r-md);
+      background: var(--tw-surface-2);
+      color: var(--tw-muted);
+      font-size: 12px;
+      font-weight: 600;
+      white-space: nowrap;
+    }
+    .tw-presets {
+      display: inline-flex;
+      align-items: stretch;
+      padding: 3px;
+      border: 1px solid var(--tw-line);
+      border-radius: var(--tw-r-md);
+      background: var(--tw-surface-2);
+      gap: 2px;
+    }
+    .tw-preset {
+      min-width: 38px;
+      min-height: 32px;
+      padding: 3px 9px;
+      border: 0 !important;
+      border-radius: 7px;
+      background: transparent !important;
+      color: var(--tw-muted) !important;
+      font-size: 12px !important;
+      font-weight: 600;
+      font-variant-numeric: tabular-nums;
+      transition: background-color .15s var(--tw-ease), color .15s var(--tw-ease), box-shadow .15s var(--tw-ease);
+    }
+    .tw-preset:hover { color: var(--tw-ink) !important; background: var(--tw-surface) !important; }
+    .tw-preset.is-on {
+      background: var(--tw-surface) !important;
+      color: var(--tw-accent) !important;
+      font-weight: 700;
+      box-shadow: 0 1px 3px rgba(17, 47, 58, .1), 0 0 0 1px var(--tw-accent-brd);
+    }
+
+    .tw-switches { display: grid; grid-template-columns: 1fr; gap: 8px; }
+    .tw-switch {
+      display: flex !important;
+      align-items: center;
+      gap: 11px;
+      padding: 10px 12px;
+      margin: 0 !important;
+      border: 1px solid var(--tw-line);
+      border-radius: var(--tw-r-md);
+      background: var(--tw-surface);
+      cursor: pointer;
+      transition: border-color .16s var(--tw-ease), background-color .16s var(--tw-ease);
+    }
+    .tw-switch:hover { border-color: var(--tw-line-strong); background: var(--tw-surface-2); }
+    .tw-switch input { position: absolute; width: 1px; height: 1px; opacity: 0; margin: 0; }
+    .tw-switch-track {
+      position: relative;
+      width: 38px;
+      height: 22px;
+      flex: 0 0 38px;
+      border-radius: 999px;
+      background: var(--tw-line-strong);
+      transition: background-color .2s var(--tw-ease);
+    }
+    .tw-switch-track::after {
+      content: "";
+      position: absolute;
+      top: 3px;
+      inset-inline-start: 3px;
+      width: 16px;
+      height: 16px;
+      border-radius: 50%;
+      background: #fff;
+      box-shadow: 0 1px 2px rgba(0, 0, 0, .2);
+      transition: transform .2s var(--tw-ease);
+    }
+    .tw-switch input:checked + .tw-switch-track { background: var(--tw-accent); }
+    [dir="rtl"] .tw-switch input:checked + .tw-switch-track::after { transform: translateX(-16px); }
+    [dir="ltr"] .tw-switch input:checked + .tw-switch-track::after { transform: translateX(16px); }
+    .tw-switch:has(input:focus-visible) { outline: 3px solid var(--tw-accent); outline-offset: 2px; }
+    .tw-switch-copy { display: flex; flex-direction: column; gap: 1px; min-width: 0; }
+    .tw-switch-copy b { font-size: 12.5px; font-weight: 600; color: var(--tw-ink); line-height: 1.5; }
+    .tw-switch-copy small { font-size: 11px; color: var(--tw-muted); line-height: 1.5; }
+
+    .tw-deck-note {
+      display: flex;
+      align-items: flex-start;
+      gap: 8px;
+      margin-top: 12px;
+      font-size: 11.5px;
+      color: var(--tw-muted) !important;
+      line-height: 1.8;
+    }
+    .tw-deck-note svg { width: 15px; height: 15px; margin-top: 3px; fill: none; stroke: var(--tw-muted); stroke-width: 1.8; stroke-linecap: round; }
+
+    /* ---------- Board Header & Toolbar ---------- */
+    .tw-board {
+      background: var(--tw-surface);
+      border: 1px solid var(--tw-line);
+      border-radius: var(--tw-r-lg);
+      overflow: hidden;
+      box-shadow: 0 1px 2px rgba(17, 47, 58, .03);
+      position: relative;
+      outline: none;
+      scroll-margin-top: 16px;
+    }
+    .tw-board:focus-visible { outline: 3px solid var(--tw-accent); outline-offset: 3px; }
+    .tw-scan-bar { height: 2px; background: transparent; overflow: hidden; opacity: 0; transition: opacity .2s ease; }
+    .tw-board[aria-busy="true"] .tw-scan-bar { opacity: 1; }
+    .tw-scan-bar > span {
+      display: block;
+      width: 38%;
+      height: 100%;
+      border-radius: 99px;
+      background: var(--tw-accent);
+      transform: translateX(160%);
+      animation: twScanSlide 1.25s ease-in-out infinite;
+    }
+    [dir="ltr"] .tw-scan-bar > span { animation-name: twScanSlideLtr; }
+    @keyframes twScanSlide { 0% { transform: translateX(160%); } 100% { transform: translateX(-340%); } }
+    @keyframes twScanSlideLtr { 0% { transform: translateX(-340%); } 100% { transform: translateX(160%); } }
+
+    .tw-board-head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px 20px;
+      flex-wrap: wrap;
+      padding: 14px 20px 12px;
+    }
+    .tw-board-title-wrap { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; min-width: 0; }
+    html.tw-root[data-theme] body .tw-board-head h2 {
+      font-size: 16px !important;
+      font-weight: 750 !important;
+      line-height: 1.5 !important;
+      color: var(--tw-ink) !important;
+      text-wrap: balance;
+    }
+    .tw-coverage { display: none; }
+    html.tw-root[data-theme] body .tw-coverage:not(:empty) {
+      display: inline-flex;
+      align-items: center;
+      font-size: 11.5px !important;
+      line-height: 1.7 !important;
+      color: var(--tw-info) !important;
+      background: var(--tw-info-soft);
+      border: 1px solid var(--tw-info-brd);
+      border-radius: 999px;
+      padding: 3px 11px;
+      max-width: 100%;
+    }
+
+    .tw-view-box { display: flex; align-items: center; gap: 9px; }
+    .tw-view-label { font-size: 12px; color: var(--tw-muted); font-weight: 500; }
+    .tw-seg {
+      display: inline-flex;
+      align-items: center;
+      padding: 3px;
+      gap: 2px;
+      border: 1px solid var(--tw-line);
+      border-radius: var(--tw-r-md);
+      background: var(--tw-surface-2);
+    }
+    .tw-seg-btn {
+      min-height: 32px;
+      padding: 4px 14px;
+      border: 0 !important;
+      border-radius: 7px;
+      background: transparent !important;
+      color: var(--tw-muted) !important;
+      font-size: 12.5px !important;
+      font-weight: 600;
+      transition: background-color .16s var(--tw-ease), color .16s var(--tw-ease), box-shadow .16s var(--tw-ease);
+    }
+    .tw-seg-btn:hover { color: var(--tw-ink) !important; }
+    .tw-seg-btn.is-active, .tw-seg-btn[aria-pressed="true"] {
+      background: var(--tw-surface) !important;
+      color: var(--tw-accent) !important;
+      font-weight: 700;
+      box-shadow: 0 1px 3px rgba(17, 47, 58, .1), 0 0 0 1px var(--tw-accent-brd);
+    }
+    select#viewMode.tw-hidden-select { display: none !important; }
+
+    .tw-board-toolbar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px 16px;
+      flex-wrap: wrap;
+      padding: 10px 20px;
+      border-top: 1px solid var(--tw-line);
+      background: var(--tw-surface-2);
+    }
+    .tw-run-actions { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+    .tw-toolbar-side { display: flex; align-items: center; gap: 16px; flex-wrap: wrap; }
+
+    .tw-chip-check {
+      display: inline-flex;
+      align-items: center;
+      gap: 7px;
+      min-height: 34px;
+      padding: 4px 12px;
+      border-radius: 999px;
+      border: 1px solid var(--tw-line);
+      background: var(--tw-surface);
+      font-size: 12px;
+      font-weight: 600;
+      color: var(--tw-ink) !important;
+      cursor: pointer;
+      user-select: none;
+      transition: background-color .16s var(--tw-ease), border-color .16s var(--tw-ease), color .16s var(--tw-ease);
+    }
+    .tw-chip-check input { width: 14px; height: 14px; margin: 0; accent-color: var(--tw-accent); cursor: pointer; }
+    .tw-chip-check:has(input:checked) { background: var(--tw-accent-soft); border-color: var(--tw-accent-brd); color: var(--tw-accent) !important; }
+    .tw-chip-check:has(input:focus-visible) { outline: 3px solid var(--tw-accent); outline-offset: 2px; }
+
+    .legend, .tw-legend-inline { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; font-size: 11.5px; color: var(--tw-muted) !important; }
+    .tw-legend-inline span { display: inline-flex; align-items: center; gap: 5px; }
+
+    .tw-board-note {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 6px 20px;
+      flex-wrap: wrap;
+      padding: 8px 20px;
+      border-top: 1px solid var(--tw-line);
+      font-size: 11px;
+      color: var(--tw-muted);
+      line-height: 1.7;
+    }
+
+/* ---------- Results container & Table ---------- */
+    .tw-results { border-top: 1px solid var(--tw-line); background: var(--tw-surface); min-height: 260px; }
+    .tbl-wrap {
+      width: 100%;
+      max-height: 780px;
+      overflow: auto;
+      overscroll-behavior-x: contain;
+      overscroll-behavior-y: auto;
+      border: 0 !important;
+      border-radius: 0;
+      background: var(--tw-surface);
+      box-shadow: none !important;
+      scrollbar-width: thin;
+      scrollbar-color: var(--tw-line-strong) var(--tw-surface-2);
+    }
+    .tbl {
+      width: 100%;
+      min-width: 1300px;
+      table-layout: fixed;
+      border-collapse: separate;
+      border-spacing: 0;
+      direction: rtl;
+      font-size: 13px !important;
+      line-height: 1.6;
+      font-variant-numeric: tabular-nums;
+    }
+    html.tw-root[lang="fa"] body table.tbl :is(th, td) { font-size: 12.5px !important; font-variant-numeric: tabular-nums; }
+
+    .tbl thead th {
+      position: sticky;
+      z-index: 4;
+      padding: 0;
+      white-space: nowrap;
+      text-align: center;
+      vertical-align: middle;
+      font-weight: 700;
+      border-bottom: 1px solid var(--tw-line) !important;
+      border-top: 0;
+      box-shadow: none;
+      background: var(--tw-surface-2);
+    }
+    .tbl thead tr.band th {
+      top: 0;
+      height: var(--tw-band-h);
+      font-size: 12px !important;
+      color: var(--tw-muted) !important;
+      background: var(--tw-surface-2) !important;
+      border-bottom: 1px solid var(--tw-line) !important;
+    }
+    .tbl thead tr.labels th {
+      top: var(--tw-band-h);
+      height: var(--tw-labels-h);
+      font-size: 12px !important;
+      color: var(--tw-ink) !important;
+      background: var(--tw-surface-2) !important;
+      border-bottom: 2px solid var(--tw-line-strong) !important;
+    }
+    .tbl thead th[rowspan] { top: 0 !important; background: var(--tw-surface-2) !important; color: var(--tw-ink) !important; }
+    .tbl thead th.band-buy {
+      background: var(--tw-buy-soft) !important;
+      color: var(--tw-buy) !important;
+      box-shadow: inset 0 2px 0 var(--tw-buy);
+      font-weight: 800;
+    }
+    .tbl thead th.band-sell {
+      background: var(--tw-sell-soft) !important;
+      color: var(--tw-sell) !important;
+      box-shadow: inset 0 2px 0 var(--tw-sell);
+      font-weight: 800;
+    }
+    .tbl thead tr.labels th.lbl-buy {
+      background: var(--tw-surface-2) !important;
+      background: color-mix(in srgb, var(--tw-buy-soft) 48%, var(--tw-surface)) !important;
+      color: var(--tw-buy) !important;
+    }
+    .tbl thead tr.labels th.lbl-sell {
+      background: var(--tw-surface-2) !important;
+      background: color-mix(in srgb, var(--tw-sell-soft) 48%, var(--tw-surface)) !important;
+      color: var(--tw-sell) !important;
+    }
+    .tbl thead tr.labels th.lbl-info { background: var(--tw-surface-2) !important; color: var(--tw-muted) !important; }
+
+    html[lang="fa"] body .tbl thead th button.tablo-sort,
+    html.tw-root[data-theme] body .tbl button.tablo-sort {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 4px;
+      width: 100%;
+      height: var(--tw-labels-h);
+      min-height: var(--tw-labels-h);
+      padding: 4px 6px !important;
+      border: 0 !important;
+      border-radius: 0;
+      background: transparent !important;
+      color: inherit !important;
+      font-family: var(--fj-font) !important;
+      font-size: 12px !important;
+      font-weight: 700;
+      line-height: 1.4;
+      white-space: nowrap;
+      cursor: pointer;
+      box-shadow: none !important;
+      transition: background-color .15s var(--tw-ease), color .15s var(--tw-ease);
+    }
+    html.tw-root[data-theme] body .tbl tr.labels button.tablo-sort { height: var(--tw-labels-h); min-height: var(--tw-labels-h); padding: 4px 4px !important; }
+    html.tw-root[data-theme] body .tbl tr.band button.tablo-sort { height: var(--tw-band-h); min-height: var(--tw-band-h); }
+    html.tw-root[data-theme] body .tbl th[rowspan] button.tablo-sort {
+      height: 100%;
+      min-height: calc(var(--tw-band-h) + var(--tw-labels-h));
+      font-size: 12.5px !important;
+    }
+    .tbl button.tablo-sort:hover { background: rgba(0, 105, 96, .06) !important; }
+    .tbl button.tablo-sort:focus-visible { position: relative; z-index: 2; outline: 2px solid var(--tw-accent); outline-offset: -3px; }
+    .sort-indicator { font-size: 11px; line-height: 1; opacity: .38; transition: opacity .15s ease; }
+    th.sorted { box-shadow: inset 0 -2px 0 var(--tw-accent) !important; }
+    th.sorted .sort-indicator { opacity: 1; color: var(--tw-accent); }
+    .tbl th.symbol-heading { z-index: 6 !important; }
+
+    .tbl tbody td {
+      padding: 8px 7px;
+      border-bottom: 1px solid var(--tw-line);
+      vertical-align: middle;
+      white-space: nowrap;
+      text-align: center;
+      background: var(--tw-surface);
+      color: var(--tw-ink);
+      transition: background-color .14s ease;
+    }
+    .tbl tbody tr.data-row:nth-child(even) td { background: var(--tw-surface-2); }
+    .tbl tbody tr.data-row:hover td { background: var(--tw-accent-soft); }
+    .tbl tbody tr.no-orders td { color: var(--tw-muted); }
+    .tbl tbody td.num, .tbl tbody td.c-muted {
+      text-align: center;
+      font-variant-numeric: tabular-nums;
+      direction: ltr;
+      unicode-bidi: isolate;
+    }
+    .tbl tbody td.c-muted, .tbl .c-muted { color: var(--tw-muted); font-size: 11.5px !important; }
+    html.tw-root[lang="fa"] body table.tbl tbody td.price { font-size: 13.5px !important; font-weight: 700; }
+    .tbl tbody td.price b { font-weight: 800; }
+
+    .tbl thead th.sep, .tbl tbody td.sep { border-right: 1px solid var(--tw-line-strong) !important; }
+    .tbl thead tr.band th.sep, .tbl thead tr.labels th.sep { border-right-color: var(--tw-line-strong) !important; }
+
+    /* Sticky symbol column for horizontal scrolling */
+    .tbl tbody td.c-sym {
+      position: sticky;
+      right: 0;
+      z-index: 2;
+      min-width: 170px;
+      text-align: start;
+      padding: 8px 12px !important;
+      background: var(--tw-surface);
+      border-left: 1px solid var(--tw-line-strong) !important;
+      box-shadow: 4px 0 8px -8px rgba(17, 47, 58, .16);
+    }
+    .tbl tbody tr.data-row:nth-child(even) td.c-sym { background: var(--tw-surface-2); }
+    .tbl tbody tr.data-row:hover td.c-sym { background: var(--tw-accent-soft); }
+    .tbl thead th:first-child { border-left: 1px solid var(--tw-line-strong) !important; }
+    .tbl tbody tr.data-row:last-child td { border-bottom: 0; }
+
+    .sym-cell { display: flex; flex-direction: column; align-items: flex-start; gap: 4px; min-width: 0; }
+    .sym-main { display: flex; align-items: center; gap: 7px; flex-wrap: wrap; min-width: 0; }
+    .sym-tags { display: inline-flex; align-items: center; gap: 4px; flex-wrap: wrap; }
+    html.tw-root[data-theme] body :is(a.sym-name, span.sym-name, a.symbol, span.symbol) {
+      color: var(--tw-ink) !important;
+      font-weight: 800;
+      text-decoration: none;
+      line-height: 1.4;
+      transition: color .15s ease;
+    }
+    html.tw-root[lang="fa"] body :is(a.sym-name, span.sym-name) { font-size: 13.5px !important; }
+    html.tw-root[lang="fa"] body :is(a.symbol, span.symbol) { font-size: 15px !important; }
+    html.tw-root[data-theme] body :is(a.sym-name, a.symbol):hover { color: var(--tw-accent) !important; text-decoration: underline; text-underline-offset: 4px; }
+
+    .isin-cell { direction: ltr; text-align: center !important; color: var(--tw-muted); font-family: ui-monospace, "Cascadia Code", Consolas, monospace !important; font-variant-numeric: tabular-nums; }
+    .isin-cell span { letter-spacing: .01em; font-size: 11.5px; color: var(--tw-muted); }
+    .maturity-cell, .maturity-value { direction: ltr; unicode-bidi: isolate; text-align: center !important; color: var(--tw-ink); font-variant-numeric: tabular-nums; font-size: 12px; }
+    html.tw-root[data-theme] body button.maturity-missing {
+      display: inline-flex;
+      align-items: center;
+      min-height: 26px;
+      padding: 2px 9px;
+      border: 1px dashed var(--tw-accent) !important;
+      border-radius: 6px;
+      background: transparent !important;
+      color: var(--tw-accent) !important;
+      font-family: var(--fj-font) !important;
+      font-size: 11px !important;
+      font-weight: 600;
+      text-decoration: none;
+      cursor: pointer;
+      transition: background-color .15s ease;
+    }
+    html.tw-root[data-theme] body button.maturity-missing:hover { background: var(--tw-accent-soft) !important; text-decoration: none; }
+
+    .badge {
+      display: inline-flex;
+      align-items: center;
+      padding: 0 6px;
+      border-radius: 5px;
+      font-size: 11px !important;
+      font-weight: 600;
+      line-height: 1.85;
+      white-space: nowrap;
+      background: var(--tw-gray-soft) !important;
+      color: var(--tw-muted) !important;
+      border: 1px solid var(--tw-line) !important;
+    }
+    html.tw-root[data-theme] body .badge.cat { background: var(--tw-surface-2) !important; color: var(--tw-muted) !important; border-color: var(--tw-line) !important; }
+    html.tw-root[data-theme] body .badge.tablo { background: var(--tw-gold-soft) !important; color: var(--tw-gold) !important; border-color: var(--tw-gold-brd) !important; }
+    html.tw-root[data-theme] body .badge.new { background: var(--tw-buy-soft) !important; color: var(--tw-buy) !important; border-color: var(--tw-buy-brd) !important; font-weight: 700; }
+
+    .st {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      padding: 2px 9px;
+      border-radius: 999px;
+      font-size: 11.5px !important;
+      font-weight: 600;
+      line-height: 1.7;
+      white-space: nowrap;
+      border: 1px solid var(--tw-line);
+    }
+    .st::before { content: ""; width: 5px; height: 5px; border-radius: 50%; background: currentColor; flex: 0 0 auto; }
+    .st.bid { background: var(--tw-buy-soft); color: var(--tw-buy); border-color: var(--tw-buy-brd); }
+    .st.ask { background: var(--tw-sell-soft); color: var(--tw-sell); border-color: var(--tw-sell-brd); }
+    .st.both { background: var(--tw-info-soft); color: var(--tw-info); border-color: var(--tw-info-brd); }
+    .st.none { background: var(--tw-gray-soft); color: var(--tw-muted); border-color: var(--tw-line); }
+
+    html.tw-root[data-theme] body button.yield-link {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 5px;
+      min-height: 30px;
+      min-width: 74px;
+      padding: 3px 8px;
+      border: 1px solid var(--tw-info-brd) !important;
+      border-radius: 7px;
+      background: var(--tw-info-soft) !important;
+      background-image: none !important;
+      color: var(--tw-info) !important;
+      font-family: var(--fj-font) !important;
+      font-size: 12px !important;
+      line-height: 1.4;
+      white-space: nowrap;
+      cursor: pointer;
+      box-shadow: none !important;
+      transition: transform .15s var(--tw-ease), border-color .15s var(--tw-ease), background-color .15s var(--tw-ease);
+    }
+    button.yield-link b { color: inherit !important; font-weight: 700; font-size: 12.5px; font-variant-numeric: tabular-nums; direction: ltr; unicode-bidi: isolate; }
+    button.yield-link svg { width: 11px; height: 11px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; opacity: .65; transition: transform .15s var(--tw-ease), opacity .15s ease; }
+    html.tw-root[data-theme] body button.yield-link:hover {
+      background: var(--tw-info-soft) !important;
+      border-color: var(--tw-info) !important;
+      transform: translateY(-1px);
+    }
+    button.yield-link:hover svg { opacity: 1; transform: translate(-1px, -1px); }
+    [dir="ltr"] button.yield-link:hover svg { transform: translate(1px, -1px); }
+    html.tw-root[data-theme] body button.yield-link.yield-empty {
+      background: transparent !important;
+      border: 1px dashed var(--tw-line-strong) !important;
+    }
+    html.tw-root[data-theme] body button.yield-link.yield-empty b,
+    html.tw-root[data-theme] body button.yield-link.yield-empty { color: var(--tw-muted) !important; }
+    button.yield-link.yield-empty svg { display: none; }
+
+    /* ---------- Order Book Highlight ---------- */
+    @keyframes twRowFlash {
+      0% { background-color: var(--tw-buy-soft); }
+      45% { background-color: var(--tw-gold-soft); }
+      100% { background-color: var(--tw-surface); }
+    }
+    .tbl tr.flash-new td { animation: twRowFlash 1.2s var(--tw-ease) 3; }
+    .tbl tr.flash-new td.c-sym { animation: none; background: var(--tw-buy-soft) !important; }
+
+    /* ---------- Cards & Compact views ---------- */
+    .tw-results .cards { display: grid; gap: 12px; padding: 14px; align-items: start; }
+    .tw-results .tw-cards-compact { grid-template-columns: repeat(auto-fill, minmax(272px, 1fr)); }
+    .tw-results .tw-cards-roomy { grid-template-columns: repeat(auto-fill, minmax(330px, 1fr)); }
+
+    .tw-card {
+      position: relative;
+      display: flex;
+      flex-direction: column;
+      border: 1px solid var(--tw-line);
+      border-radius: 12px;
+      background: var(--tw-surface);
+      overflow: hidden;
+      transition: border-color .18s var(--tw-ease), box-shadow .18s var(--tw-ease);
+    }
+    .tw-card:hover { border-color: var(--tw-line-strong); box-shadow: 0 4px 14px -8px rgba(17, 47, 58, .14); }
+    .tw-card.has-tablo { border-color: var(--tw-accent-brd); }
+    .tw-card.has-tablo::before {
+      content: "";
+      position: absolute;
+      inset-inline-start: 0;
+      top: 0;
+      bottom: 0;
+      width: 3px;
+      background: var(--tw-accent);
+      z-index: 1;
+    }
+    .tw-card.flash-new { animation: twCardFlash 1.2s var(--tw-ease) 3; }
+    @keyframes twCardFlash { 0%, 100% { border-color: var(--tw-line); } 40% { border-color: var(--tw-buy); } }
+
+    .tw-card-top {
+      display: flex;
+      align-items: flex-start;
+      justify-content: space-between;
+      gap: 10px;
+      padding: 12px 14px 10px;
+    }
+    .tw-card-sym { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 4px; }
+    .tw-card-sym .sym-meta { display: flex; align-items: center; gap: 6px; margin-top: 0 !important; font-size: 11px; color: var(--tw-muted) !important; }
+    .tw-card-sym .sym-meta .lbl { font-size: 11px; color: var(--tw-muted); }
+    .tw-card-sym .sym-meta .isin {
+      direction: ltr;
+      unicode-bidi: isolate;
+      font-family: ui-monospace, Consolas, monospace !important;
+      font-size: 10.5px;
+      background: var(--tw-gray-soft) !important;
+      color: var(--tw-muted) !important;
+      border: 0;
+      border-radius: 4px;
+      padding: 0 5px;
+    }
+    .tw-card-status { flex: 0 0 auto; }
+
+    .tw-quote { display: grid; grid-template-columns: 1fr 1fr; border-top: 1px solid var(--tw-line); border-bottom: 1px solid var(--tw-line); }
+    .tw-quote-side { padding: 10px 14px; min-width: 0; display: flex; flex-direction: column; gap: 6px; }
+    .tw-quote-side.q-buy { background: color-mix(in srgb, var(--tw-buy-soft) 32%, var(--tw-surface)); }
+    .tw-quote-side.q-sell { background: color-mix(in srgb, var(--tw-sell-soft) 32%, var(--tw-surface)); border-inline-start: 1px solid var(--tw-line); }
+    .tw-q-head { display: flex; align-items: baseline; justify-content: space-between; gap: 6px; font-size: 11.5px; font-weight: 700; }
+    .q-buy .tw-q-head > span:first-child { color: var(--tw-buy); }
+    .q-sell .tw-q-head > span:first-child { color: var(--tw-sell); }
+    .tw-q-sub { display: inline-flex; align-items: center; gap: 4px; font-size: 11px; font-weight: 400; color: var(--tw-muted); white-space: nowrap; }
+    .tw-q-sub .num { color: var(--tw-ink); font-weight: 600; }
+    .tw-q-price b { font-size: 17px; font-weight: 800; direction: ltr; unicode-bidi: isolate; font-variant-numeric: tabular-nums; }
+    .q-buy .tw-q-price b { color: var(--tw-buy); }
+    .q-sell .tw-q-price b { color: var(--tw-sell); }
+    .tw-q-ytm { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
+    .tw-ytm-lbl { font-size: 11px; font-weight: 600; color: var(--tw-muted); direction: ltr; }
+
+    .tw-card-foot {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px 14px;
+      flex-wrap: wrap;
+      padding: 8px 14px;
+      font-size: 11px;
+      color: var(--tw-muted);
+      background: var(--tw-surface-2);
+    }
+    .tw-card-foot span { display: inline-flex; align-items: center; gap: 5px; }
+    .tw-card-foot b { color: var(--tw-ink); font-weight: 700; font-variant-numeric: tabular-nums; }
+    .tw-card.is-compact .tw-card-top { padding: 9px 12px 8px; }
+    .tw-card.is-compact .tw-quote-side { padding: 8px 12px; gap: 4px; }
+    .tw-card.is-compact .tw-q-sub { display: none; }
+    .tw-card.is-compact .tw-q-price b { font-size: 15px; }
+    .tw-card.is-compact .tw-card-foot { padding: 6px 12px; font-size: 11px; }
+    .tw-card.is-compact .tw-foot-orders { display: none; }
+
+    /* ---------- Empty, Filtered-empty & Error states ---------- */
+    .tw-empty, .tw-error {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      text-align: center;
+      padding: 42px 20px 46px;
+      max-width: 560px;
+      margin-inline: auto;
+    }
+    .tw-empty-art {
+      width: 124px;
+      height: 76px;
+      border-radius: 14px;
+      background: var(--tw-surface-2);
+      border: 1px solid var(--tw-line);
+      display: grid;
+      place-items: center;
+      margin-bottom: 16px;
+    }
+    .tw-empty-art svg { width: 104px; height: 62px; }
+    .tw-empty-art .bar-buy { fill: var(--tw-buy); opacity: .82; }
+    .tw-empty-art .bar-sell { fill: var(--tw-sell); opacity: .72; }
+    .tw-empty-art .mid-line { stroke: var(--tw-line-strong); stroke-width: 1.5; stroke-dasharray: 3 3; }
+    html.tw-root[data-theme] body .tw-empty-title { font-size: 16px !important; font-weight: 700 !important; color: var(--tw-ink) !important; line-height: 1.6 !important; text-wrap: balance; }
+    html.tw-root[data-theme] body .tw-empty-desc { margin-top: 6px !important; font-size: 12.5px !important; line-height: 1.9 !important; color: var(--tw-muted) !important; max-width: 440px; text-wrap: pretty; }
+    .tw-empty-actions { display: flex; align-items: center; justify-content: center; gap: 9px; flex-wrap: wrap; margin-top: 18px; }
+
+    .tw-error {
+      margin: 20px auto;
+      max-width: 620px;
+      padding: 26px 24px;
+      border-radius: 12px;
+      background: var(--tw-sell-soft);
+      border: 1px solid var(--tw-sell-brd);
+    }
+    .tw-error-ico { width: 36px; height: 36px; border-radius: 50%; display: grid; place-items: center; background: var(--tw-surface); color: var(--tw-risk); margin-bottom: 10px; }
+    .tw-error-ico svg { width: 20px; height: 20px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
+    html.tw-root[data-theme] body .tw-error .tw-empty-title { color: var(--tw-sell) !important; }
+    html.tw-root[data-theme] body .tw-error-msg { display: block; direction: auto; unicode-bidi: plaintext; font-size: 12.5px !important; color: var(--tw-risk) !important; margin-top: 6px; word-break: break-word; font-weight: 600; }
+    .tw-error-sub { font-size: 11.5px; color: var(--tw-muted); margin-top: 4px; }
+
+    /* ---------- Flash Alert Banner & Halo ---------- */
+    .alert-halo {
+      position: fixed;
+      inset: 0;
+      pointer-events: none;
+      z-index: 60;
+      box-shadow: inset 0 0 0 3px var(--tw-buy-brd), inset 0 0 90px var(--fj-accent-glow) !important;
+      animation: twHalo 1.1s ease-in-out 3;
+    }
+    @keyframes twHalo { 0%, 100% { opacity: 0; } 50% { opacity: 1; } }
+
+    .flash-banner {
+      position: fixed;
+      top: 14px;
+      left: 50%;
+      transform: translateX(-50%);
+      z-index: 70;
+      width: max-content;
+      max-width: min(780px, calc(100vw - 28px));
+      padding: 11px 14px 11px 12px;
+      border-radius: 12px;
+      background: var(--tw-accent) !important;
+      background: #006960 !important;
+      color: #FFFFFF !important;
+      border: 1px solid rgba(255, 255, 255, .2);
+      box-shadow: var(--tw-shadow-float);
+      font-size: 13px !important;
+      font-weight: 700;
+      display: none;
+      align-items: center;
+      gap: 10px;
+      text-align: start;
+      line-height: 1.8;
+    }
+    .flash-banner.show { display: flex; animation: twBannerIn .28s var(--tw-ease); }
+    @keyframes twBannerIn { from { opacity: 0; transform: translate(-50%, -10px); } to { opacity: 1; transform: translate(-50%, 0); } }
+    .flash-dot { width: 9px; height: 9px; border-radius: 50%; background: #6FE3B0; flex: 0 0 auto; animation: twSoftBlink 1s ease-in-out infinite; }
+    .flash-names { display: inline; font-weight: 500; color: #D8F5EA !important; font-size: 12px; margin-inline-start: 6px; }
+    .tw-flash-close {
+      margin-inline-start: auto;
+      flex: 0 0 auto;
+      width: 32px;
+      height: 32px;
+      min-height: 32px !important;
+      padding: 0 !important;
+      border: 0 !important;
+      border-radius: 7px;
+      background: rgba(255, 255, 255, .14) !important;
+      color: #FFFFFF !important;
+      display: grid;
+      place-items: center;
+      cursor: pointer;
+    }
+    .tw-flash-close:hover { background: rgba(255, 255, 255, .24) !important; }
+    .tw-flash-close svg { width: 14px; height: 14px; fill: none; stroke: currentColor; stroke-width: 2.2; stroke-linecap: round; }
+
+    /* ---------- Responsive & Input Modality ---------- */
+    @media (max-width: 1100px) {
+      .tw-deck-body { grid-template-columns: 1fr; }
+      .tw-deck-col + .tw-deck-col { border-inline-start: 0; border-top: 1px solid var(--tw-line); }
+      .tw-ribbon { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+      .tw-rib-cell { border-top: 1px solid var(--tw-line); }
+      .tw-rib-cell:nth-child(-n+2) { border-top: 0; }
+      .tw-rib-cell:nth-child(odd) { border-inline-start: 0; }
+    }
+
+    @media (max-width: 767px) {
+      .tw-shell { padding: 2px 0 20px; }
+      .tw-masthead { padding: 2px 0 14px; gap: 14px; }
+      .tw-masthead-id { gap: 11px; }
+      .tw-brand-mark { width: 40px; height: 40px; flex-basis: 40px; border-radius: 10px; }
+      .tw-brand-mark svg { width: 24px; height: 24px; }
+      html.tw-root[data-theme] body .tw-masthead h1 { font-size: 20px !important; }
+      .tw-sub { font-size: 12px !important; }
+      .tw-telemetry { width: 100%; justify-content: space-between; gap: 8px; }
+      .tw-tele-times { flex: 1; justify-content: space-around; padding: 5px 10px; gap: 8px; }
+      .tw-rib-cell { padding: 12px 13px; gap: 4px; }
+      .tw-big-num { font-size: 26px; }
+      .tw-mid-num { font-size: 22px; }
+      .tw-scope-title { font-size: 13px; }
+      .tw-deck-bar { padding: 11px 14px; }
+      .tw-deck-hint { display: none; }
+      .tw-deck-col { padding: 14px; }
+      .tw-board-head { padding: 12px 14px 10px; }
+      .tw-board-toolbar { padding: 10px 14px; }
+      .tw-board-note { padding: 8px 14px; font-size: 11px; }
+      .tw-run-actions { width: 100%; }
+      .tw-run-actions .tw-btn { flex: 1 1 auto; }
+      .tw-toolbar-side { width: 100%; justify-content: flex-start; gap: 10px; }
+      .tw-view-box { width: 100%; justify-content: space-between; }
+      .tw-results .cards { padding: 10px; gap: 10px; grid-template-columns: minmax(0, 1fr) !important; }
+      .tw-empty, .tw-error { padding: 30px 14px; }
+      .tw-error { margin: 14px 10px; padding: 20px 14px; }
+      .tbl-wrap { max-height: 540px; }
+      .tbl tbody td.c-sym { min-width: 168px; padding-inline: 10px !important; }
+      .tw-empty-actions { width: 100%; }
+      .tw-empty-actions .tw-btn { flex: 1 1 150px; }
+    }
+
+    @media (max-width: 380px) {
+      .tw-mini-legend { gap: 4px 8px; font-size: 11px; }
+      .tw-tele-lbl { font-size: 11px; }
+      .tw-tele-item b { font-size: 12px; }
+      .tw-chip-check { padding-inline: 9px; font-size: 11px; }
+    }
+
+    @media (prefers-reduced-motion: reduce) {
+      .pill::before, .flash-dot, .tw-scan-bar > span, .alert-halo, .flash-banner.show, .tbl tr.flash-new td, .tw-card.flash-new { animation: none !important; }
+      .tbl tr.flash-new td, .tbl tr.flash-new td.c-sym { background: var(--tw-buy-soft) !important; }
+      .tw-btn, .chip, .tw-ratio-fill, .tw-switch-track, .tw-switch-track::after, #btnDeckToggle .tw-chev, button.yield-link, button.yield-link svg, .tw-card, .tw-skip { transition: none !important; }
+    }
+
+/* ---------- Fjord & Jade cascade reconciliation (loaded after fjord-jade.css) ---------- */
+    html.tw-root[data-theme] body.tw-body {
+      font-family: var(--fj-font) !important;
+      font-size: 14px;
+      line-height: 1.75;
+      letter-spacing: 0;
+      color: var(--tw-ink) !important;
+      background-color: var(--fj-background) !important;
+      background-image: none !important;
+    }
+    html.tw-root[data-theme] body.tw-body a.tw-skip { color: var(--tw-on-accent) !important; background: var(--tw-accent); text-decoration: none; }
+    html.tw-root[data-theme] body.tw-body p.tw-sub { font-size: 13px !important; line-height: 1.85 !important; color: var(--tw-muted) !important; }
+    html.tw-root[data-theme] body.tw-body p.tw-hint-text { font-size: 11.5px !important; line-height: 1.85 !important; color: var(--tw-muted) !important; }
+    html.tw-root[data-theme] body.tw-body p.tw-coverage { font-size: 11.5px !important; line-height: 1.75 !important; margin: 0; }
+    html.tw-root[data-theme] body.tw-body h3.tw-empty-title { font-size: 16px !important; line-height: 1.6 !important; color: var(--tw-ink) !important; }
+    html.tw-root[data-theme] body.tw-body p.tw-empty-desc { font-size: 12.5px !important; line-height: 1.95 !important; color: var(--tw-muted) !important; }
+
+    html.tw-root[data-theme] body.tw-body .tw-btn { font-size: 13px !important; }
+    html.tw-root[data-theme] body.tw-body .tw-btn.tw-btn-sm { font-size: 12px !important; min-height: 34px; padding: 4px 11px; }
+    html.tw-root[data-theme] body.tw-body .chip-btn { font-size: 12px !important; }
+    html.tw-root[data-theme] body.tw-body .tw-preset { font-size: 12px !important; }
+    html.tw-root[data-theme] body.tw-body .tw-seg-btn { font-size: 12.5px !important; }
+
+    html.tw-root[data-theme] body.tw-body .tw-btn-primary,
+    html.tw-root[data-theme] body.tw-body .tw-btn-primary * { color: var(--tw-on-accent) !important; }
+    html.tw-root[data-theme] body.tw-body .tw-btn-tint,
+    html.tw-root[data-theme] body.tw-body .tw-btn-tint * { color: var(--tw-accent) !important; }
+    html.tw-root[data-theme] body.tw-body .tw-btn-tint { background: var(--tw-accent-soft) !important; border-color: var(--tw-accent-brd) !important; }
+    html.tw-root[data-theme] body.tw-body .tw-btn-tint:hover:not(:disabled) { border-color: var(--tw-accent) !important; background: var(--tw-accent-soft) !important; }
+
+    html.tw-root[data-theme] body.tw-body :is(input.ctl, select.ctl, textarea.ctl, textarea#isins) {
+      background: var(--tw-surface) !important;
+      background-image: none !important;
+      color: var(--tw-ink) !important;
+      border: 1px solid var(--tw-line) !important;
+      font-size: 13px !important;
+      box-shadow: none !important;
+    }
+    html.tw-root[data-theme] body.tw-body :is(input.ctl, select.ctl, textarea#isins):focus {
+      border-color: var(--tw-accent) !important;
+      box-shadow: 0 0 0 3px var(--fj-accent-glow) !important;
+    }
+    html.tw-root[data-theme] body.tw-body input#siteBase[readonly] { background: var(--tw-surface-2) !important; color: var(--tw-muted) !important; }
+    html.tw-root[data-theme] body.tw-body textarea#isins { font-size: 13px !important; font-family: ui-monospace, "Cascadia Code", Consolas, monospace !important; }
+
+    html.tw-root[data-theme] body.tw-body .tw-results .badge {
+      font-size: 11px !important;
+      background: var(--tw-gray-soft) !important;
+      color: var(--tw-muted) !important;
+      border: 1px solid var(--tw-line) !important;
+      box-shadow: none !important;
+    }
+    html.tw-root[data-theme] body.tw-body .tw-results .badge.tablo { background: var(--tw-gold-soft) !important; color: var(--tw-gold) !important; border-color: var(--tw-gold-brd) !important; }
+    html.tw-root[data-theme] body.tw-body .tw-results .badge.new { background: var(--tw-buy-soft) !important; color: var(--tw-buy) !important; border-color: var(--tw-buy-brd) !important; }
+    html.tw-root[data-theme] body.tw-body .tw-results .badge { line-height: 1.8; }
+
+    html.tw-root[data-theme] body.tw-body .tw-results a.sym-name,
+    html.tw-root[data-theme] body.tw-body .tw-results a.symbol { color: var(--tw-ink) !important; text-decoration: none; }
+    html.tw-root[data-theme] body.tw-body .tw-results a.sym-name:hover,
+    html.tw-root[data-theme] body.tw-body .tw-results a.symbol:hover { color: var(--tw-accent) !important; text-decoration: underline; text-underline-offset: 4px; }
+
+    /* Table headers, sticky corner & group alignment */
+    .tbl thead th.symbol-heading {
+      position: sticky !important;
+      top: 0 !important;
+      right: 0 !important;
+      z-index: 9 !important;
+      background: var(--tw-surface-2) !important;
+      border-bottom: 2px solid var(--tw-line-strong) !important;
+      border-left: 1px solid var(--tw-line-strong) !important;
+      text-align: start;
+    }
+    html.tw-root[data-theme] body.tw-body .tbl thead th.symbol-heading button.tablo-sort {
+      justify-content: flex-start;
+      padding-inline: 14px 8px !important;
+      font-size: 13px !important;
+      height: 100% !important;
+      min-height: calc(var(--tw-band-h) + var(--tw-labels-h)) !important;
+    }
+    .tbl thead th.isin-heading, .tbl thead th.maturity-heading { border-bottom: 2px solid var(--tw-line-strong) !important; }
+    html.tw-root[data-theme] body.tw-body .tbl thead th button.tablo-sort { font-size: 12px !important; }
+    html.tw-root[data-theme] body.tw-body .tbl thead th[rowspan] button.tablo-sort { font-size: 12.5px !important; }
+    html.tw-root[data-theme] body.tw-body .tbl thead th.symbol-heading button.tablo-sort { font-size: 13px !important; }
+
+    html.tw-root[data-theme] body.tw-body table.tbl tbody td { font-size: 12.5px !important; }
+    html.tw-root[data-theme] body.tw-body table.tbl tbody td.price { font-size: 13.5px !important; font-weight: 700; }
+    html.tw-root[data-theme] body.tw-body table.tbl tbody td.c-muted { font-size: 11.5px !important; color: var(--tw-muted); }
+    html.tw-root[data-theme] body.tw-body table.tbl thead th { font-size: 12px !important; }
+
+    /* Focus ring consistency for custom controls */
+    html.tw-root[data-theme] body.tw-body :is(.tw-btn, .tw-preset, .tw-seg-btn, .chip-btn, .tablo-sort, .tw-flash-close):focus-visible {
+      outline: 3px solid var(--tw-accent) !important;
+      outline-offset: 2px !important;
+    }
+    html.tw-root[data-theme] body.tw-body .tablo-sort:focus-visible { outline-offset: -4px !important; border-radius: 4px; }
+    html.tw-root[data-theme] body.tw-body a.tw-skip:focus,
+    html.tw-root[data-theme] body.tw-body a.tw-skip:focus-visible { outline: 2px solid var(--tw-surface) !important; outline-offset: -5px !important; box-shadow: 0 0 0 3px var(--tw-accent) !important; }
+    html.tw-root[data-theme] body.tw-body .tw-flash-close:focus-visible { outline-color: #FFFFFF !important; }
+
+    /* Card sub-metadata */
+    .tw-card-submeta {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      flex-wrap: wrap;
+      margin-top: 2px;
+      font-size: 11px;
+      color: var(--tw-muted);
+      direction: rtl;
+      justify-content: flex-start;
+    }
+    .tw-card-submeta .isin {
+      direction: ltr;
+      unicode-bidi: isolate;
+      font-family: ui-monospace, Consolas, monospace !important;
+      font-size: 11px;
+      background: var(--tw-gray-soft) !important;
+      color: var(--tw-muted) !important;
+      border-radius: 4px;
+      padding: 0 6px;
+      letter-spacing: .01em;
+    }
+    .tw-card-submeta .maturity-value { font-size: 11px; color: var(--tw-ink); font-weight: 600; }
+    .tw-card-submeta .maturity-value button.maturity-missing { min-height: 24px; padding: 0 7px; font-size: 11px !important; }
+    .tw-submeta-sep { color: var(--tw-line-strong); }
+    .tw-card.is-compact .tw-card-submeta { font-size: 11px; margin-top: 0; }
+
+    /* Colgroup widths tune */
+    .tw-board[aria-busy="true"] .tw-scan-bar { height: 2px; }
+    @media (prefers-reduced-motion: reduce) {
+      .tw-board[aria-busy="true"] .tw-scan-bar { opacity: 1; background: var(--tw-accent-soft); }
+      .tw-board[aria-busy="true"] .tw-scan-bar > span { animation: none !important; width: 100%; transform: none; }
+      html.tw-root[data-theme] body.tw-body .tw-btn:hover, .tw-btn:active { transform: none !important; }
+    }
+
+    @media (pointer: coarse) {
+      html.tw-root[data-theme] body.tw-body :is(.tw-btn, .tw-btn.tw-btn-sm, .chip, .chip-btn, .tw-chip-check, .tw-preset, .tw-seg-btn) { min-height: 44px !important; }
+      html.tw-root[data-theme] body.tw-body .tw-preset { min-width: 44px; }
+      html.tw-root[data-theme] body.tw-body .tw-flash-close { width: 44px; height: 44px; min-height: 44px !important; }
+      html.tw-root[data-theme] body.tw-body :is(input.ctl, select.ctl, textarea.ctl, textarea#isins) { font-size: 16px !important; }
+      html.tw-root[data-theme] body.tw-body button.yield-link { min-height: 40px; min-width: 84px; }
+      html.tw-root[data-theme] body.tw-body button.maturity-missing { min-height: 32px; }
+    }
+  </style>
 </head>
-<body>
-  <div class="wrap">
-    <header class="page-head">
-      <div>
-        <h1>پایش تابلو TSETMC</h1>
-        <div class="sub">همه اوراق بدهی با سفارش نشسته را بدون وارد کردن ISIN نمایش می‌دهد؛ فقط <b>ردیف اول</b> تابلو و هر <b id="intervalLabel">30</b> ثانیه.</div>
+<body class="tw-body">
+  <a href="#twResults" class="tw-skip">پرش به نتایج پایش</a>
+
+  <main class="tw-shell">
+    <header class="tw-masthead">
+      <div class="tw-masthead-id">
+        <div class="tw-brand-mark" aria-hidden="true">
+          <svg viewBox="0 0 32 32" fill="none">
+            <rect x="3" y="6" width="11" height="4" rx="2" fill="currentColor" opacity=".95"/>
+            <rect x="3" y="14" width="8" height="4" rx="2" fill="currentColor" opacity=".65"/>
+            <rect x="3" y="22" width="5.5" height="4" rx="2" fill="currentColor" opacity=".4"/>
+            <rect x="18" y="6" width="11" height="4" rx="2" fill="currentColor" opacity=".4"/>
+            <rect x="21" y="14" width="8" height="4" rx="2" fill="currentColor" opacity=".65"/>
+            <rect x="23.5" y="22" width="5.5" height="4" rx="2" fill="currentColor" opacity=".95"/>
+          </svg>
+        </div>
+        <div>
+          <h1>پایش تابلو <span class="tw-latin" translate="no">TSETMC</span></h1>
+          <p class="tw-sub">ردیف اول سفارش نشسته چهار تابلو بازار بدهی، بدون وارد کردن ISIN · پایش خودکار هر <b id="intervalLabel" class="num">30</b> ثانیه</p>
+        </div>
       </div>
-      <div class="live-tag"><span class="live-dot"></span>بازار بدهی · چهار تابلو</div>
+      <div class="tw-telemetry">
+        <span id="runState" class="pill wait" role="status" aria-live="polite">متوقف</span>
+        <div class="tw-tele-times">
+          <div class="tw-tele-item"><span class="tw-tele-lbl">آخرین بررسی</span><b id="lastCheck">-</b></div>
+          <span class="tw-tele-sep" aria-hidden="true"></span>
+          <div class="tw-tele-item"><span class="tw-tele-lbl">بررسی بعدی</span><b id="nextCheck">-</b></div>
+        </div>
+      </div>
     </header>
 
-    <div class="panel control-deck">
-      <div class="deck-head">
-        <div>
-          <div class="deck-title">کنترل پایش</div>
-          <div class="deck-sub">تنظیم منبع داده، دسته‌بندی و اتصال به سایت</div>
+    <section class="tw-ribbon" aria-label="خلاصه شاخص‌های پایش">
+      <div class="tw-rib-cell tw-rib-primary">
+        <div class="tw-rib-head"><span class="tw-rib-label">تابلو عددی فعال</span><span class="tw-rib-tag">ردیف اول</span></div>
+        <div class="tw-rib-value-row"><strong id="numericCount" class="tw-big-num">0</strong><span class="tw-rib-unit">نماد</span></div>
+        <div class="tw-ratio-track" aria-hidden="true"><span id="twRatioBar" class="tw-ratio-fill"></span></div>
+        <div class="tw-rib-foot">از <b id="count2" class="num">0</b> نماد بررسی‌شده</div>
+      </div>
+      <div class="tw-rib-cell">
+        <span class="tw-rib-label">کل دریافت‌شده</span>
+        <div class="tw-rib-value-row"><strong id="count" class="tw-mid-num">0</strong><span class="tw-rib-unit">نماد</span></div>
+        <div class="tw-rib-foot">پاسخ آخرین درخواست سرور</div>
+      </div>
+      <div class="tw-rib-cell">
+        <span class="tw-rib-label">دامنه فعال پایش</span>
+        <div class="tw-scope-title" id="scopeSummary">بازار بدهی · همه دسته‌ها</div>
+        <div class="tw-rib-foot" id="scopeModeLabel">اسکن خودکار دسته‌های انتخابی</div>
+      </div>
+      <div class="tw-rib-cell">
+        <span class="tw-rib-label">راهنمای تابلو</span>
+        <div class="tw-mini-legend" role="group" aria-label="راهنمای رنگ‌های تابلو">
+          <span><i class="lg buy" aria-hidden="true"></i>خرید</span>
+          <span><i class="lg sell" aria-hidden="true"></i>فروش</span>
+          <span><i class="lg both" aria-hidden="true"></i>دوطرفه</span>
+          <span><i class="lg fresh" aria-hidden="true"></i>جدید</span>
         </div>
-        <div class="deck-actions">
-          <button id="btnStart">شروع پایش</button>
-          <button id="btnOnce" class="secondary">بررسی یک‌باره</button>
-          <button id="btnStop" class="secondary">توقف</button>
-          <button id="btnClear" class="secondary ghost">پاک کردن</button>
-          <span id="runState" class="pill wait">متوقف</span>
+        <div class="tw-rib-foot">وضعیت سفارش و بازده تا سررسید هر سمت</div>
+      </div>
+    </section>
+
+    <section class="tw-deck" aria-labelledby="twDeckTitle">
+      <div class="tw-deck-bar">
+        <div class="tw-deck-bar-title">
+          <span class="tw-deck-ico" aria-hidden="true">
+            <svg viewBox="0 0 24 24" fill="none"><path d="M4 7h8M18 7h2M4 17h2M12 17h8"/><circle cx="15" cy="7" r="2.5"/><circle cx="9" cy="17" r="2.5"/></svg>
+          </span>
+          <div>
+            <h2 id="twDeckTitle">پیکربندی پایش</h2>
+            <p>منبع داده، دسته‌بندی اوراق و زمان‌بندی دریافت</p>
+          </div>
+        </div>
+        <div class="tw-deck-bar-side">
+          <span class="tw-deck-hint">ذخیره خودکار تنظیمات در مرورگر</span>
+          <button type="button" class="tw-btn tw-btn-quiet tw-btn-sm" id="btnDeckToggle" aria-expanded="true" aria-controls="twDeckBody">
+            <span class="tw-deck-toggle-txt">جمع کردن</span>
+            <svg class="tw-chev" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="m6 9 6 6 6-6"/></svg>
+          </button>
         </div>
       </div>
 
-      <div class="deck-grid">
-        <section class="deck-col">
-          <div class="sec-head"><span class="sec-no">۱</span> منبع پایش</div>
-          <div class="field-grid two">
-            <div class="field">
-              <label for="sourceMode">منبع داده</label>
-              <select id="sourceMode" class="ctl">
+      <div class="tw-deck-body" id="twDeckBody">
+        <div class="tw-deck-col">
+          <div class="tw-col-head">منبع و دامنه داده</div>
+          <div class="tw-field">
+            <label for="sourceMode">منبع داده</label>
+            <div class="tw-select-wrap">
+              <select id="sourceMode" name="sourceMode" class="ctl" autocomplete="off">
                 <option value="market" selected>کل بازار بدهی (بدون ISIN)</option>
                 <option value="manual">لیست ISIN دستی</option>
               </select>
             </div>
-            <div class="field"><label>گستره اوراق</label><div class="ctl">فقط اوراق بازار بدهی</div></div>
           </div>
 
-          <div id="manualBox" style="display:none; margin-top:10px;">
-            <div class="field">
-              <label for="isins">لیست ISIN <span class="hint">هر خط یک مورد؛ در صورت نیاز <code>ISIN,نام نماد</code></span></label>
-              <textarea id="isins" placeholder="IRB4O2070851,اراد300&#10;IRB4O2070852,اراد3002"></textarea>
+          <div id="manualBox" style="display:none; margin-top:14px;">
+            <div class="tw-field">
+              <div class="tw-label-line">
+                <label for="isins">لیست ISIN</label>
+                <span class="tw-count-pill" id="isinLineCount">۰ خط</span>
+              </div>
+              <textarea id="isins" name="isins" spellcheck="false" autocomplete="off" placeholder="IRB4O2070851,اراد300&#10;IRB4O2070852,اراد3002…"></textarea>
+              <p class="tw-hint-text">هر خط یک مورد؛ در صورت نیاز با نام نماد: <code dir="ltr">ISIN,نام نماد</code></p>
             </div>
           </div>
 
           <div id="marketBox">
-            <div class="field" style="margin-top:10px;">
-              <label>دسته‌بندی اوراق <span class="hint">شناسایی تابلوها به‌تدریج انجام می‌شود</span></label>
-              <div class="cats" id="cats">
-                <label class="chip"><input type="checkbox" value="همه" id="catAll" checked /> همه</label>
-                <label class="chip"><input type="checkbox" value="اراد" /> اراد</label>
-                <label class="chip"><input type="checkbox" value="اخزا" /> اخزا</label>
-                <label class="chip"><input type="checkbox" value="صکوک" /> صکوک</label>
-                <label class="chip"><input type="checkbox" value="سایر" /> سایر بدهی</label>
+            <div class="tw-field tw-mt">
+              <div class="tw-label-line">
+                <span class="tw-label-text" id="catsLabel">دسته‌بندی اوراق</span>
+                <span class="tw-hint-inline">شناسایی تابلوها به‌تدریج انجام می‌شود</span>
+              </div>
+              <div class="cats" id="cats" role="group" aria-labelledby="catsLabel">
+                <label class="chip"><input type="checkbox" name="categories" value="همه" id="catAll" checked /><span>همه</span></label>
+                <label class="chip"><input type="checkbox" name="categories" value="اراد" /><span>اراد</span></label>
+                <label class="chip"><input type="checkbox" name="categories" value="اخزا" /><span>اخزا</span></label>
+                <label class="chip"><input type="checkbox" name="categories" value="صکوک" /><span>صکوک</span></label>
+                <label class="chip"><input type="checkbox" name="categories" value="سایر" /><span>سایر بدهی</span></label>
                 <button id="btnErads" class="chip-btn" type="button">فقط اراد + اخزا</button>
               </div>
             </div>
-            <div class="field" style="margin-top:10px;">
-              <label for="customFilter">فیلتر دلخواه <span class="hint">بخشی از نماد / ISIN / نام، با کاما جدا شود</span></label>
-              <input id="customFilter" class="ctl" type="text" dir="auto" placeholder="مثلاً: اراد300, اخزا50   یا   IRB4O207085" />
+            <div class="tw-field tw-mt">
+              <label for="customFilter">فیلتر دلخواه <span class="tw-hint-inline">بخشی از نماد یا ISIN، جداکننده کاما</span></label>
+              <div class="tw-input-icon">
+                <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>
+                <input id="customFilter" name="customFilter" class="ctl" type="text" dir="auto" autocomplete="off" spellcheck="false" placeholder="مثلاً: اراد300، اخزا50 یا IRB4O207085…" />
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <div class="tw-deck-col">
+          <div class="tw-col-head">زمان‌بندی و اتصال</div>
+          <div class="tw-field">
+            <label for="interval">بازه بررسی <span class="tw-hint-inline">حداقل ۵ ثانیه</span></label>
+            <div class="tw-interval-row">
+              <div class="tw-input-suffix">
+                <input id="interval" name="interval" class="ctl num" type="number" min="5" step="5" value="30" autocomplete="off" inputmode="numeric" />
+                <span class="tw-suffix" aria-hidden="true">ثانیه</span>
+              </div>
+              <div class="tw-presets" role="group" aria-label="بازه‌های زمانی آماده">
+                <button type="button" class="tw-preset" data-interval-preset="15" aria-label="بازه ۱۵ ثانیه" aria-pressed="false">۱۵</button>
+                <button type="button" class="tw-preset is-on" data-interval-preset="30" aria-label="بازه ۳۰ ثانیه" aria-pressed="true">۳۰</button>
+                <button type="button" class="tw-preset" data-interval-preset="60" aria-label="بازه ۶۰ ثانیه" aria-pressed="false">۶۰</button>
+                <button type="button" class="tw-preset" data-interval-preset="120" aria-label="بازه ۱۲۰ ثانیه" aria-pressed="false">۱۲۰</button>
+              </div>
             </div>
           </div>
 
-          <div class="statusbar">
-            <span>آخرین بررسی: <b id="lastCheck" class="num">-</b></span>
-            <span>بررسی بعدی: <b id="nextCheck" class="num">-</b></span>
-            <span>تعداد: <b id="count">0</b></span>
+          <div class="tw-field tw-mt">
+            <label for="siteBase">آدرس سایت منبع <span class="tw-hint-inline">منبع رسمی اطلاعات</span></label>
+            <div class="tw-input-group">
+              <input id="siteBase" name="siteBase" class="ctl ltr" type="text" dir="ltr" value="https://www.tsetmc.com" readonly autocomplete="off" spellcheck="false" />
+              <button id="btnSiteReset" class="tw-btn tw-btn-outline" type="button" title="بازگردانی آدرس پیش‌فرض">پیش‌فرض</button>
+            </div>
           </div>
-        </section>
 
-        <section class="deck-col">
-          <div class="sec-head"><span class="sec-no">۲</span> اتصال و نمایش</div>
-          <div class="field">
-            <label for="siteBase">آدرس سایت TSETMC <span class="hint">منبع رسمی اطلاعات</span></label>
-            <div class="input-with-btn">
-              <input id="siteBase" class="ctl ltr" type="text" dir="ltr" value="https://www.tsetmc.com" readonly />
-              <button id="btnSiteReset" class="mini-btn" type="button">پیش‌فرض</button>
-            </div>
+          <div class="tw-switches tw-mt">
+            <label class="tw-switch">
+              <input id="notifyOn" name="notifyOn" type="checkbox" checked />
+              <span class="tw-switch-track" aria-hidden="true"></span>
+              <span class="tw-switch-copy"><b>هشدار تابلو عددی</b><small>اعلان، صدا و هایلایت ردیف‌های جدید</small></span>
+            </label>
           </div>
-          <div class="field-grid two" style="margin-top:10px;">
-            <div class="field">
-              <label for="interval">بازه بررسی (ثانیه)</label>
-              <input id="interval" class="ctl" type="number" min="5" step="5" value="30" />
-            </div>
-            <div class="field">
-              <label for="viewMode">نمای نمایش</label>
-              <select id="viewMode" class="ctl">
-                <option value="compact">فشرده (همزمان زیاد)</option>
-                <option value="table" selected>جدولی (خیلی فشرده)</option>
-                <option value="cards">کارتی</option>
-              </select>
-            </div>
+
+          <div class="tw-deck-note">
+            <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><circle cx="12" cy="12" r="9"/><path d="M12 11v5M12 8h.01"/></svg>
+            <span>داده‌ها از طریق سرور سایت دریافت می‌شوند؛ محدودیت نرخ TSETMC به‌صورت خودکار رعایت می‌شود.</span>
           </div>
-          <div class="toggle-grid" style="margin-top:10px;">
-            <label class="check-card"><input id="notifyOn" type="checkbox" checked /> هشدار تابلو عددی <span class="hint">نور + صدا</span></label>
-            <label class="check-card"><input id="onlyNumeric" type="checkbox" /> فقط نمادهای دارای تابلو عددی</label>
-          </div>
-          <div class="deck-note">
-            داده‌ها از طریق سرور سایت دریافت می‌شوند؛ تنظیمات در مرورگر ذخیره می‌شود.
-          </div>
-        </section>
+        </div>
       </div>
-    </div>
+    </section>
 
     <div id="flashBanner" class="flash-banner" role="status" aria-live="polite">
-      <span class="flash-dot"></span>
+      <span class="flash-dot" aria-hidden="true"></span>
       <span id="flashText"></span>
+      <button type="button" id="btnFlashClose" class="tw-flash-close" aria-label="بستن هشدار تابلو جدید">
+        <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M6 6l12 12M18 6 6 18"/></svg>
+      </button>
     </div>
 
-    <div class="panel">
-      <div class="topbar">
-        <div style="font-weight:700; color:var(--fj-text);">نتیجه پایش</div>
-        <div class="count"><span id="numericCount">0</span> نماد دارای تابلو عددی (از <span id="count2">0</span> مورد بررسی‌شده) <span id="coverageNote" class="small muted"></span></div>
+    <section class="tw-board" id="twResults" aria-labelledby="twBoardTitle" tabindex="-1" aria-busy="false">
+      <div class="tw-scan-bar" aria-hidden="true"><span></span></div>
+      <div class="tw-board-head">
+        <div class="tw-board-title-wrap">
+          <h2 id="twBoardTitle">نتیجه پایش تابلوها</h2>
+          <p id="coverageNote" class="tw-coverage"></p>
+        </div>
+        <div class="tw-view-box">
+          <span class="tw-view-label" id="viewModeLabel">نمای نمایش</span>
+          <div class="tw-seg" role="group" aria-labelledby="viewModeLabel">
+            <button type="button" class="tw-seg-btn is-active" data-view-mode="table" aria-pressed="true">جدول</button>
+            <button type="button" class="tw-seg-btn" data-view-mode="compact" aria-pressed="false">فشرده</button>
+            <button type="button" class="tw-seg-btn" data-view-mode="cards" aria-pressed="false">کارتی</button>
+          </div>
+          <select id="viewMode" name="viewMode" class="ctl tw-hidden-select" tabindex="-1" aria-hidden="true">
+            <option value="compact">فشرده (کارت‌های متراکم)</option>
+            <option value="table" selected>جدولی (جامع)</option>
+            <option value="cards">کارتی (با جزئیات)</option>
+          </select>
+        </div>
       </div>
-      <div class="legend">
-        <span><i class="lg buy"></i>تقاضا / خرید</span>
-        <span><i class="lg sell"></i>عرضه / فروش</span>
-        <span><i class="lg both"></i>دوطرفه</span>
-        <span class="muted">YTM بر اساس قیمت پاک، تاریخ امروز و مشخصات ثبت‌شده؛ بدون کارمزد و جریان ترجیحی است. «—» یعنی اطلاعات کافی نیست.</span>
-        <span class="muted">برای مرتب‌سازی کل جدول، عنوان ستون را انتخاب کنید.</span>
+
+      <div class="tw-board-toolbar">
+        <div class="tw-run-actions" role="group" aria-label="کنترل اجرای پایش">
+          <button id="btnStart" type="button" class="tw-btn tw-btn-primary">
+            <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M8 5.5v13l10-6.5-10-6.5Z"/></svg><span>شروع پایش</span>
+          </button>
+          <button id="btnOnce" type="button" class="tw-btn tw-btn-tint">
+            <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M20 11a8 8 0 0 0-14.9-3M4 5v4h4M4 13a8 8 0 0 0 14.9 3M20 19v-4h-4"/></svg><span>بررسی یک‌باره</span>
+          </button>
+          <button id="btnStop" type="button" class="tw-btn tw-btn-outline">
+            <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><rect x="7" y="7" width="10" height="10" rx="1.5"/></svg><span>توقف</span>
+          </button>
+          <button id="btnClear" type="button" class="tw-btn tw-btn-quiet">
+            <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13M10 11v5M14 11v5"/></svg><span>پاک کردن</span>
+          </button>
+        </div>
+        <div class="tw-toolbar-side">
+          <label class="tw-chip-check" title="فقط نمادهایی را نشان بده که سفارش نشسته در تابلو دارند">
+            <input id="onlyNumeric" name="onlyNumeric" type="checkbox" />
+            <span>فقط تابلوهای عددی</span>
+          </label>
+        </div>
       </div>
-      <div id="results">
-        <div class="muted" style="padding:10px 0;">هنوز بررسی انجام نشده است.</div>
+
+      <div class="tw-board-note">
+        <span>YTM بر اساس قیمت پاک، تاریخ امروز و مشخصات ثبت‌شده است؛ برای باز کردن محاسبه‌گر روی مقدار YTM کلیک کنید.</span>
+        <span>برای مرتب‌سازی کل جدول، عنوان ستون را انتخاب کنید.</span>
       </div>
-    </div>
-  </div>
+
+      <div id="results" class="tw-results">
+        <div class="tw-empty">
+          <div class="tw-empty-art" aria-hidden="true">
+            <svg viewBox="0 0 120 72" fill="none">
+              <rect x="66" y="10" width="44" height="10" rx="3" class="bar-buy"/>
+              <rect x="66" y="26" width="32" height="10" rx="3" class="bar-buy"/>
+              <rect x="66" y="42" width="23" height="10" rx="3" class="bar-buy"/>
+              <rect x="10" y="10" width="38" height="10" rx="3" class="bar-sell"/>
+              <rect x="10" y="26" width="27" height="10" rx="3" class="bar-sell"/>
+              <rect x="10" y="42" width="19" height="10" rx="3" class="bar-sell"/>
+              <line x1="60" y1="4" x2="60" y2="68" class="mid-line"/>
+            </svg>
+          </div>
+          <h3 class="tw-empty-title">هنوز بررسی انجام نشده است</h3>
+          <p class="tw-empty-desc">دامنه و دسته‌های اوراق را انتخاب کنید و پایش را آغاز کنید تا سفارش‌های نشسته ردیف اول و بازده تا سررسید (YTM) نمایش داده شوند.</p>
+          <div class="tw-empty-actions">
+            <button type="button" class="tw-btn tw-btn-primary" data-tw-action="start">شروع پایش خودکار</button>
+            <button type="button" class="tw-btn tw-btn-outline" data-tw-action="once">بررسی یک‌باره</button>
+          </div>
+        </div>
+      </div>
+    </section>
+  </main>
 
 <script src="/bond-yield.js?v=fjord-jade-v4"></script>
 <script>
@@ -542,6 +2008,9 @@ a.symbol:hover { text-decoration:underline; }
       clearTimeout(flashBannerTimer);
       flashBannerTimer = setTimeout(() => banner.classList.remove('show'), 8000);
     }
+    try {
+      if (window.parent !== window) window.parent.dispatchEvent(new CustomEvent('tablo-numeric-alert', { detail: { count, names, at: Date.now() } }));
+    } catch (_) {}
     document.title = `(${count}) تابلو عددی! - ${originalTitle}`;
     beep();
     if ('Notification' in window) {
@@ -563,16 +2032,22 @@ a.symbol:hover { text-decoration:underline; }
     return rows.some(x => Number(x.pBuy) > 0 || Number(x.pSell) > 0 || Number(x.qBuy) > 0 || Number(x.qSell) > 0);
   }
 
+  const EMPTY_ART = '<div class="tw-empty-art" aria-hidden="true"><svg viewBox="0 0 120 72" fill="none"><rect x="66" y="10" width="44" height="10" rx="3" class="bar-buy"/><rect x="66" y="26" width="32" height="10" rx="3" class="bar-buy"/><rect x="66" y="42" width="23" height="10" rx="3" class="bar-buy"/><rect x="10" y="10" width="38" height="10" rx="3" class="bar-sell"/><rect x="10" y="26" width="27" height="10" rx="3" class="bar-sell"/><rect x="10" y="42" width="19" height="10" rx="3" class="bar-sell"/><line x1="60" y1="4" x2="60" y2="68" class="mid-line"/></svg></div>';
+  function emptyHtml(title, desc, actions) {
+    return `<div class="tw-empty">${EMPTY_ART}<h3 class="tw-empty-title">${title}</h3><p class="tw-empty-desc">${desc}</p>${actions ? `<div class="tw-empty-actions">${actions}</div>` : ''}</div>`;
+  }
+
   function render(results) {
     lastResults = results;
     const shown = results.filter(hasTradeRow);
     els.count.textContent = String(results.length);
     const c2 = document.getElementById('count2'); if (c2) c2.textContent = String(results.length);
     els.numericCount.textContent = String(shown.length);
+    syncSummary();
     if (!flashKeys.size) document.title = shown.length ? `(${shown.length}) تابلو - ${originalTitle}` : originalTitle;
 
     if (!results.length) {
-      els.results.innerHTML = '<div class="muted" style="padding:10px 0;">هنوز بررسی انجام نشده است.</div>';
+      els.results.innerHTML = emptyHtml('هنوز بررسی انجام نشده است', 'دامنه و دسته‌های اوراق را انتخاب کنید و پایش را آغاز کنید تا سفارش‌های نشسته ردیف اول و بازده تا سررسید (YTM) نمایش داده شوند.', '<button type="button" class="tw-btn tw-btn-primary" data-tw-action="start">شروع پایش خودکار</button><button type="button" class="tw-btn tw-btn-outline" data-tw-action="once">بررسی یک‌باره</button>');
       return;
     }
 
@@ -609,17 +2084,15 @@ a.symbol:hover { text-decoration:underline; }
       const symbol = r.symbol || r.insCode || r.isin || '(بدون نام)';
       const link = r.insCode ? `${site}/instInfo/${encodeURIComponent(r.insCode)}` : '';
       const label = link
-        ? `<a class="symbol" href="${esc(link)}" target="_blank" rel="noopener">${esc(symbol)}</a>`
-        : `<span class="symbol">${esc(symbol)}</span>`;
-      const isin = esc(r.isin || r.queryIsin || '-');
-      return `<div class="sym-main">${label}<span class="sym-tags">${badgesOf(r)}</span></div><div class="sym-meta"><span class="lbl">ISIN</span><span class="isin">${isin}</span></div><div class="sym-meta"><span class="lbl">سررسید</span><span class="maturity-value">${maturityMarkup(r, getMaturity(r))}</span></div>`;
+        ? `<a class="symbol sym-name" href="${esc(link)}" target="_blank" rel="noopener" title="باز کردن صفحه نماد در TSETMC">${esc(symbol)}</a>`
+        : `<span class="symbol sym-name">${esc(symbol)}</span>`;
+      const isin = esc(r.isin || r.queryIsin || '—');
+      return `<div class="sym-main">${label}<span class="sym-tags">${badgesOf(r)}</span></div><div class="tw-card-submeta"><span class="isin" translate="no">${isin}</span><span class="tw-submeta-sep" aria-hidden="true">·</span><span class="maturity-value">${maturityMarkup(r, getMaturity(r))}</span></div>`;
     };
 
     let html = '';
     if (onlyNumeric && !shown.length) {
-      html += '<div class="muted" style="padding:10px 0;">در حال حاضر برای موارد واردشده ردیف معامله/تابلو عددی پیدا نشد.</div>';
-    } else if (!visible.length) {
-      html += '<div class="muted" style="padding:10px 0;">موردی برای نمایش نیست.</div>';
+      html += emptyHtml('تابلوی عددی نشسته‌ای دیده نمی‌شود', 'در موارد بررسی‌شده هنوز ردیف سفارش عددی ثبت نشده است. می‌توانید همه نمادهای بررسی‌شده را ببینید یا دوباره بررسی کنید.', '<button type="button" class="tw-btn tw-btn-tint" data-tw-action="show-all">نمایش همه نمادها</button><button type="button" class="tw-btn tw-btn-outline" data-tw-action="once">بررسی مجدد</button>');
     } else if (mode === 'table') {
       const collator = new Intl.Collator('fa', { numeric: true, sensitivity: 'base' });
       const sortKey = tableSort.key;
@@ -684,7 +2157,7 @@ a.symbol:hover { text-decoration:underline; }
           const link = r.insCode ? `${site}/instInfo/${encodeURIComponent(r.insCode)}` : '';
           const symbol = r.symbol || r.insCode || r.isin || '(بدون نام)';
           const nameHtml = link
-            ? `<a class="sym-name" href="${esc(link)}" target="_blank" rel="noopener">${esc(symbol)}</a>`
+            ? `<a class="sym-name" href="${esc(link)}" target="_blank" rel="noopener" title="باز کردن صفحه نماد در TSETMC">${esc(symbol)}</a>`
             : `<span class="sym-name">${esc(symbol)}</span>`;
           const isinVal = r.isin || r.queryIsin || '—';
           const symHtml = `<div class="sym-cell">
@@ -692,7 +2165,7 @@ a.symbol:hover { text-decoration:underline; }
           </div>`;
           return `<tr class="data-row${flashKeys.has(keyOf(r)) ? ' flash-new' : ''}${has ? '' : ' no-orders'}">
             <td class="c-sym">${symHtml}</td>
-            <td class="isin-cell"><span dir="ltr">${esc(isinVal)}</span></td>
+            <td class="isin-cell"><span dir="ltr" translate="no">${esc(isinVal)}</span></td>
             <td class="maturity-cell">${maturityMarkup(r, getMaturity(r))}</td>
             <td class="num buy sep">${fmtNum(b.cBuy)}</td>
             <td class="num buy">${fmtNum(b.qBuy)}</td>
@@ -711,10 +2184,10 @@ a.symbol:hover { text-decoration:underline; }
       html += `<div class="tbl-wrap">
         <table class="tbl" aria-label="نتیجه پایش تابلوهای بازار بدهی">
           <colgroup>
-            <col style="width:145px" /><col style="width:150px" /><col style="width:120px" />
-            <col style="width:88px" /><col style="width:92px" /><col style="width:105px" /><col style="width:105px" />
-            <col style="width:105px" /><col style="width:105px" /><col style="width:92px" /><col style="width:88px" />
-            <col style="width:100px" /><col style="width:85px" /><col style="width:90px" />
+            <col style="width:170px" /><col style="width:112px" /><col style="width:96px" />
+            <col style="width:60px" /><col style="width:82px" /><col style="width:92px" /><col style="width:96px" />
+            <col style="width:96px" /><col style="width:92px" /><col style="width:82px" /><col style="width:60px" />
+            <col style="width:88px" /><col style="width:78px" /><col style="width:96px" />
           </colgroup>
           <thead>
             <tr class="band">
@@ -743,74 +2216,48 @@ a.symbol:hover { text-decoration:underline; }
         </table>
       </div>`;
     } else {
+      const isCompact = mode === 'compact';
       const cards = visible.map((r) => {
         const st = r.state || {};
-        const has = !!r.tabloNumeric;
+        const has = hasTradeRow(r);
         const b = rowOf(r);
-        const c0 = rowOf(r);
-        const bg = Number(c0.pBuy) > 0 || Number(c0.qBuy) > 0;
-        const sg = Number(c0.pSell) > 0 || Number(c0.qSell) > 0;
+        const bg = Number(b.pBuy) > 0 || Number(b.qBuy) > 0;
+        const sg = Number(b.pSell) > 0 || Number(b.qSell) > 0;
         const statusPill = r.orderPending ? '<span class="st none">در انتظار</span>'
-          : r.orderUnavailable ? '<span class="st none">خطا</span>'
+          : (r.orderUnavailable || r.error) ? '<span class="st none">خطا</span>'
           : (bg && sg) ? '<span class="st both">دوطرفه</span>'
           : bg ? '<span class="st bid">خرید</span>'
           : sg ? '<span class="st ask">فروش</span>'
-          : (r.error ? '<span class="st none">خطا</span>' : '<span class="st none">بدون سفارش</span>');
-        const symbolCell = symLink(r);
-
-        const book = `
-        <div class="book">
-          <table>
-            <thead>
-              <tr>
-                <th class="buy">تعداد</th>
-                <th class="buy">حجم</th>
-                <th class="buy">خرید</th>
-                <th class="buy">YTM خرید</th>
-                <th class="sell">فروش</th>
-                <th class="sell">YTM فروش</th>
-                <th class="sell">حجم</th>
-                <th class="sell">تعداد</th>
-              </tr>
-            </thead>
-            <tbody>
-              <tr>
-                <td class="num buy">${fmtNum(b.cBuy)}</td>
-                <td class="num buy">${fmtNum(b.qBuy)}</td>
-                <td class="num buy price">${fmtNum(b.pBuy)}</td>
-                <td class="num buy yield-cell">${yieldMarkup(r,'buy',getYield(r,b.pBuy,'buy'))}</td>
-                <td class="num sell price">${fmtNum(b.pSell)}</td>
-                <td class="num sell yield-cell">${yieldMarkup(r,'sell',getYield(r,b.pSell,'sell'))}</td>
-                <td class="num sell">${fmtNum(b.qSell)}</td>
-                <td class="num sell">${fmtNum(b.cSell)}</td>
-              </tr>
-            </tbody>
-          </table>
-        </div>`;
+          : '<span class="st none">بدون سفارش</span>';
 
         const timeStr = st.time ? String(st.time).replace(/(\d{2})(\d{2})(\d{2})/, '$1:$2:$3') : (r.checkedAt || '-');
-        const lastClose = (st.lastPrice || st.close) ? `${fmtNum(st.lastPrice || st.close)}` : '-';
+        const lastClose = (st.lastPrice || st.close) ? fmtNum(st.lastPrice || st.close) : '-';
         return `
-        <div class="card ${has ? 'has-tablo' : ''}${flashKeys.has(keyOf(r)) ? ' flash-new' : ''}">
-          <div class="card-head">
-            <div style="display:flex; gap:10px; align-items:flex-start; flex-wrap:wrap;">
-              <div class="symbol-col">
-                <div class="symbol-label">نماد</div>
-                ${symbolCell}
-              </div>
-              <div class="card-meta">
-                آخرین: <span class="num">${lastClose}</span>
-                &nbsp;|&nbsp; <span class="num ltr">${esc(timeStr)}</span>
-              </div>
+        <article class="tw-card${has ? ' has-tablo' : ''}${isCompact ? ' is-compact' : ''}${flashKeys.has(keyOf(r)) ? ' flash-new' : ''}">
+          <div class="tw-card-top">
+            <div class="tw-card-sym">${symLink(r)}</div>
+            <div class="tw-card-status">${statusPill}</div>
+          </div>
+          <div class="tw-quote">
+            <div class="tw-quote-side q-buy">
+              <div class="tw-q-head"><span>خرید</span><span class="tw-q-sub">حجم <b class="num">${fmtNum(b.qBuy)}</b></span></div>
+              <div class="tw-q-price"><b>${fmtNum(b.pBuy)}</b></div>
+              <div class="tw-q-ytm"><span class="tw-ytm-lbl">YTM</span>${yieldMarkup(r,'buy',getYield(r,b.pBuy,'buy'))}</div>
             </div>
-            <div>${statusPill}</div>
+            <div class="tw-quote-side q-sell">
+              <div class="tw-q-head"><span>فروش</span><span class="tw-q-sub">حجم <b class="num">${fmtNum(b.qSell)}</b></span></div>
+              <div class="tw-q-price"><b>${fmtNum(b.pSell)}</b></div>
+              <div class="tw-q-ytm"><span class="tw-ytm-lbl">YTM</span>${yieldMarkup(r,'sell',getYield(r,b.pSell,'sell'))}</div>
+            </div>
           </div>
-          <div class="card-body">
-            ${book}
+          <div class="tw-card-foot">
+            <span>آخرین <b class="num">${lastClose}</b></span>
+            <span class="tw-foot-orders">تعداد <b class="num" dir="ltr">${fmtNum(b.cBuy)} / ${fmtNum(b.cSell)}</b></span>
+            <span class="num ltr">${esc(timeStr)}</span>
           </div>
-        </div>`;
+        </article>`;
       }).join('');
-      html += `<div class="cards">${cards}</div>`;
+      html += `<div class="cards ${isCompact ? 'tw-cards-compact' : 'tw-cards-roomy'}">${cards}</div>`;
     }
 
 
@@ -836,7 +2283,9 @@ a.symbol:hover { text-decoration:underline; }
       checking = false;
       return;
     }
-    els.runState.textContent = 'در حال بررسی...';
+    const board = $('twResults');
+    if (board) board.setAttribute('aria-busy', 'true');
+    els.runState.textContent = 'در حال بررسی…';
     els.runState.className = 'pill warn';
     try {
       const url = isMarket ? '/api/tablo/market' : '/api/tablo/check';
@@ -861,7 +2310,7 @@ a.symbol:hover { text-decoration:underline; }
       const cov = data.coverage;
       const covEl = $('coverageNote');
       if (covEl) covEl.textContent = (isMarket && cov && cov.checked)
-        ? `| شناسایی ${cov.completed || 0} از ${cov.groups} گروه تکمیل شد${cov.pending ? '؛ سایر گروه‌ها در نوبت‌های بعد بررسی می‌شوند' : ''}${cov.pendingOrders ? `؛ ${cov.pendingOrders} تابلو در انتظار دریافت` : ''}${cov.failed || cov.failedOrders ? `؛ دریافت ${cov.failed || 0} گروه و ${cov.failedOrders || 0} تابلو ناموفق بود` : ''}${retryAfter ? `؛ توقف موقت درخواست‌ها برای ${retryAfter} ثانیه طبق محدودیت TSETMC` : ''}`
+        ? `شناسایی ${cov.completed || 0} از ${cov.groups} گروه تکمیل شد${cov.pending ? '؛ سایر گروه‌ها در نوبت‌های بعد بررسی می‌شوند' : ''}${cov.pendingOrders ? `؛ ${cov.pendingOrders} تابلو در انتظار دریافت` : ''}${cov.failed || cov.failedOrders ? `؛ دریافت ${cov.failed || 0} گروه و ${cov.failedOrders || 0} تابلو ناموفق بود` : ''}${retryAfter ? `؛ توقف موقت درخواست‌ها برای ${retryAfter} ثانیه طبق محدودیت TSETMC` : ''}`
         : '';
 
       // detect newly numeric (after baseline)
@@ -879,10 +2328,11 @@ a.symbol:hover { text-decoration:underline; }
       render(results);
       els.lastCheck.textContent = new Date().toLocaleTimeString('fa-IR');
     } catch (e) {
-      els.results.innerHTML = `<div class="error" style="padding:10px 0;">خطا در دریافت اطلاعات تابلو: ${esc(e.message)}<br><span class="small muted">اتصال به منبع اطلاعات را بررسی کنید و دوباره تلاش کنید.</span></div>`;
+      els.results.innerHTML = `<div class="tw-error" role="alert"><div class="tw-error-ico" aria-hidden="true"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 8v5M12 16.5h.01"/></svg></div><h3 class="tw-empty-title">خطا در دریافت اطلاعات تابلو</h3><span class="tw-error-msg">${esc(e.message)}</span><div class="tw-error-sub">اتصال به منبع اطلاعات را بررسی کنید و دوباره تلاش کنید.</div><div class="tw-empty-actions"><button type="button" class="tw-btn tw-btn-tint" data-tw-action="once">تلاش مجدد</button></div></div>`;
       els.lastCheck.textContent = new Date().toLocaleTimeString('fa-IR');
     } finally {
       checking = false;
+      if (board) board.setAttribute('aria-busy', 'false');
       if (timer) setRunning(true); else setRunning(false);
       if (pendingCheck) { pendingCheck = false; checkOnce(); }
     }
@@ -956,6 +2406,19 @@ a.symbol:hover { text-decoration:underline; }
   });
   els.customFilter.addEventListener('change', () => { saveSettings(); checkOnce(); });
   els.results.addEventListener('click', (e) => {
+    const actionButton = e.target.closest ? e.target.closest('[data-tw-action]') : null;
+    if (actionButton) {
+      const action = actionButton.dataset.twAction;
+      if (action === 'start') start();
+      else if (action === 'once') { saveSettings(); checkOnce(); }
+      else if (action === 'show-all') {
+        if (els.onlyNumeric) els.onlyNumeric.checked = false;
+        saveSettings();
+        render(lastResults);
+        if (els.onlyNumeric) els.onlyNumeric.focus({ preventScroll: true });
+      }
+      return;
+    }
     const maturityButton = e.target.closest ? e.target.closest('[data-maturity-key]') : null;
     if (maturityButton) {
       const row = lastResults.find(item => keyOf(item) === maturityButton.dataset.maturityKey);
@@ -986,8 +2449,142 @@ a.symbol:hover { text-decoration:underline; }
     els.results.querySelector(`button[data-sort="${key}"]`)?.focus({ preventScroll: true });
   });
 
+  // ---------- Desk UI enhancements (no changes to data/storage contracts) ----------
+  const DECK_STORE_KEY = 'tsetmc_tablo_watch_deck_open_v1';
+  const faDigits = (n) => Number(n || 0).toLocaleString('fa-IR');
+
+  function syncSummary() {
+    const isinCountEl = $('isinLineCount');
+    const scopeEl = $('scopeSummary');
+    const modeLblEl = $('scopeModeLabel');
+    const ratioEl = $('twRatioBar');
+    const items = parseInputs(els.isins.value || '');
+    const manual = els.sourceMode.value === 'manual';
+    if (isinCountEl) isinCountEl.textContent = faDigits(items.length) + ' مورد';
+    if (scopeEl) {
+      if (manual) {
+        scopeEl.textContent = items.length ? `لیست دستی · ${faDigits(items.length)} نماد` : 'لیست دستی ISIN (خالی)';
+      } else {
+        const cats = selectedCategories();
+        const catText = (!cats.length || cats.includes('همه'))
+          ? 'همه دسته‌ها'
+          : cats.map(c => c === 'سایر' ? 'سایر بدهی' : c).join('، ');
+        scopeEl.textContent = 'بازار بدهی · ' + catText;
+      }
+      scopeEl.title = scopeEl.textContent;
+    }
+    if (modeLblEl) {
+      if (manual) modeLblEl.textContent = 'پایش ISINهای واردشده به‌صورت دستی';
+      else modeLblEl.textContent = els.customFilter.value.trim() ? 'همراه با فیلتر دلخواه فعال' : 'اسکن خودکار دسته‌های انتخابی';
+    }
+    if (ratioEl) {
+      const total = Number(els.count.textContent) || 0;
+      const numeric = Number(els.numericCount.textContent) || 0;
+      const pct = total > 0 ? (numeric / total) * 100 : 0;
+      ratioEl.style.width = (pct > 0 && pct < 3 ? 3 : pct) + '%';
+    }
+  }
+
+  function syncIntervalPresets() {
+    const val = String(els.interval.value || '').trim();
+    document.querySelectorAll('[data-interval-preset]').forEach(btn => {
+      const on = val !== '' && String(btn.dataset.intervalPreset) === val;
+      btn.classList.toggle('is-on', on);
+      btn.setAttribute('aria-pressed', on ? 'true' : 'false');
+    });
+  }
+
+  function syncViewUI() {
+    const val = (els.viewMode && els.viewMode.value) || 'table';
+    document.querySelectorAll('[data-view-mode]').forEach(btn => {
+      const on = btn.dataset.viewMode === val;
+      btn.classList.toggle('is-active', on);
+      btn.setAttribute('aria-pressed', on ? 'true' : 'false');
+    });
+  }
+
+  document.querySelectorAll('[data-interval-preset]').forEach(btn => {
+    btn.addEventListener('click', () => {
+      els.interval.value = btn.dataset.intervalPreset;
+      syncIntervalPresets();
+      els.interval.dispatchEvent(new Event('change', { bubbles: true }));
+    });
+  });
+  els.interval.addEventListener('input', syncIntervalPresets);
+  els.interval.addEventListener('change', syncIntervalPresets);
+
+  document.querySelectorAll('[data-view-mode]').forEach(btn => {
+    btn.addEventListener('click', () => {
+      els.viewMode.value = btn.dataset.viewMode;
+      syncViewUI();
+      els.viewMode.dispatchEvent(new Event('change', { bubbles: true }));
+    });
+  });
+  els.viewMode.addEventListener('change', syncViewUI);
+
+  els.cats.addEventListener('change', () => setTimeout(syncSummary, 0));
+  els.btnErads.addEventListener('click', () => setTimeout(syncSummary, 0));
+  els.customFilter.addEventListener('input', syncSummary);
+  els.customFilter.addEventListener('change', syncSummary);
+  els.isins.addEventListener('input', syncSummary);
+  els.sourceMode.addEventListener('change', () => { syncSummary(); setTimeout(syncSummary, 0); });
+  els.btnClear.addEventListener('click', () => {
+    const covEl = $('coverageNote'); if (covEl) covEl.textContent = '';
+    setTimeout(syncSummary, 0);
+  });
+  const manualBoxEl = $('manualBox');
+  if (manualBoxEl) new MutationObserver(syncSummary).observe(manualBoxEl, { attributes: true, attributeFilter: ['style'] });
+
+  const deckBody = $('twDeckBody');
+  const btnDeckToggle = $('btnDeckToggle');
+  const setDeckOpen = (open) => {
+    if (!deckBody || !btnDeckToggle) return;
+    deckBody.hidden = !open;
+    btnDeckToggle.setAttribute('aria-expanded', open ? 'true' : 'false');
+    const txt = btnDeckToggle.querySelector('.tw-deck-toggle-txt');
+    if (txt) txt.textContent = open ? 'جمع کردن' : 'باز کردن';
+    try { localStorage.setItem(DECK_STORE_KEY, open ? '1' : '0'); } catch (_) {}
+  };
+  if (btnDeckToggle) {
+    let initialOpen = true;
+    try { initialOpen = localStorage.getItem(DECK_STORE_KEY) !== '0'; } catch (_) {}
+    if (!initialOpen) {
+      deckBody.hidden = true;
+      btnDeckToggle.setAttribute('aria-expanded', 'false');
+      const txt = btnDeckToggle.querySelector('.tw-deck-toggle-txt');
+      if (txt) txt.textContent = 'باز کردن';
+    }
+    btnDeckToggle.addEventListener('click', () => setDeckOpen(deckBody.hidden));
+  }
+
+  const dismissFlash = () => {
+    const banner = $('flashBanner');
+    if (banner) banner.classList.remove('show');
+  };
+  const btnFlashClose = $('btnFlashClose');
+  if (btnFlashClose) btnFlashClose.addEventListener('click', dismissFlash);
+  document.addEventListener('keydown', (e) => { if (e.key === 'Escape') dismissFlash(); });
+
+  const metaTheme = document.querySelector('meta[name="theme-color"]');
+  const syncThemeMeta = () => {
+    if (metaTheme) metaTheme.setAttribute('content', document.documentElement.dataset.theme === 'dark' ? '#0D1C24' : '#EFF5F5');
+  };
+  new MutationObserver(syncThemeMeta).observe(document.documentElement, { attributes: true, attributeFilter: ['data-theme'] });
+  try {
+    if (window.parent && window.parent !== window) {
+      new MutationObserver(() => {
+        const t = window.parent.document.documentElement.dataset.theme || 'light';
+        if (document.documentElement.dataset.theme !== t) document.documentElement.dataset.theme = t;
+      }).observe(window.parent.document.documentElement, { attributes: true, attributeFilter: ['data-theme'] });
+    }
+  } catch (_) {}
+
   loadSettings();
   els.intervalLabel.textContent = String(els.interval.value || 30);
+  syncSummary();
+  syncIntervalPresets();
+  syncViewUI();
+  syncThemeMeta();
 })();
 </script>
 </body>
